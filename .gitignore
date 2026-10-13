@@ -1,0 +1,26 @@
+# Geheimen: API-sleutels, Entra-secret en certificaten
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Database met kandidaten (persoonsgegevens) en sessies
+backend/data/
+*.db
+*.db-*
+
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+
+# Node / Next.js (zie ook frontend/.gitignore)
+node_modules/
+.next/
+
+# Overig
+.DS_Store
+Thumbs.db
