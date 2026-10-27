@@ -9,6 +9,7 @@ npm install
 npm run dev        # http://localhost:3000
 npm run typecheck  # TypeScript-controle
 npm run lint       # ESLint
+npm test           # Vitest (unit- en componenttests)
 ```
 
 ## Mappen (AOE §4.4)
@@ -27,8 +28,10 @@ npm run lint       # ESLint
 | 1 | `/login` | #156 |
 | 2 | `/searches` | #157 |
 | 3 | `/searches/new` | #158 |
-| 4 | `/searches/[id]` | #159 |
-| 5–7 | beoordelen, kandidaat, export | Joran |
+| 4 | `/searches/[id]` | #159 (Joran) |
+| 5 | `/searches/[id]/review` | #160 (Joran) |
+| 6 | `/searches/[id]/candidates/[candidateId]` | #161 (Joran) |
+| 7 | `/searches/[id]/export` | #163 (Joran) |
 | 8 | `/admin` | #162 |
 
 ## Componenten
@@ -42,4 +45,12 @@ we zelf samenstellen:
 | `SiteHeader`, `SiteFooter` | Kop en voet op elke pagina (in `app/layout.tsx`) |
 | `ErrorMessage` | Foutmelding, toont ook de `correlationId` uit een problem+json-fout |
 | `LoadingStatus` | Laadmelding die een schermlezer voorleest |
-| `AiLabel` | Label bij tekst die door AI is gemaakt (opzet, wordt verder uitgewerkt door Joran) |
+| `AiLabel` | Label bij tekst die door AI is gemaakt. Uitleg voor schermlezers zit in het label (geen tooltip) |
+| `AiText` | AI-tekst met titel, AI-label en veilige weergave in één. **Gebruik dit voor alle AI-tekst**, dan kan het label niet ontbreken |
+| `SafeText` | Toont tekst van bronnen of AI altijd als platte tekst (geen XSS). Lege regel = nieuwe alinea |
+| `SourceLink` | Klikbare bron. Alleen veilige `https:`-links worden klikbaar (`lib/safe-url.ts`); anders gewone tekst |
+
+## Tests
+
+Vitest + Testing Library in jsdom (`vitest.config.mts`). Een test staat naast het bestand dat hij test (`*.test.tsx`).
+NL Design System-pakketten laden CSS; daarom staan ze in `server.deps.inline` in de config.
