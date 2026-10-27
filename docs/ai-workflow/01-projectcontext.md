@@ -41,10 +41,10 @@ De flow:
 | 1 | Inloggen | Levi (+ Issam backend) | #156 | [scherm-1-inloggen](features/scherm-1-inloggen.md) |
 | 2 | Overzicht zoekopdrachten | Levi | #157 | [scherm-2-overzicht](features/scherm-2-overzicht.md) |
 | 3 | Vacature invoeren | Levi | #158 | [scherm-3-vacature](features/scherm-3-vacature.md) |
-| 4 | Status en resultaten | Levi | #159 | [scherm-4-status](features/scherm-4-status.md) |
+| 4 | Status en resultaten | Joran | #159 | [scherm-4-status](features/scherm-4-status.md) |
 | 5 | Kandidaten beoordelen | Joran | #160 | [scherm-5-beoordelen](features/scherm-5-beoordelen.md) |
 | 6 | Kandidaatdetails | Joran | #161 | [scherm-6-kandidaat](features/scherm-6-kandidaat.md) |
-| 7 | Word-export | Joran (+ Issam endpoint) | #163 | [scherm-7-export](features/scherm-7-export.md) |
+| 7 | Word-export | Joran (+ Issam data-endpoint) | #163 | [scherm-7-export](features/scherm-7-export.md) |
 | 8 | Beheer | Levi | #162 | [scherm-8-beheer](features/scherm-8-beheer.md) |
 
 Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijlage A.)
@@ -63,7 +63,7 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 | Bronnen | ORCID (open API) en LinkedIn – LinkedIn alleen binnen de voorwaarden, na toets privacy officer (#165) | AOE §4.3 (v1.7) |
 | Hosting | Lokaal met Docker Compose | AOE §4.3 (v1.7) |
 | Monitoring | `/health`, Prometheus + Grafana, gestructureerde logging zonder persoonsgegevens. Grafana toont ook de matchscore (modeldrift) | AOE §4.3 (v1.7) |
-| Word-export | Backend maakt het bestand via `/export` (niet opslaan). Frontend regelt selectie, controle en download | AOE H7 (v1.6) |
+| Word-export | **Frontend maakt het Word-bestand** in de browser. Backend levert via `/export` alleen goedgekeurde kandidaten als JSON. Niets wordt opgeslagen | Teambesluit 27-10-2026 (AOE H7 nog bijwerken) |
 | Tests | Vitest (frontend), pytest (backend), testdata via MSW, e2e met Playwright | Testplan, #152 |
 
 ## 5. API-contract (AOE §5.1–5.2)
@@ -73,7 +73,7 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 - `GET /searches` → eigen zoekopdrachten met status.
 - `GET /searches/{id}/candidates` of `GET /candidates?searchId=` → kandidaten (exacte vorm: zie AOE §5.2).
 - `PATCH /candidates/{id}` → besluit (goedgekeurd/afgewezen) en aangepaste mail.
-- `GET /searches/{id}/export` → Word-bestand van **alleen goedgekeurde** kandidaten.
+- `GET /searches/{id}/export` → JSON met **alleen goedgekeurde** kandidaten. De frontend maakt daar het Word-bestand van.
 - `GET /health` → status van app, database, AI-model en bronnen.
 - JSON in **camelCase**. Fouten als **`application/problem+json`** met een `correlationId`.
 
@@ -121,4 +121,4 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 - [ ] **Welke AI-codeerassistent mag** binnen de NVWA (en met welke instellingen)? Navragen bij Theo/Rashid. Hoort ook in de reflectie (#180).
 - [ ] **Exact taalmodel** voor Ollama kiezen in de eerste bouwweek (#167).
 - [ ] **Scherm 7** = export? Check met AOE Bijlage A.
-- [ ] Issue #163 zegt nog "nog kiezen" over de export; AOE v1.6 H7 heeft dit al besloten (backend maakt het bestand). Issue bijwerken.
+- [ ] **Export = frontend** (besluit 27-10-2026). Nog doen: nieuwe rij in AOE H7 (wijkt af van v1.6) en issue #163 bijwerken.

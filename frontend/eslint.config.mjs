@@ -1,13 +1,13 @@
 import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTs from "eslint-config-next/typescript";
+import nextRules from "eslint-config-next/core-web-vitals";
+import typescriptRules from "eslint-config-next/typescript";
 
 const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
+  ...nextRules,
+  ...typescriptRules,
   {
     rules: {
-      // Harde regel (AGENTS.md §3): tekst van bronnen en AI nooit als HTML tonen.
+      // Voorkomt beveiligingsproblemen zoals cross-site scripting (XSS).
       "react/no-danger": "error",
     },
   },
