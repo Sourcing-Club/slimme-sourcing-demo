@@ -19,3 +19,39 @@ body {
   font-size: 0.875rem;
   font-weight: bold;
 }
+
+/* Externe en AI-tekst (components/SafeText): regeleinden behouden, lange woorden en links breken af op 320 px. */
+.safe-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.safe-text--empty {
+  font-style: italic;
+}
+
+/* AI-tekst (components/AiText): label en titel boven de tekst, met een lijn ervoor zodat het blok opvalt. */
+.ai-text {
+  border-inline-start: 4px solid currentcolor;
+  padding-inline-start: var(--rhc-space-max-md, 1rem);
+}
+
+.ai-text__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rhc-space-max-sm, 0.5rem);
+}
+
+.ai-text__title {
+  font-weight: bold;
+}
+
+/* Bronlinks (components/SourceLink) */
+.source-link {
+  overflow-wrap: anywhere;
+}
+
+.source-link__note {
+  font-style: italic;
+}
