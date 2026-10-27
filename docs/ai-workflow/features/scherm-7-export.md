@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Issue** | #163 |
-| **Eigenaar** | Joran (frontend), Issam (endpoint) |
+| **Eigenaar** | Joran (Word-bestand + scherm), Issam (data-endpoint) |
 | **Leeruitkomsten** | Joran: `FAD 2` `FAD 3` · Issam: `BSD 2` `DEV 3` |
 | **Hangt af van** | scherm 5, `GET /api/v1/searches/{id}/export` |
 | **Wireframe** | AOE Bijlage A |
@@ -11,8 +11,10 @@
 ## Wat moet het doen
 De recruiter ziet welke goedgekeurde kandidaten in de export komen, controleert dat, en downloadt een Word-bestand.
 
-## Besluit (AOE v1.6, H7)
-Backend maakt het Word-bestand via `/export` en slaat het **niet** op. Frontend regelt selectie, controle en download.
+## Besluit (team, 27-10-2026)
+**De frontend maakt het Word-bestand**, in de browser. De backend levert via `GET /api/v1/searches/{id}/export` alleen de **goedgekeurde** kandidaten als JSON. Er wordt niets opgeslagen.
+
+> Dit wijkt af van AOE v1.6 H7 (daar maakte de backend het bestand). AOE H7 moet een nieuwe rij krijgen met dit besluit en de reden.
 
 ## Acceptatiecriteria
 - [ ] **Geen kandidaat in de export zonder goedkeuring** (backend controleert dit ook, niet alleen de frontend)
@@ -21,14 +23,15 @@ Backend maakt het Word-bestand via `/export` en slaat het **niet** op. Frontend 
 - [ ] AI-tekst in het Word-bestand ook gemarkeerd als AI
 - [ ] Bestand wordt niet opgeslagen op de server; geen persoonsgegevens in logs
 - [ ] Download werkt in Edge en Chrome; foutmelding als de export mislukt
-- [ ] Tests: frontend (alleen goedgekeurde, lege selectie, fout), backend (pytest: afgewezen kandidaat komt er nooit in, tekst met speciale tekens breekt het bestand niet)
+- [ ] Tests: frontend (alleen goedgekeurde, lege selectie, fout), tekst met speciale tekens of code breekt het bestand niet · backend (pytest: afgewezen kandidaat komt nooit in de JSON)
 
 ## Let op
-- Tekst uit bronnen kan rare tekens of code bevatten. Escapen bij het maken van het Word-bestand.
+- Tekst uit bronnen kan rare tekens of code bevatten. Altijd als platte tekst in het bestand zetten, nooit als HTML of opmaakcode.
+- Kies de Word-bibliotheek in het plan (P1/P2): bestaat hij echt, wordt hij onderhouden, werkt hij in de browser zonder externe dienst?
 
 ## Input voor de AI
 - `AGENTS.md`, `01-projectcontext.md`, deze kaart
-- Frontend: scherm 5-hooks · Backend: `api/v1/export.py`, kandidaatmodel
+- Frontend: scherm 5-hooks, `lib/api` · Backend: `api/v1/export.py`, kandidaatmodel
 
 ## Bewijs
-- Joran: exportscherm + tests (FAD 2/3) · Issam: endpoint + pytest (BSD 2), log (DEV 3)
+- Joran: exportscherm + Word-bestand + tests (FAD 2/3) · Issam: data-endpoint + pytest (BSD 2), log (DEV 3)

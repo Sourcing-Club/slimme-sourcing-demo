@@ -9,8 +9,8 @@ Indicatoren die niet in deze workflow zitten (bijv. AD, PJM, POS) staan onderaan
 | Indicator | Stap in de workflow | Bewijs | Issue |
 |---|---|---|---|
 | FAD 1 doelgroep en ontwerp | Kaart scherm 5/6: van interview-inzichten en wireframe naar scherm | Ontwerp → scherm, met bron (AOE §2.2) | #160, #161 |
-| FAD 2 bouwen, componenten | Fase A `setup/beoordelen-basis` + kaarten 5, 6, 7 | PR's, componenten `AiLabel`/`SafeText`/beslisknoppen | #154, #160, #161, #163 |
-| FAD 3 koppeling backend + state | Kaarten 5 en 7: TanStack Query, `useMutation`, optimistic update | Code + tests met MSW | #160, #163 |
+| FAD 2 bouwen, componenten | Fase A `setup/beoordelen-basis` + kaarten 4, 5, 6, 7 | PR's, componenten `AiLabel`/`SafeText`/beslisknoppen | #154, #159, #160, #161, #163 |
+| FAD 3 koppeling backend + state | Kaarten 4, 5 en 7: polling, TanStack Query, `useMutation`, optimistic update, Word-bestand uit API-data | Code + tests met MSW | #159, #160, #163 |
 | FAD 4 WCAG + XSS | Review-checklist + testen | axe/Lighthouse-rapport, XSS-test met payload | #172, #174 |
 | FAD 5 testen | [05-testen-met-ai.md](05-testen-met-ai.md) | Vitest + Playwright, usability-test | #170, #171, #174 |
 | FAD 6 tools en AI doelgericht | **Deze workflow ontwerpen en bijhouden** + eigen log | `docs/ai-workflow/`, `docs/ai-log/joran.md`, PR's die AGENTS.md verbeteren | #188 |
@@ -23,11 +23,11 @@ Indicatoren die niet in deze workflow zitten (bijv. AD, PJM, POS) staan onderaan
 |---|---|---|---|
 | DEV 1 eisen met AI | **A1** eisen-analyse (P5) | Tabel AI vs. eigen analyse, wijzigingen AOE H3 | #188 |
 | DEV 2 ontwerp met AI | **A2** opzetten genereren en vergelijken (P6), liefst 2 tools | Vergelijkingstabel + besluit AOE H7 | #188 |
-| DEV 3 coderen met AI | **A3** frontend-skelet + kaarten 1, 2, 3, 4, 8 | PR's + logregels per stap | #156–#159, #162 |
+| DEV 3 coderen met AI | **A3** frontend-skelet + kaarten 1, 2, 3, 8 | PR's + logregels per stap | #156–#158, #162 |
 | DEV 4 testen met AI | P8 + "maak de code kapot"-controle | Gegenereerde vs. aangepaste tests in log | #171 |
 | DEV 5 uitrol en monitoring | Frontend-pipeline in A3 | Pipeline-config, uitroltijd ≤ 15 min | #155 |
 | DEV 6 reflectie en advies | Sprintvragen (07) + logs | Reflectie + advies over AI-tools | #180 |
-| FAD 1–5 | Kaarten 1, 2, 3, 4, 8 + testen | Zie kaarten | #156–#159, #162, #170–#172 |
+| FAD 1–5 | Kaarten 1, 2, 3, 8 + testen | Zie kaarten | #156–#158, #162, #170–#172 |
 | FAD 6 tools | Pipeline, devtools, eigen log | Pipeline + log | #155, #188 |
 | DVO 1 kwaliteitscriteria valideren | Normen uit projectcontext §8 toetsen | Usability-test, validatie met Guido | #170 |
 | DVO 2–3 teststrategie, security/performance | Testen + review-checklist | Lighthouse, WCAG, security-check | #172, #174 |
@@ -46,7 +46,7 @@ Indicatoren die niet in deze workflow zitten (bijv. AD, PJM, POS) staan onderaan
 | DEV 5 uitrol en monitoring (incl. modeldrift) | Backend-pipeline + kaart monitoring | Pipeline, Grafana met matchscore | #155, #173 |
 | DEV 6 reflectie en advies | Sprintvragen (07) + logs | Reflectie + advies | #180 |
 | BSD 1 architectuur | A2-besluit, datamodel | AOE H4/H5/H7 | #153, #165 |
-| BSD 2 API en logica | Kaart API en zoeklogica, export-endpoint | Endpoints + pytest + OpenAPI | #163, #164 |
+| BSD 2 API en logica | Kaart API en zoeklogica, export-endpoint (data) | Endpoints + pytest + OpenAPI | #163, #164 |
 | BSD 3 database en bewaartermijnen | Kaart database | Migraties + opschoontest | #166 |
 | BSD 4 koppelingen en beveiliging | Kaarten inloggen (backend) en AI/bronnen | Hashing, sessie, prompt-injectietest | #156, #167 |
 | BSD 5 CI/CD en tests | Pipeline met tests als poort | Pipeline-config | #155, #171 |
