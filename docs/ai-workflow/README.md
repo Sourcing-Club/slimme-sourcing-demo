@@ -48,9 +48,9 @@ flowchart TD
 
 | | Fase A (opzet) | Fase B (eigen kaarten) |
 |---|---|---|
-| **Issam** | Backend-skelet, database, Docker Compose, backend-pipeline | API en zoeklogica, database en opschonen, AI en bronnen, export-endpoint, monitoring |
-| **Levi** | Frontend-skelet, NL Design System, gedeelde componenten, frontend-pipeline | Inloggen, scherm 2, 3, 4 en 8 |
-| **Joran** | Eisen-check van alle voorstellen, bewaakt deze workflow, basis voor eigen componenten | Scherm 5 (beoordelen), scherm 6 (kandidaat), export in de frontend |
+| **Issam** | Backend-skelet, database, Docker Compose, backend-pipeline | API en zoeklogica, database en opschonen, AI en bronnen, export-endpoint (data), monitoring |
+| **Levi** | Frontend-skelet, NL Design System, gedeelde componenten, frontend-pipeline | Inloggen, scherm 2, 3 en 8 |
+| **Joran** | Eisen-check van alle voorstellen, bewaakt deze workflow, basis voor eigen componenten | Scherm 4 (status), scherm 5 (beoordelen), scherm 6 (kandidaat), scherm 7 (Word-export in de frontend) |
 
 Iedereen houdt een eigen AI-gebruikslog bij. Dat is het bewijs voor FAD 6, AIC 6 en DEV 1–6.
 
