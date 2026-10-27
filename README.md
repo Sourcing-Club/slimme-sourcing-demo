@@ -12,6 +12,37 @@ Proof of concept voor het NVWA Innovatielab: HR-medewerkers vinden zelf kandidat
 
 Team: Joran Floor, Levi Janssen, Issam Amarnis · Praktijkbegeleider: Theo Budding (NVWA) · Studentbegeleider: Simeon Folkertsma (CHE)
 
+## Lokaal draaien
+
+```bash
+cp .env.example .env      # vul de wachtwoorden en SESSION_SECRET in
+docker compose up -d --build
+```
+
+| Dienst | Adres |
+|---|---|
+| Frontend | http://localhost:3000 |
+| Backend (OpenAPI op `/docs`) | http://localhost:8000 |
+| Grafana | http://localhost:3001 |
+| Prometheus | http://localhost:9090 |
+| Ollama | http://localhost:11434 |
+
+Alles staat alleen op `127.0.0.1` open. Een GPU voor Ollama: `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d`.
+De backend start pas als `backend/requirements.txt` en `backend/app/main.py` er zijn (backend-skelet, Issam).
+
+## Online (Dokploy)
+
+De PoC draait op de Dokploy-server van Joran, project **Slimme Sourcing (NVWA PoC)**. Alleen fictieve data.
+
+| Onderdeel | Hoe | Bron |
+|---|---|---|
+| frontend | Dockerfile uit `frontend/`, rolt uit bij push naar `prototype/iteration-2` (alleen bij wijzigingen in `frontend/`) | `https://sourcing.joranit.com` |
+| backend | Dockerfile uit `backend/`, idem voor `backend/` | `https://sourcing.joranit.com/api` |
+| database | PostgreSQL 17 van Dokploy, niet van buitenaf bereikbaar | – |
+| ollama | image `ollama/ollama`, alleen intern | – |
+
+Wachtwoorden en `SESSION_SECRET` staan alleen in Dokploy, niet in de repo.
+Prometheus en Grafana draaien (nog) niet online; lokaal wel via `docker compose`.
 ## Pipeline
 
 Bij elke pull request draait [GitHub Actions](.github/workflows/frontend.yml) voor de frontend: lint, typecheck, tests, `npm audit` (geen high/critical) en build.

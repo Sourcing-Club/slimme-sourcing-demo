@@ -1,0 +1,11 @@
+# Optioneel: Ollama op een NVIDIA-GPU (nodig: NVIDIA Container Toolkit op de host).
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
