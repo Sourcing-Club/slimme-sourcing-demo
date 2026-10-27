@@ -2,6 +2,21 @@
 
 Bewijs voor: FAD 6, AIC 6. Format: [07-ai-gebruikslog.md](../ai-workflow/07-ai-gebruikslog.md). Nieuwste bovenaan.
 
+### 2026-10-27 · #154 Basis beoordelen (fase A3) + plan scherm 4–7
+- **Fase:** code + test (basis), ontwerp (plan)
+- **Indicator:** FAD 2, FAD 4 (XSS), FAD 5 (tests), FAD 6
+- **Tool + model:** Claude (agent met toegang tot de repo) · Opus 5.5
+- **Context meegegeven:** AGENTS.md, 01-projectcontext, featurekaarten 4–7, het skelet van Levi (`setup/frontend-skelet`)
+- **Prompt:** "Levi heeft aanpassingen gedaan, kan ik nu verder met mijn dingen?" → "Doe wat je kan voor mij"
+- **Output:** PR #195 (draft): Vitest-opzet, `SafeText`, `SourceLink` + `lib/safe-url`, `AiLabel` uitgewerkt, `AiText`, lege pagina's 5/6/7, 34 tests. Plan `docs/plannen/joran-scherm-4-7.md`. PR #193 en #194 geopend voor eerdere doc-branches.
+- **Overgenomen:** _invullen_
+- **Aangepast:** _invullen (wat en waarom)_
+- **Afgewezen:** _invullen_
+- **Fouten van de AI:** Vitest 5 botste met `@types/node@^20` → AI zette het op `^22` (wijziging in Levi's bestand, afstemmen). NL Design System-pakketten braken in Vitest door CSS-imports → opgelost met `server.deps.inline`. AI zette eerst een @-vermelding in de PR-tekst die naar een verkeerde GitHub-gebruiker kon gaan; zelf gezien en weggehaald.
+- **Gecontroleerd met:** typecheck, lint, build groen; tests gecontroleerd door de code expres kapot te maken (HTML tonen, http/javascript-links, AI-label weg, `rel` weg) → elke breuk liet tests falen. _Eigen review: invullen_
+- **Tijd:** _invullen_
+- **Les:** _invullen_
+
 ### 2026-10-27 · Iteratie 2 · AI-workflow opzetten
 - **Fase:** ontwerp (werkwijze)
 - **Indicator:** FAD 6 (input AIC 6)
