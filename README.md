@@ -34,6 +34,8 @@ De backend start pas als `backend/requirements.txt` en `backend/app/main.py` er 
 
 De PoC draait op de Dokploy-server van Joran, project **Slimme Sourcing (NVWA PoC)**. Alleen fictieve data.
 
+> **Let op: tijdelijk.** Deze Dokploy-opzet is een tijdelijke oplossing, zodat we nu al een online versie hebben. De officiële uitrol, pipeline en monitoring worden gedaan door de oorspronkelijke eigenaren van de issues: Levi (frontend uitrollen, #184), Issam (backend-pipeline #155, monitoring en health #173, backend uitrollen #184).
+
 | Onderdeel | Hoe | Bron |
 |---|---|---|
 | frontend | Dockerfile uit `frontend/`, rolt uit bij push naar `prototype/iteration-2` (alleen bij wijzigingen in `frontend/`) | `https://sourcing.joranit.com` |
