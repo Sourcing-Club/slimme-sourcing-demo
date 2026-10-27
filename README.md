@@ -11,3 +11,8 @@ Proof of concept voor het NVWA Innovatielab: HR-medewerkers vinden zelf kandidat
 - De oude demo (iteratie 1): branch `prototype/iteration-1`
 
 Team: Joran Floor, Levi Janssen, Issam Amarnis · Praktijkbegeleider: Theo Budding (NVWA) · Studentbegeleider: Simeon Folkertsma (CHE)
+
+## Pipeline
+
+Bij elke pull request draait [GitHub Actions](.github/workflows/frontend.yml) voor de frontend: lint, typecheck, tests, `npm audit` (geen high/critical) en build.
+Geen merge zonder review en groene build: zet in GitHub bij **Settings → Branches** een regel op `prototype/iteration-2`, `develop` en `main` met *Require a pull request* (1 approval) en de required check *Lint, typecheck, test en build*.
