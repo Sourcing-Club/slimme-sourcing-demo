@@ -7,7 +7,7 @@ Eén kaart per scherm of onderdeel. Geef de kaart altijd mee aan de AI, samen me
 | [Scherm 1 · Inloggen](scherm-1-inloggen.md) | #156 | Levi + Issam | FAD 2, FAD 3, BSD 4, DEV 3 |
 | [Scherm 2 · Overzicht](scherm-2-overzicht.md) | #157 | Levi | FAD 2, FAD 3, DEV 3 |
 | [Scherm 3 · Vacature](scherm-3-vacature.md) | #158 | Levi | FAD 2, FAD 3, DEV 3 |
-| [Scherm 4 · Status](scherm-4-status.md) | #159 | Levi | FAD 2, FAD 3, DEV 3 |
+| [Scherm 4 · Status](scherm-4-status.md) | #159 | Joran | FAD 2, FAD 3 |
 | [Scherm 5 · Beoordelen](scherm-5-beoordelen.md) | #160 | Joran | FAD 1, FAD 2, FAD 3 |
 | [Scherm 6 · Kandidaat](scherm-6-kandidaat.md) | #161 | Joran | FAD 1, FAD 2 |
 | [Scherm 7 · Export](scherm-7-export.md) | #163 | Joran + Issam | FAD 2, FAD 3, BSD 2, DEV 3 |

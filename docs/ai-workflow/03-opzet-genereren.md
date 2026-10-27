@@ -39,7 +39,7 @@ Na de keuze genereert iedereen zijn eigen deel. Elk deel is een eigen branch en 
 | Database + Compose | Issam | `setup/backend-skelet` | `docker-compose.yml` met backend, frontend, postgres, ollama, prometheus, grafana. `.env.example` zonder echte sleutels |
 | Frontend-skelet | Levi | `setup/frontend-skelet` | Next.js + TypeScript, NL Design System ingesteld (tokens, lettertype lokaal), layout met header/footer, TanStack Query-provider, Zustand-store voor gebruiker, API-client met types uit de OpenAPI-spec, MSW met fictieve data, Vitest met 1 test, één lege pagina per scherm (1–8) |
 | Gedeelde componenten | Levi | `setup/frontend-skelet` | Knop, formulierveld, tabel, foutmelding, laadstatus, **AI-label** |
-| Basis beoordelen | Joran | `setup/beoordelen-basis` | Lege pagina's 5, 6, 7 op het skelet, component `SafeText` (toont externe/AI-tekst altijd als platte tekst) |
+| Basis beoordelen | Joran | `setup/beoordelen-basis` | Lege pagina's 4, 5, 6, 7 op het skelet, component `SafeText` (toont externe/AI-tekst altijd als platte tekst) |
 | Pipeline | Levi (frontend) + Issam (backend) | `setup/pipeline` | Build, typecheck, lint, tests als kwaliteitspoort; geen merge zonder groen. Platform: zie open punt in projectcontext |
 
 Gebruik prompt **P7 Skelet** en geef daarbij de gekozen opzet uit A2 mee.

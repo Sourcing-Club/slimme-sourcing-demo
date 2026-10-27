@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Issue** | #159 |
-| **Eigenaar** | Levi |
-| **Leeruitkomsten** | `FAD 2` `FAD 3` `DEV 3` |
+| **Eigenaar** | Joran |
+| **Leeruitkomsten** | `FAD 2` `FAD 3` |
 | **Hangt af van** | scherm 3, `GET /api/v1/searches/{id}` (#164), bronnen (#167) |
 | **Wireframe** | AOE Bijlage A |
 
@@ -26,4 +26,4 @@ Laat zien hoe ver de zoekopdracht is, per bron. Als er kandidaten zijn: knop naa
 - `AGENTS.md`, `01-projectcontext.md`, deze kaart, `lib/api`, query-keys
 
 ## Bewijs
-- Scherm + polling-test (FAD 3), log (DEV 3)
+- Scherm + polling-test (FAD 2, FAD 3), eigen AI-log (FAD 6)
