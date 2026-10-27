@@ -1,0 +1,79 @@
+# Draait bij elke pull request. Een merge mag pas als deze job groen is.
+name: Frontend
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop, prototype/iteration-2]
+
+# Een nieuwe push op dezelfde branch stopt de vorige run.
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  pull-requests: read
+  contents: read
+
+jobs:
+  # Stap 1: Bepaal of er echte code is gewijzigd (en niet alleen docs)
+  filter:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.changes.outputs.code == 'true' || steps.changes.outputs.workflow == 'true' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: changes
+        with:
+          predicate-quantifier: 'every'
+          filters: |
+            code:
+              - 'frontend/**'
+              - '!frontend/**/*.md'
+              - '!frontend/docs/**'
+            workflow:
+              - '.github/workflows/frontend.yml'
+
+  # Stap 2: Voer de checks alleen uit als er code-wijzigingen zijn
+  check-and-build:
+    name: Lint, typecheck, test en build
+    needs: filter
+    if: needs.filter.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    # Uitrollen mag max. 15 minuten kosten.
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # zelfde versie als de Dockerfile
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Pakketten installeren
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # Vitest komt mee met de datalaag (#154). Tot die tijd slaat deze stap over.
+      - name: Tests
+        run: npm run test --if-present
+
+      # Testplan R4: 0 high/critical kwetsbaarheden in npm-pakketten.
+      - name: Kwetsbaarheden (npm audit)
+        run: npm audit --audit-level=high
+
+      - name: Build
+        run: npm run build
