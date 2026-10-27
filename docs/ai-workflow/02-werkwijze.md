@@ -28,6 +28,7 @@ Zo is het werk voorspelbaar, zit er altijd een mens tussen, en heb je na elke ta
 ### Stap 5 · Pull request en review door een teamgenoot
 - PR naar `prototype/iteration-2`. Het PR-sjabloon vraagt om het AI-gebruik.
 - **Geen merge zonder:** geslaagde build + tests, en akkoord van één teamgenoot.
+- **Automatische AI-review:** GitHub Copilot reviewt elke PR met de regels uit [`REVIEW.md`](../../REVIEW.md) en `AGENTS.md`. Dit is een extra check, geen vervanging van de teamgenoot. Lees de opmerkingen, beslis zelf wat je overneemt en noteer in je log wat de AI-review vond (bewijs voor DVO 4 en reflectie #180).
 - Reviewer let vooral op: harde regels (AGENTS.md §3), AOE-keuzes, toegankelijkheid.
 
 ### Stap 6 · Loggen
