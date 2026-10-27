@@ -1,0 +1,124 @@
+# 01 · Projectcontext (voor mens én AI)
+
+Dit is het **contextpakket**. Geef dit bestand aan de AI bij elke sessie (of laat de AI het lezen via `AGENTS.md`).
+Verandert er een besluit? Pas het eerst hier aan, dan pas in de code. Zo werkt de AI nooit met oude keuzes.
+
+> Bron van waarheid voor besluiten blijft de **AOE (v1.7)**. Dit bestand is een samenvatting ervan.
+> Wijkt dit bestand af van de AOE? Dan geldt de AOE en passen we dit bestand aan.
+
+## 1. Wat bouwen we
+
+Een proof of concept (PoC) voor het **NVWA Innovatielab**. HR-medewerkers vinden er zelf kandidaten mee in Europa voor vacatures die moeilijk te vullen zijn (data, management, dierenartsen).
+
+De flow:
+
+1. Recruiter logt in.
+2. Recruiter voert een vacature in en kiest: zoeken in Nederland of in de hele EU.
+3. Het systeem zoekt in bronnen, analyseert profielen en stelt een benaderingsmail voor.
+4. Recruiter beoordeelt elke kandidaat: goedkeuren of afwijzen, mail aanpassen.
+5. Alleen goedgekeurde kandidaten gaan naar een Word-export.
+
+**Waarom:** minder afhankelijk zijn van dure Amerikaanse platforms (LinkedIn Recruiter, Indeed), binnen de AVG en de EU AI-verordening.
+
+**PoC-doel (testplan):** onderzoeken of een tool kwalitatief goede kandidaten kan werven.
+
+## 2. Gebruikers
+
+| Rol | Wat doet die | Belangrijk |
+|---|---|---|
+| Recruiter / HR-medewerker | Zoekopdracht starten, kandidaten beoordelen, exporteren | Geen technische kennis. Moet zonder uitleg kunnen werken |
+| Beheerder (IT-beheer) | Gebruikers en instellingen beheren (scherm 8) | |
+
+**Ontwerpprincipes (AOE §2.2):**
+- Werkt zonder uitleg.
+- Alles is herleidbaar naar een bron (elke bewering heeft een klikbare bron).
+- Het systeem stelt voor, de gebruiker besluit.
+
+## 3. Schermen
+
+| Nr | Scherm | Eigenaar | Issue | Featurekaart |
+|---|---|---|---|---|
+| 1 | Inloggen | Levi (+ Issam backend) | #156 | [scherm-1-inloggen](features/scherm-1-inloggen.md) |
+| 2 | Overzicht zoekopdrachten | Levi | #157 | [scherm-2-overzicht](features/scherm-2-overzicht.md) |
+| 3 | Vacature invoeren | Levi | #158 | [scherm-3-vacature](features/scherm-3-vacature.md) |
+| 4 | Status en resultaten | Levi | #159 | [scherm-4-status](features/scherm-4-status.md) |
+| 5 | Kandidaten beoordelen | Joran | #160 | [scherm-5-beoordelen](features/scherm-5-beoordelen.md) |
+| 6 | Kandidaatdetails | Joran | #161 | [scherm-6-kandidaat](features/scherm-6-kandidaat.md) |
+| 7 | Word-export | Joran (+ Issam endpoint) | #163 | [scherm-7-export](features/scherm-7-export.md) |
+| 8 | Beheer | Levi | #162 | [scherm-8-beheer](features/scherm-8-beheer.md) |
+
+Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijlage A.)
+
+## 4. Vaste technische keuzes
+
+| Onderwerp | Keuze | Waar vastgelegd |
+|---|---|---|
+| Frontend-framework | Next.js (App Router), TypeScript | AOE §4.3, H7 (v1.6) |
+| Componenten | NL Design System (Rijkshuisstijl Community-tokens, Utrecht-componenten) | AOE §4.1 |
+| State | TanStack Query voor serverdata, Zustand voor de ingelogde gebruiker | AOE §4.1 |
+| Backend | Python + FastAPI | AOE §4.1 |
+| Database | PostgreSQL (+ blob storage waar nodig) | AOE §4.1, §5.3 |
+| Inloggen | Eigen login, geen Entra ID. Gehashte wachtwoorden, HTTPOnly-cookie, max. 8 uur | AOE §4.3, §5.1, H7 (v1.6) |
+| AI-model | Lokaal open-weight model via Ollama. Exact model kiezen we in de eerste bouwweek | AOE §4.3 (v1.7) |
+| Bronnen | ORCID (open API) en LinkedIn – LinkedIn alleen binnen de voorwaarden, na toets privacy officer (#165) | AOE §4.3 (v1.7) |
+| Hosting | Lokaal met Docker Compose | AOE §4.3 (v1.7) |
+| Monitoring | `/health`, Prometheus + Grafana, gestructureerde logging zonder persoonsgegevens. Grafana toont ook de matchscore (modeldrift) | AOE §4.3 (v1.7) |
+| Word-export | Backend maakt het bestand via `/export` (niet opslaan). Frontend regelt selectie, controle en download | AOE H7 (v1.6) |
+| Tests | Vitest (frontend), pytest (backend), testdata via MSW, e2e met Playwright | Testplan, #152 |
+
+## 5. API-contract (AOE §5.1–5.2)
+
+- Basis: `/api/v1`
+- `POST /searches` → start zoekopdracht, antwoord `202 Accepted` + id. Frontend pollt `GET /searches/{id}`.
+- `GET /searches` → eigen zoekopdrachten met status.
+- `GET /searches/{id}/candidates` of `GET /candidates?searchId=` → kandidaten (exacte vorm: zie AOE §5.2).
+- `PATCH /candidates/{id}` → besluit (goedgekeurd/afgewezen) en aangepaste mail.
+- `GET /searches/{id}/export` → Word-bestand van **alleen goedgekeurde** kandidaten.
+- `GET /health` → status van app, database, AI-model en bronnen.
+- JSON in **camelCase**. Fouten als **`application/problem+json`** met een `correlationId`.
+
+> Wijkt de exacte route af in AOE §5.2? Dan geldt de AOE. Issam houdt de OpenAPI-spec (`/docs`) bij; de frontend genereert types uit die spec.
+
+## 6. Data (AOE §5.3)
+
+- Entiteiten: **Gebruiker, ZoekOpdracht, Vacature, Kandidaat, Bron**. Biografie van een kandidaat als JSON.
+- Zoekopdracht: max. **30 dagen** bewaren. Kandidaten: max. **4 weken**. **Afgewezen kandidaten direct weg.**
+- Filters alleen in `sessionStorage`. Sessie max. 8 uur.
+- Word-export wordt **niet** opgeslagen.
+- Naar het taalmodel gaan alleen de vacature en beroepsgegevens. Geen achternaam, geen e-mailadres.
+
+## 7. Regels uit wet en beleid
+
+- **AI-verordening:** werving is **hoog risico** (bijlage III, punt 4). Dus: mens keurt elke kandidaat goed, AI-label op AI-tekst, logging zonder persoonsgegevens, uitleg waarom een kandidaat wordt voorgesteld.
+- **AVG:** dataminimalisatie, bewaartermijnen, art. 14 (mail noemt waar we iemand vonden). Voor echt gebruik is een DPIA nodig (#165).
+- **EU:** taalmodel en data blijven binnen de EU (lokaal).
+
+## 8. Kwaliteitseisen en normen (AOE §3.2, §6.1, testplan)
+
+| Eis | Norm |
+|---|---|
+| Matchkwaliteit | > 70% van de voorgestelde kandidaten relevant volgens recruiter. Dierenartsen alleen op vereiste kwalificaties. Recruiter begrijpt waarom |
+| Snelheid | Interface reageert ≤ 2 s. Zoekopdracht klaar ≤ 5 min (voorlopig) |
+| Bediening | Kandidaat goedkeuren/afwijzen in max. 2 klikken |
+| AI-label | Op 100% van de AI-tekst |
+| Toegankelijkheid | WCAG 2.2 AA, 0 axe-fouten, Lighthouse ≥ 90, volledig met toetsenbord |
+| Platform | Edge, Chrome en mobiel vanaf 320 px |
+| Betrouwbaarheid | Valt een bron uit, dan blijven de andere resultaten zichtbaar met een waarschuwing |
+| Veiligheid | 401 zonder sessie. Geen XSS via gescrapete tekst of AI-tekst |
+| Usability | ≥ 90% van de taken lukt bij eerste gebruik |
+| Uitrol | ≤ 15 minuten, zonder handwerk. Geen merge zonder review en geslaagde build |
+| Tests | ± 70% dekking op kernlogica |
+
+## 9. Wat er al ligt
+
+- **Iteratie 2 begint vanaf nul.** Op deze branch staat geen oude code meer.
+- Branch `prototype/iteration-1` = de **demo** (Next.js + Python, SQLite, Entra ID, bronnen OpenAlex/ORCID/GitHub/LinkedIn via zoekmachine). Gebruik dit alleen als **referentie** voor ideeën over zoeklogica, scoring en prompts. Niet overnemen zonder review: de demo wijkt af van de AOE (SQLite, Entra ID, geen TanStack/Zustand, geen tests).
+- Bevindingen uit de demo: [docs/referentie/onderzoek-demo-iteratie-1.md](../referentie/onderzoek-demo-iteratie-1.md).
+
+## 10. Open punten (eerst beslissen, dan genereren)
+
+- [ ] **CI-platform:** AOE noemt Azure DevOps + Azure Pipelines, maar de repo staat op GitHub. Kiezen en in AOE §4.3 zetten (#155).
+- [ ] **Welke AI-codeerassistent mag** binnen de NVWA (en met welke instellingen)? Navragen bij Theo/Rashid. Hoort ook in de reflectie (#180).
+- [ ] **Exact taalmodel** voor Ollama kiezen in de eerste bouwweek (#167).
+- [ ] **Scherm 7** = export? Check met AOE Bijlage A.
+- [ ] Issue #163 zegt nog "nog kiezen" over de export; AOE v1.6 H7 heeft dit al besloten (backend maakt het bestand). Issue bijwerken.
