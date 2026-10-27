@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+import { SkipLink } from "@rijkshuisstijl-community/components-react";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
+
+// NL Design System: lettertype (lokaal, geen externe fontdienst), tokens en componentstijlen.
+import "@rijkshuisstijl-community/font/dist/index.css";
+import "@rijkshuisstijl-community/design-tokens/dist/index.css";
+import "@rijkshuisstijl-community/components-css/dist/index.css";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Slimme Sourcing",
+  description: "Kandidaten vinden voor moeilijk te vullen vacatures bij de NVWA",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="nl">
+      {/* rhc-theme geeft alle NL Design System-tokens door aan de componenten */}
+      <body className="rhc-theme utrecht-body">
+        <SkipLink href="#main">Naar de inhoud</SkipLink>
+        <SiteHeader />
+        <main id="main" className="page-content">
+          {children}
+        </main>
+        <SiteFooter />
+      </body>
+    </html>
+  );
+}
