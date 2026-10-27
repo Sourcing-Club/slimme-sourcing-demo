@@ -1,4 +1,3 @@
-# Frontend-pipeline (AOE §4.3 en §6.1, testplan R4 en R10).
 # Draait bij elke pull request. Een merge mag pas als deze job groen is.
 name: Frontend
 
@@ -16,10 +15,29 @@ permissions:
   contents: read
 
 jobs:
+  # Stap 1: Bepaal of er echte code is gewijzigd (en niet alleen docs)
+  filter:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: changes
+        with:
+          filters: |
+            code:
+              - 'frontend/**'
+              - '!frontend/**/*.md'
+              - '!frontend/docs/**'
+
+  # Stap 2: Voer de checks alleen uit als er code-wijzigingen zijn
   check-and-build:
     name: Lint, typecheck, test en build
+    needs: filter
+    if: needs.filter.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Uitrollen mag max. 15 minuten kosten (AOE §3.2, uitrolbaarheid).
+    # Uitrollen mag max. 15 minuten kosten.
     timeout-minutes: 15
     defaults:
       run:
