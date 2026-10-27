@@ -20,17 +20,20 @@ jobs:
   filter:
     runs-on: ubuntu-latest
     outputs:
-      code: ${{ steps.changes.outputs.code }}
+      code: ${{ steps.changes.outputs.code == 'true' || steps.changes.outputs.workflow == 'true' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
         id: changes
         with:
+          predicate-quantifier: 'every'
           filters: |
             code:
               - 'frontend/**'
               - '!frontend/**/*.md'
               - '!frontend/docs/**'
+            workflow:
+              - '.github/workflows/frontend.yml'
 
   # Stap 2: Voer de checks alleen uit als er code-wijzigingen zijn
   check-and-build:
