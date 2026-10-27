@@ -11,3 +11,21 @@ Proof of concept voor het NVWA Innovatielab: HR-medewerkers vinden zelf kandidat
 - De oude demo (iteratie 1): branch `prototype/iteration-1`
 
 Team: Joran Floor, Levi Janssen, Issam Amarnis · Praktijkbegeleider: Theo Budding (NVWA) · Studentbegeleider: Simeon Folkertsma (CHE)
+
+## Lokaal draaien
+
+```bash
+cp .env.example .env      # vul de wachtwoorden en SESSION_SECRET in
+docker compose up -d --build
+```
+
+| Dienst | Adres |
+|---|---|
+| Frontend | http://localhost:3000 |
+| Backend (OpenAPI op `/docs`) | http://localhost:8000 |
+| Grafana | http://localhost:3001 |
+| Prometheus | http://localhost:9090 |
+| Ollama | http://localhost:11434 |
+
+Alles staat alleen op `127.0.0.1` open. Een GPU voor Ollama: `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d`.
+De backend start pas als `backend/requirements.txt` en `backend/app/main.py` er zijn (backend-skelet, Issam).
