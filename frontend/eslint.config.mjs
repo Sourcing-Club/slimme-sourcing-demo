@@ -11,7 +11,8 @@ const eslintConfig = defineConfig([
       "react/no-danger": "error",
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  // public/mockServiceWorker.js wordt gegenereerd door MSW (npx msw init).
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "public/mockServiceWorker.js"]),
 ]);
 
 export default eslintConfig;
