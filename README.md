@@ -43,3 +43,7 @@ De PoC draait op de Dokploy-server van Joran, project **Slimme Sourcing (NVWA Po
 
 Wachtwoorden en `SESSION_SECRET` staan alleen in Dokploy, niet in de repo.
 Prometheus en Grafana draaien (nog) niet online; lokaal wel via `docker compose`.
+## Pipeline
+
+Bij elke pull request draait [GitHub Actions](.github/workflows/frontend.yml) voor de frontend: lint, typecheck, tests, `npm audit` (geen high/critical) en build.
+Geen merge zonder review en groene build: zet in GitHub bij **Settings → Branches** een regel op `prototype/iteration-2`, `develop` en `main` met *Require a pull request* (1 approval) en de required check *Lint, typecheck, test en build*.
