@@ -1,0 +1,36 @@
+# Vinkt taken automatisch af en sluit issues die af zijn (zie .github/scripts/taken-bijwerken.js).
+# Staat op prototype/iteration-2 (voor PR's naar die branch) én op develop (voor issue-events,
+# die altijd de workflow van de standaardbranch gebruiken). Houd beide kopieën gelijk.
+name: Taken bijwerken
+
+on:
+  pull_request_target:
+    types: [closed]
+  issues:
+    types: [edited, closed, reopened]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * *' # elke ochtend alles nalopen
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: taken-bijwerken
+  cancel-in-progress: false
+
+jobs:
+  bijwerken:
+    if: github.event_name != 'pull_request_target' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      # Checkt de base-branch uit, nooit de code uit de PR.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const run = require('./.github/scripts/taken-bijwerken.js');
+            await run({ github, context, core });

@@ -1,5 +1,7 @@
 ## Wat
-<!-- Welke kaart/issue? Wat doet deze PR in 1–3 zinnen. -->
+<!-- Welke kaart/issue? Wat doet deze PR in 1–3 zinnen.
+     "Closes #N" vinkt bij de merge jouw regel in #N af (en sluit het issue als alles af is).
+     Alleen een deel van je taak? Gebruik "Hoort bij #N". -->
 Closes #
 
 ## AI-gebruik

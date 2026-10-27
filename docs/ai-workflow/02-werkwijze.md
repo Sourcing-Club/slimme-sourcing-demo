@@ -33,7 +33,21 @@ Zo is het werk voorspelbaar, zit er altijd een mens tussen, en heb je na elke ta
 
 ### Stap 6 · Loggen
 - Zet de sessie in je eigen log in [`docs/ai-log/`](../ai-log/) (zie [07-ai-gebruikslog.md](07-ai-gebruikslog.md)).
-- Link de logregel in een reactie op het issue. Sluit het issue pas daarna.
+- Zet de link naar je logregel bij **Logregel** in de PR. Bij de merge zet de bot hem als reactie op het issue.
+
+## Automatisch afvinken en sluiten
+
+De workflow [`taken-bijwerken`](../../.github/workflows/taken-bijwerken.yml) houdt de issues bij. Je hoeft zelf niets af te vinken of te sluiten.
+
+| Jij doet | Wat er gebeurt |
+|---|---|
+| PR met `Closes #160` wordt gemerged | Jouw regel bij "Wie doet wat" in #160 wordt afgevinkt, met een reactie (+ logregel) |
+| PR met `Hoort bij #154` wordt gemerged | Alleen een reactie op #154, niets afgevinkt (voor een deel van je taak) |
+| Alle regels in een issue zijn afgevinkt | Issue gaat dicht → op het bord naar **Done** |
+| Taak zonder PR (rapport, test, gesprek) | Vink je eigen regel in het issue af; staat alles aan, dan sluit het issue vanzelf |
+| Taak af | Je indicator in **📋 Leeruitkomsten &lt;naam&gt;** krijgt een vinkje zodra al je gekoppelde taken af zijn |
+
+Let op: `Closes` werkt hier ook op `prototype/iteration-2` (GitHub doet dat zelf alleen op de standaardbranch), en sluit een gedeeld issue pas als **iedereen** zijn deel af heeft. Elke ochtend en via *Actions → Taken bijwerken → Run workflow* wordt alles nog eens nagelopen.
 
 ## Branches
 
