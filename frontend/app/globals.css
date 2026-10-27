@@ -1,0 +1,21 @@
+/* Alleen layout en kleine aanvullingen. Kleuren, fonts en ruimtes komen uit de NL Design System-tokens. */
+
+body {
+  font-family: var(--rhc-text-font-family-default);
+}
+
+.page-content {
+  box-sizing: border-box;
+  max-inline-size: 72rem;
+  margin-inline: auto;
+  padding: var(--rhc-space-max-2xl, 2rem) var(--rhc-space-max-md, 1rem);
+}
+
+.ai-label {
+  display: inline-block;
+  padding-inline: var(--rhc-space-max-sm, 0.5rem);
+  border: 1px solid currentcolor;
+  border-radius: var(--rhc-border-radius-sm, 4px);
+  font-size: 0.875rem;
+  font-weight: bold;
+}
