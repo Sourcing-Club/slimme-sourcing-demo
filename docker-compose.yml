@@ -1,0 +1,124 @@
+# Slimme Sourcing – alles lokaal draaien met één commando:
+#   cp .env.example .env   (en vul de wachtwoorden in)
+#   docker compose up -d --build
+#
+# Alleen de frontend (met MSW, zonder backend):  docker compose up -d frontend
+# Met GPU voor Ollama:  docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+#
+# Poorten zijn alleen op 127.0.0.1 open (niet op het netwerk). Op een server (bijv. Dokploy)
+# zet je er een reverse proxy met HTTPS voor; open de database en Ollama nooit naar buiten.
+
+name: slimme-sourcing
+
+services:
+  frontend:
+    build: ./frontend
+    environment:
+      # Adres van de backend binnen het Docker-netwerk (server-side calls van Next.js)
+      BACKEND_URL: http://backend:8000
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    restart: unless-stopped
+    # Bewust geen depends_on op de backend: de frontend moet ook alleen kunnen draaien (MSW).
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sourcing}:${POSTGRES_PASSWORD:?zet POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-sourcing}
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      SESSION_SECRET: ${SESSION_SECRET:?zet SESSION_SECRET in .env}
+      SESSION_MAX_HOURS: ${SESSION_MAX_HOURS:-8}
+      RETENTION_SEARCH_DAYS: ${RETENTION_SEARCH_DAYS:-30}
+      RETENTION_CANDIDATE_DAYS: ${RETENTION_CANDIDATE_DAYS:-28}
+      LOG_FORMAT: json
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sourcing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?zet POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-sourcing}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:0.12.6
+    volumes:
+      - ollama-models:/root/.ollama
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+    restart: unless-stopped
+
+  # Haalt één keer het taalmodel op (OLLAMA_MODEL in .env). Leeg = overslaan.
+  ollama-init:
+    image: ollama/ollama:0.12.6
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -z "$$OLLAMA_MODEL" ]; then echo "OLLAMA_MODEL is leeg, geen model opgehaald"; exit 0; fi
+        until ollama list >/dev/null 2>&1; do sleep 2; done
+        ollama pull "$$OLLAMA_MODEL"
+    restart: "no"
+
+  prometheus:
+    image: prom/prometheus:v3.7.2
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.2.1
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?zet GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  ollama-models:
+  prometheus-data:
+  grafana-data:
