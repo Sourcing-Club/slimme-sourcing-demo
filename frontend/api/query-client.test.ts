@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { useUserStore } from "@/auth/user-store";
 import { ApiError } from "./client";
 import { makeQueryClient, shouldRetry } from "./query-client";
+import { queryKeys } from "./query-keys";
 
 const apiError = (status: number) => new ApiError({ status, title: "x" });
 
@@ -28,5 +30,33 @@ describe("shouldRetry", () => {
 describe("makeQueryClient", () => {
   it("verstuurt een besluit (mutation) nooit automatisch opnieuw", () => {
     expect(makeQueryClient().getDefaultOptions().mutations?.retry).toBe(false);
+  });
+});
+
+describe("verlopen sessie (401)", () => {
+  const recruiter = { id: "gebruiker-001", email: "recruiter@example.org", role: "recruiter" as const };
+
+  it("vergeet de gebruiker, zodat AuthGuard doorstuurt naar /login", async () => {
+    const queryClient = makeQueryClient();
+    useUserStore.getState().setUser(recruiter);
+    queryClient.setQueryData(queryKeys.currentUser, recruiter);
+
+    await queryClient
+      .fetchQuery({ queryKey: ["searches"], queryFn: () => Promise.reject(apiError(401)) })
+      .catch(() => undefined);
+
+    expect(useUserStore.getState().user).toBeNull();
+    expect(queryClient.getQueryData(queryKeys.currentUser)).toBeUndefined();
+  });
+
+  it("laat de gebruiker ingelogd bij andere fouten", async () => {
+    const queryClient = makeQueryClient();
+    useUserStore.getState().setUser(recruiter);
+
+    await queryClient
+      .fetchQuery({ queryKey: ["searches"], queryFn: () => Promise.reject(apiError(404)) })
+      .catch(() => undefined);
+
+    expect(useUserStore.getState().user).toEqual(recruiter);
   });
 });

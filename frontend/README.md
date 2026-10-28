@@ -66,6 +66,22 @@ we zelf samenstellen:
 
 De browser praat altijd met dezelfde origin (`/api/v1`). Zo werkt de sessiecookie (HTTPOnly) zonder CORS.
 
+## Inloggen (#156)
+
+| Onderdeel | Bestand | Wat |
+|---|---|---|
+| Loginscherm | `app/login/page.tsx`, `auth/LoginForm.tsx` | E-mail + wachtwoord. Fouten staan bij het veld; bij 401 altijd dezelfde melding (verraadt niet óf een e-mailadres bestaat) |
+| Ingelogde gebruiker | `auth/user-store.ts` | Zustand, alleen in het geheugen. Geen token of sessie in de browser: die zit in een HTTPOnly-cookie van de backend |
+| Afschermen | `auth/AuthGuard.tsx` | In `app/searches/layout.tsx` en `app/admin/layout.tsx`. Zonder sessie door naar `/login`. Nieuwe afgeschermde route? Zet er ook een layout met `AuthGuard` bij |
+| Sessie verlopen | `api/query-client.ts` | Elke 401 vergeet de gebruiker; `AuthGuard` stuurt dan door naar `/login` |
+| Uitloggen | `auth/UserMenu.tsx` | In de kop. Wist ook alle opgehaalde gegevens uit het geheugen |
+
+De endpoints `POST /auth/login`, `POST /auth/logout` en `GET /auth/me` zijn een **aanname** tot de backend er is (Issam).
+`AuthGuard` is gemak voor de gebruiker; de echte beveiliging is de backend (401 zonder geldige sessie).
+
+Testaccounts in `dev:mock` en tests (verzonnen): `recruiter@example.org` en `beheerder@example.org`, wachtwoord in
+`mocks/data.ts`. Na herladen ben je in `dev:mock` weer uitgelogd (de nep-backend onthoudt niets).
+
 ### Nepdata (`mocks/`)
 
 Fictieve zoekopdrachten: `zoek-001` (loopt, na 2× pollen klaar), `zoek-002` (LinkedIn valt uit), `zoek-fout` (serverfout).

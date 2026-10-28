@@ -10,4 +10,5 @@ export const queryKeys = {
     detail: (candidateId: string) => ["candidates", "detail", candidateId] as const,
   },
   export: (searchId: string) => ["export", searchId] as const,
+  currentUser: ["currentUser"] as const,
 };

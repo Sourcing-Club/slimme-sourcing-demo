@@ -21,11 +21,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       {/* rhc-theme geeft alle NL Design System-tokens door aan de componenten */}
       <body className="rhc-theme utrecht-body">
         <SkipLink href="#main">Naar de inhoud</SkipLink>
-        <SiteHeader />
-        <main id="main" className="page-content">
-          <Providers>{children}</Providers>
-        </main>
-        <SiteFooter />
+        {/* Ook de kop binnen Providers: daar staat de uitlogknop, die TanStack Query gebruikt. */}
+        <Providers>
+          <SiteHeader />
+          <main id="main" className="page-content">
+            {children}
+          </main>
+          <SiteFooter />
+        </Providers>
       </body>
     </html>
   );
