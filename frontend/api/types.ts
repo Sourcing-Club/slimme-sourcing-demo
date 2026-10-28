@@ -116,3 +116,19 @@ export type ProblemDetails = {
   instance?: string;
   correlationId?: string;
 };
+
+/** Rollen uit featurekaart 1. De beheerder mag ook naar scherm 8. */
+export type UserRole = "recruiter" | "admin";
+
+/** De ingelogde gebruiker (GET /auth/me). Alleen wat de interface nodig heeft. */
+export type User = {
+  id: string;
+  email: string;
+  role: UserRole;
+};
+
+/** Body van POST /auth/login. */
+export type LoginRequest = {
+  email: string;
+  password: string;
+};

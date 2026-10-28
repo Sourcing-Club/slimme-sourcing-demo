@@ -1,5 +1,7 @@
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, type QueryKey } from "@tanstack/react-query";
+import { useUserStore } from "@/auth/user-store";
 import { isApiError } from "./client";
+import { queryKeys } from "./query-keys";
 
 const MAX_RETRIES = 2;
 
@@ -14,7 +16,20 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
 }
 
 export function makeQueryClient(): QueryClient {
-  return new QueryClient({
+  // 401 = sessie verlopen (max. 8 uur). Gebruiker vergeten; AuthGuard stuurt dan door naar /login.
+  const onUnauthorized = (error: unknown, failedQueryKey?: QueryKey) => {
+    if (!isApiError(error) || error.status !== 401) return;
+    useUserStore.getState().clearUser();
+    // Oude sessiecontrole weggooien, zodat AuthGuard opnieuw vraagt wie er is ingelogd.
+    // Niet als die controle zelf de 401 gaf: dan vraagt AuthGuard het eindeloos opnieuw.
+    if (failedQueryKey?.[0] !== queryKeys.currentUser[0]) {
+      queryClient.removeQueries({ queryKey: queryKeys.currentUser });
+    }
+  };
+
+  const queryClient = new QueryClient({
+    queryCache: new QueryCache({ onError: (error, query) => onUnauthorized(error, query.queryKey) }),
+    mutationCache: new MutationCache({ onError: (error) => onUnauthorized(error) }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,
@@ -28,4 +43,5 @@ export function makeQueryClient(): QueryClient {
       },
     },
   });
+  return queryClient;
 }

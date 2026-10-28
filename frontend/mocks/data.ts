@@ -1,4 +1,4 @@
-import type { Candidate, Search } from "@/api/types";
+import type { Candidate, Search, User } from "@/api/types";
 
 // ⚠️ Alleen VERZONNEN gegevens (AGENTS.md §3, testplan #152).
 // Namen, profielen en links zijn bedacht. Links gebruiken het gereserveerde domein .example,
@@ -233,4 +233,13 @@ export const candidates: Candidate[] = [
     sources: [orcid("bron-inspecteur-1", "0000-0000-0000-0009")],
     mailDraft: mail("ORCID-profiel"),
   },
+];
+
+// Testaccounts voor de nep-backend (#156). Verzonnen, alleen voor tests en `npm run dev:mock`.
+// De echte accounts staan gehasht in PostgreSQL (backend, Issam).
+export const TEST_PASSWORD = "test-wachtwoord";
+
+export const testUsers: User[] = [
+  { id: "gebruiker-001", email: "recruiter@example.org", role: "recruiter" },
+  { id: "gebruiker-002", email: "beheerder@example.org", role: "admin" },
 ];

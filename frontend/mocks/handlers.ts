@@ -1,6 +1,12 @@
 import { http, HttpResponse } from "msw";
-import type { Candidate, CandidateUpdate, ExportData, Search, SearchSummary } from "@/api/types";
-import { SEARCH_ID_SERVER_ERROR, candidates as initialCandidates, searches as initialSearches } from "./data";
+import type { Candidate, CandidateUpdate, ExportData, LoginRequest, Search, SearchSummary, User } from "@/api/types";
+import {
+  SEARCH_ID_SERVER_ERROR,
+  TEST_PASSWORD,
+  candidates as initialCandidates,
+  searches as initialSearches,
+  testUsers,
+} from "./data";
 
 // Nep-backend voor tests en `npm run dev:mock`. Volgt de AANGENOMEN routes uit api/endpoints.ts.
 // Het "*" ervoor laat de handlers werken op elke origin (localhost, jsdom, Dokploy).
@@ -10,13 +16,14 @@ const API = "*/api/v1";
 export const POLLS_UNTIL_DONE = 2;
 const MAX_MAIL_LENGTH = 5000;
 
-type MockState = { searches: Search[]; candidates: Candidate[]; polls: Map<string, number> };
+// `user` = wie er is ingelogd. Na herladen van de pagina ben je in `dev:mock` weer uitgelogd.
+type MockState = { searches: Search[]; candidates: Candidate[]; polls: Map<string, number>; user: User | null };
 
 const clone = <T,>(value: T): T => structuredClone(value);
 let state: MockState = freshState();
 
 function freshState(): MockState {
-  return { searches: clone(initialSearches), candidates: clone(initialCandidates), polls: new Map() };
+  return { searches: clone(initialSearches), candidates: clone(initialCandidates), polls: new Map(), user: null };
 }
 
 /** Zet de nepdata terug naar het begin (na elke test). */
@@ -68,6 +75,22 @@ function isValidUpdate(body: unknown): body is CandidateUpdate {
 }
 
 export const handlers = [
+  http.post(`${API}/auth/login`, async ({ request }) => {
+    const body = (await request.json().catch(() => null)) as Partial<LoginRequest> | null;
+    const user = testUsers.find((u) => u.email === body?.email);
+    // Zelfde melding bij onbekend e-mailadres en verkeerd wachtwoord (featurekaart 1).
+    if (!user || body?.password !== TEST_PASSWORD) return problem(401, "E-mailadres of wachtwoord klopt niet");
+    state.user = user;
+    return HttpResponse.json(user);
+  }),
+
+  http.post(`${API}/auth/logout`, () => {
+    state.user = null;
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get(`${API}/auth/me`, () => (state.user ? HttpResponse.json(state.user) : problem(401, "Je bent niet ingelogd"))),
+
   http.get(`${API}/searches`, () => HttpResponse.json(state.searches.map(toSummary))),
 
   http.get(`${API}/searches/:searchId`, ({ params }) => {
