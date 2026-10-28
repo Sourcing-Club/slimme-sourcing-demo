@@ -10,6 +10,7 @@ npm run dev        # http://localhost:3000
 npm run typecheck  # TypeScript-controle
 npm run lint       # ESLint
 npm test           # Vitest (unit- en componenttests)
+npm run dev:mock   # zonder backend: MSW antwoordt met fictieve data (open via http://localhost:3000)
 ```
 
 ## Mappen (AOE §4.4)
@@ -18,8 +19,10 @@ npm test           # Vitest (unit- en componenttests)
 |---|---|
 | `app/` | De schermen van de flow (AOE Bijlage A). Eén map per route |
 | `components/` | Gedeelde componenten die op meerdere schermen terugkomen |
-| `api/` | Communicatie met de backend (`/api/v1`) |
+| `api/` | Communicatie met de backend (`/api/v1`): client, endpoints, types, query-keys |
 | `auth/` | Inloggen en routes afschermen |
+| `mocks/` | Nep-backend (MSW) met **alleen verzonnen** kandidaten, voor tests en `dev:mock` |
+| `test/` | Hulpjes voor tests (`renderWithQuery`) |
 
 ## Schermen
 
@@ -50,7 +53,29 @@ we zelf samenstellen:
 | `SafeText` | Toont tekst van bronnen of AI altijd als platte tekst (geen XSS). Lege regel = nieuwe alinea |
 | `SourceLink` | Klikbare bron. Alleen veilige `https:`-links worden klikbaar (`lib/safe-url.ts`); anders gewone tekst |
 
+## Data ophalen
+
+| Onderdeel | Bestand | Wat |
+|---|---|---|
+| TanStack Query | `app/providers.tsx`, `api/query-client.ts` | Eén QueryClient per tab. Opnieuw proberen alleen bij geen verbinding of 5xx; een besluit (mutation) nooit automatisch opnieuw |
+| API-client | `api/client.ts` | `apiFetch` naar `/api/v1`, cookie mee. Fout → `ApiError` met titel, detail en `correlationId` (problem+json). `toErrorMessageProps` → `<ErrorMessage>` |
+| Endpoints | `api/endpoints.ts` | Eén functie per endpoint (`getSearch`, `getCandidates`, `updateCandidate`, `getExportData`, …) |
+| Types | `api/types.ts` | ⚠️ **Aanname** tot de OpenAPI-spec van de backend er is (#164). Daarna genereren en dit bestand weg |
+| Query-keys | `api/query-keys.ts` | Alle keys op één plek |
+| Doorgeefluik | `app/api/v1/[...path]/route.ts` | Lokaal (docker compose) stuurt Next `/api/v1/*` door naar `BACKEND_URL`. Op Dokploy gaat `/api` rechtstreeks naar de backend |
+
+De browser praat altijd met dezelfde origin (`/api/v1`). Zo werkt de sessiecookie (HTTPOnly) zonder CORS.
+
+### Nepdata (`mocks/`)
+
+Fictieve zoekopdrachten: `zoek-001` (loopt, na 2× pollen klaar), `zoek-002` (LinkedIn valt uit), `zoek-fout` (serverfout).
+Fictieve kandidaten, met bewust lastige gevallen: XSS in de tekst, prompt-injectie, `javascript:`- en `http:`-links,
+een privéprofiel met bijna niks, en twee mensen met dezelfde naam in verschillende landen. Links gebruiken alleen het
+gereserveerde domein `.example`.
+
 ## Tests
 
 Vitest + Testing Library in jsdom (`vitest.config.mts`). Een test staat naast het bestand dat hij test (`*.test.tsx`).
 NL Design System-pakketten laden CSS; daarom staan ze in `server.deps.inline` in de config.
+De nep-backend (MSW) draait in elke test (`vitest.setup.ts`); een verzoek zonder handler laat de test falen.
+Componenten met data render je met `renderWithQuery` uit `test/render.tsx`.
