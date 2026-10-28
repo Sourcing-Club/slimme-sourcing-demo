@@ -31,6 +31,28 @@ describe("LoginForm", () => {
     expect(useUserStore.getState().user).toEqual(recruiter);
   });
 
+  it("wist bij inloggen de gegevens van een vorige gebruiker uit het geheugen", async () => {
+    const { queryClient } = renderWithQuery(<LoginForm />);
+    queryClient.setQueryData(["searches"], [{ id: "zoek-van-vorige-gebruiker" }]);
+    await fillIn(recruiter.email, TEST_PASSWORD);
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/searches"));
+    expect(queryClient.getQueryData(["searches"])).toBeUndefined();
+  });
+
+  it("haalt de oude melding van de server weg als daarna een veld leeg is", async () => {
+    renderWithQuery(<LoginForm />);
+    await fillIn(recruiter.email, "fout-wachtwoord");
+    expect(await screen.findByText("E-mailadres of wachtwoord klopt niet")).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.clear(screen.getByLabelText("Wachtwoord"));
+    await user.click(screen.getByRole("button", { name: "Inloggen" }));
+
+    expect(screen.getByLabelText("Wachtwoord")).toHaveAccessibleDescription("Vul je wachtwoord in.");
+    expect(screen.queryByText("E-mailadres of wachtwoord klopt niet")).toBeNull();
+  });
+
   it("koppelt foutmeldingen aan het veld en zet de focus op het eerste foute veld", async () => {
     renderWithQuery(<LoginForm />);
     await fillIn("", "");
