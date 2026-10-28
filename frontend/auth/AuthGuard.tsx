@@ -10,10 +10,8 @@ import { ErrorMessage } from "@/components/ErrorMessage";
 import { LoadingStatus } from "@/components/LoadingStatus";
 import { useUserStore } from "./user-store";
 
-/**
- * Toont de pagina alleen aan een ingelogde gebruiker; anders door naar /login.
- * Dit is gemak voor de gebruiker. De echte beveiliging is de backend: die geeft 401 zonder geldige sessie.
- */
+// Toont de pagina alleen aan een ingelogde gebruiker; anders door naar /login.
+// Dit is gemak voor de gebruiker. De echte beveiliging is de backend: die geeft 401 zonder geldige sessie.
 export function AuthGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const user = useUserStore((state) => state.user);

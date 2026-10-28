@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FormFieldTextInput, PrimaryActionButton } from "@rijkshuisstijl-community/components-react";
 import { isApiError, toErrorMessageProps } from "@/api/client";
 import { login } from "@/api/endpoints";
@@ -19,7 +19,7 @@ function validateLogin(email: string, password: string): FieldErrors {
   return errors;
 }
 
-// Bij 401 een vaste tekst: de melding mag niet verraden óf een e-mailadres bestaat (featurekaart 1).
+// Bij 401 een vaste tekst: de melding mag niet verraden óf een e-mailadres bestaat.
 function loginErrorProps(error: unknown) {
   if (isApiError(error) && error.status === 401) {
     return { title: "E-mailadres of wachtwoord klopt niet", detail: "Controleer wat je hebt ingevuld en probeer het opnieuw." };
@@ -32,6 +32,7 @@ function loginErrorProps(error: unknown) {
 
 export function LoginForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const setUser = useUserStore((state) => state.setUser);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const emailRef = useRef<HTMLInputElement>(null);
@@ -40,6 +41,8 @@ export function LoginForm() {
   const loginMutation = useMutation({
     mutationFn: login,
     onSuccess: (user) => {
+      // Gegevens van een vorige gebruiker (bijv. na een verlopen sessie) niet laten zien aan de nieuwe.
+      queryClient.clear();
       setUser(user);
       router.replace("/searches");
     },
@@ -54,6 +57,8 @@ export function LoginForm() {
     const errors = validateLogin(email, password);
     setFieldErrors(errors);
     if (errors.email || errors.password) {
+      // Oude melding van de server weg, anders staan er twee verschillende fouten tegelijk.
+      loginMutation.reset();
       // Focus naar het eerste foute veld, zodat toetsenbord- en schermlezergebruikers direct de fout horen.
       (errors.email ? emailRef : passwordRef).current?.focus();
       return;
