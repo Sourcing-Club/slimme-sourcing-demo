@@ -30,7 +30,7 @@ describe("SearchOverview", () => {
     const headers = within(table)
       .getAllByRole("columnheader")
       .map((header) => header.textContent);
-    expect(headers).toEqual(["Vacature", "Status", "Kandidaten", "Datum", "Bewaard"]);
+    expect(headers).toEqual(["Vacature", "Status", "Kandidaten", "Gestart op", "Bewaard"]);
     // De vacature is de kop van elke rij, zodat een schermlezer die bij elke cel noemt.
     const rowHeaders = within(table)
       .getAllByRole("rowheader")
