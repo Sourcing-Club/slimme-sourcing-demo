@@ -51,6 +51,7 @@ export const handlers = [
 
   // Overzicht zoekopdrachten (#157). Filteren op gebruiker doet de echte backend.
   http.get(`${API}/searches`, () => HttpResponse.json(testSearches)),
+
   // Nieuwe zoekopdracht (#158)
   http.get(`${API}/search-methods`, () => HttpResponse.json(testSearchMethods)),
 

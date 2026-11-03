@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ActionGroup,
   Alert,
@@ -51,6 +51,7 @@ const VACANCY_FIELD_NAME: Record<VacancyInputType, string> = {
 
 export function NewSearchForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [inputType, setInputType] = useState<VacancyInputType>("text");
   const [errors, setErrors] = useState<NewSearchErrors>({});
   const regionErrorId = useId();
@@ -65,7 +66,12 @@ export function NewSearchForm() {
   const createMutation = useMutation({
     mutationFn: createSearch,
     // 202 + id: de backend zoekt op de achtergrond. Scherm 4 laat de voortgang zien.
-    onSuccess: ({ id }) => router.push(`/searches/${encodeURIComponent(id)}`),
+    onSuccess: ({ id }) => {
+      // Het overzicht (scherm 2) opnieuw laden als je er terugkomt. Anders mist de nieuwe zoekopdracht
+      // tot `staleTime` (30 s) voorbij is, omdat Next de pagina bewaart (React Activity).
+      void queryClient.invalidateQueries({ queryKey: queryKeys.searches });
+      router.push(`/searches/${encodeURIComponent(id)}`);
+    },
   });
   // Knop uit zolang de zoekopdracht start (dubbel klikken) én na succes, anders kun je tijdens het doorsturen
   // nog een keer starten. Met een uitgeschakelde knop werkt Enter in een veld ook niet (HTML-standaard).

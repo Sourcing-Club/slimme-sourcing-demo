@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
+import { queryKeys } from "@/api/query-keys";
 import { server } from "@/mocks/server";
-import { renderWithQuery } from "@/test/render";
+import { makeTestQueryClient, renderWithQuery } from "@/test/render";
 import { NewSearchForm } from "./NewSearchForm";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
@@ -30,9 +31,9 @@ function captureSearchRequests({ rawBody = false } = {}) {
   return requests;
 }
 
-async function renderForm() {
+async function renderForm(queryClient = makeTestQueryClient()) {
   const user = userEvent.setup();
-  renderWithQuery(<NewSearchForm />);
+  renderWithQuery(<NewSearchForm />, queryClient);
   // Wachten tot de zoekmethoden uit de backend er zijn.
   await screen.findByLabelText("ORCID");
   return user;
@@ -60,6 +61,18 @@ describe("NewSearchForm", () => {
     expect(requests[0]?.get("region")).toBe("eu");
     // Alle zoekmethoden uit de backend staan standaard aan.
     expect(requests[0]?.getAll("methodIds")).toEqual(["orcid", "github"]);
+  });
+
+  it("laat het overzicht (scherm 2) opnieuw laden, zodat de nieuwe zoekopdracht erin staat", async () => {
+    captureSearchRequests();
+    const queryClient = makeTestQueryClient();
+    queryClient.setQueryData(queryKeys.searches, []);
+    const user = await renderForm(queryClient);
+    await fillInText(user);
+    await user.click(startButton());
+
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(queryClient.getQueryState(queryKeys.searches)?.isInvalidated).toBe(true);
   });
 
   it("toont bij lege invoer de fouten bij het veld, zet de focus op het eerste foute veld en start niets", async () => {

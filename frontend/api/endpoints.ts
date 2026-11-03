@@ -25,6 +25,8 @@ export function getCurrentUser(signal?: AbortSignal) {
 /** De eigen zoekopdrachten van de ingelogde gebruiker. De backend filtert op gebruiker, niet de frontend. */
 export function getSearches(signal?: AbortSignal) {
   return apiFetch<SearchSummary[]>("/searches", { signal });
+}
+
 // Nieuwe zoekopdracht (#158). ⚠️ AANNAME: routes en veldnamen nog afstemmen met Issam (#164).
 
 /** Welke zoekmethoden de backend nu heeft (bijv. ORCID, GitHub, een AI-zoekmethode). */
