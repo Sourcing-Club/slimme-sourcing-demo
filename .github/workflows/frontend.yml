@@ -67,9 +67,8 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      # Vitest komt mee met de datalaag (#154). Tot die tijd slaat deze stap over.
       - name: Tests
-        run: npm run test --if-present
+        run: npm run test
 
       # Testplan R4: 0 high/critical kwetsbaarheden in npm-pakketten.
       - name: Kwetsbaarheden (npm audit)
