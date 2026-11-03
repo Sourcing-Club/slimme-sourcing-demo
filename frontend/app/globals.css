@@ -73,6 +73,24 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Titel van de pagina met de hoofdknop ernaast. Op smalle schermen onder elkaar. */
+.page-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rhc-space-max-md, 1rem);
+  /* Lange woorden ("zoekopdrachten") passen op 320 px niet in de grote kop: afbreken. */
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+/* Brede tabel op een smal scherm: de tabel schuift, de pagina niet (WCAG 1.4.10). */
+.table-scroll {
+  overflow-x: auto;
+  margin-block-end: var(--rhc-space-max-md, 1rem);
+}
+
 /* Inlogformulier niet over de hele breedte: prettiger lezen en invullen. */
 .login-form {
   display: grid;

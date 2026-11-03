@@ -27,3 +27,17 @@ export type LoginRequest = {
   email: string;
   password: string;
 };
+
+/** Status van een zoekopdracht: bezig, klaar of fout. Zelfde namen als in het plan van scherm 4 (Joran). */
+export type ProgressStatus = "running" | "done" | "failed";
+
+/** Eén zoekopdracht in het overzicht (GET /searches, scherm 2). De backend geeft alleen die van de ingelogde gebruiker. */
+export type SearchSummary = {
+  id: string;
+  vacancyTitle: string;
+  status: ProgressStatus;
+  candidateCount: number;
+  createdAt: string; // ISO 8601
+  /** Na deze datum verwijdert de backend de zoekopdracht (max. 30 dagen, AOE §5.2). */
+  expiresAt: string; // ISO 8601
+};
