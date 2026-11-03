@@ -6,6 +6,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { makeQueryClient } from "@/api/query-client";
 
 // Alleen met `npm run dev:mock`: dan antwoordt MSW met fictieve data in plaats van de backend.
+// ⚠️ TIJDELIJK – alles met API_MOCKING / MockServiceWorker gaat weg als de backend er is (met seeder).
+// Zie "Tijdelijk: weg als de backend er is" in frontend/README.md.
 const API_MOCKING = process.env.NEXT_PUBLIC_API_MOCKING === "enabled";
 
 const MockServiceWorker = dynamic(() => import("@/mocks/MockServiceWorker"), { ssr: false });
