@@ -82,9 +82,8 @@ body {
   gap: var(--rhc-space-max-md, 1rem);
   /* Ruimte tussen de titel en de inhoud (melding of tabel) eronder. */
   margin-block-end: var(--rhc-space-max-2xl, 1.5rem);
-  /* Lange woorden ("zoekopdrachten") passen op 320 px niet in de grote kop: afbreken. */
+  /* Alleen een woord dat langer is dan het scherm breed is, breekt af. Geen afbreekstreepje midden in de titel. */
   overflow-wrap: break-word;
-  hyphens: auto;
 }
 
 /* Brede tabel op een smal scherm: de tabel schuift, de pagina niet (WCAG 1.4.10). */
