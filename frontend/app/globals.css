@@ -80,6 +80,8 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: var(--rhc-space-max-md, 1rem);
+  /* Ruimte tussen de titel en de inhoud (melding of tabel) eronder. */
+  margin-block-end: var(--rhc-space-max-2xl, 1.5rem);
   /* Lange woorden ("zoekopdrachten") passen op 320 px niet in de grote kop: afbreken. */
   overflow-wrap: break-word;
   hyphens: auto;
@@ -88,6 +90,14 @@ body {
 /* Brede tabel op een smal scherm: de tabel schuift, de pagina niet (WCAG 1.4.10). */
 .table-scroll {
   overflow-x: auto;
+  margin-block-end: var(--rhc-space-max-md, 1rem);
+}
+
+/* Melding "lijst kon niet worden bijgewerkt" met de knop eronder, boven de tabel. */
+.refresh-failed {
+  display: grid;
+  justify-items: start;
+  gap: var(--rhc-space-max-md, 1rem);
   margin-block-end: var(--rhc-space-max-md, 1rem);
 }
 
