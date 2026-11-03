@@ -2,6 +2,36 @@
 
 Bewijs voor: FAD 6, AIC 6. Format: [07-ai-gebruikslog.md](../ai-workflow/07-ai-gebruikslog.md). Nieuwste bovenaan.
 
+### 2026-11-03 · #160 Scherm 5 beoordelen · stap 3 (bouwen)
+- **Fase:** code + test
+- **Indicator:** FAD 1, FAD 2, FAD 3, FAD 4 (XSS), FAD 5 (tests), FAD 6
+- **Tool + model:** Claude (agent met toegang tot de repo en de GitHub-issues) · Sonnet 5
+- **Context meegegeven:** AGENTS.md, 01-projectcontext, featurekaart `scherm-5-beoordelen`, `docs/plannen/joran-scherm-4-7.md` §3, de datalaag en gedeelde componenten uit Levi's PR #205 (`auth/frontend-login`, nog niet gemerged), `mocks/data.ts`
+- **Prompt:** "frontend die ik eerst deed was afgewezen omdat er te veel aannames gemaakt zijn, zorg dat je dit nu op de goede manier doet, kijk naar de GitHub-issues." Na onderzoek (zie logregel #208 hieronder) bleek Levi's PR #205 de datalaag al te bevatten; Joran bevestigde: Levi heeft de (mock)datalaag, Issam bouwt de echte backend, Joran bouwt daar later op voort. Op basis daarvan: scherm 5 bouwen op `auth/frontend-login`, niet de datalaag opnieuw.
+- **Output:** branch `feat/160-beoordelen` (basis: `auth/frontend-login`): `features/review/CandidateList.tsx`, `CandidateCard.tsx`, `RequirementList.tsx`, `DecisionButtons.tsx`, `useDecision.ts`, `MailDraft.tsx`; `app/searches/[id]/review/page.tsx` ingevuld. 26 nieuwe tests (121 totaal in de frontend). PR #<in te vullen na openen>
+- **Overgenomen:** _invullen (door Joran na eigen review)_
+- **Aangepast:** _invullen (wat en waarom)_
+- **Afgewezen:** _invullen_
+- **Fouten van de AI:** na het wisselen naar `feat/160-beoordelen` draaide `npm install` eerst nog op de oude `package.json` (van `prototype/iteration-2`, zonder TanStack Query/MSW/Zustand) omdat de installatie vóór het wisselen van branch was gestart → opnieuw `npm install` op de juiste branch gedraaid, daarna typecheck schoon.
+- **Gecontroleerd met:** typecheck, lint en tests groen (121 tests, 20 bestanden). Twee sabotagecontroles: (1) AI-label uit `CandidateCard` gehaald → de test "AI-label aanwezig" ving dit (5 → 4 labels), teruggedraaid; (2) het terugdraaien (`onError`) in `useDecision` uitgezet → de test "fout bij opslaan" ving dit (decision bleef "approved" i.p.v. terug naar "open"), teruggedraaid. _Eigen review/axe/toetsenbord: invullen door Joran_
+- **Tijd:** _invullen (Joran: eigen inschatting; zonder AI geschat op minstens een halve dag voor deze 6 componenten + 26 tests)_
+- **Les:** _invullen_
+
+### 2026-11-03 · #208 AI laten verantwoorden: waarom PR #197 niet gemerged (AIC 2 / FAD 6)
+- **Fase:** review
+- **Indicator:** AIC 2, FAD 6
+- **Tool + model:** Claude (agent met toegang tot de repo en de GitHub-issues) · Sonnet 5
+- **Context meegegeven:** volledige diff van PR #197 (29 bestanden, 2330 regels), de review van Levi op #197 ("Deze changes zijn nog niet nodig en hebben te veel aannames"), PR #205 (Levi, open sinds 28-10, nog niet gereviewd), `docs/plannen/joran-scherm-4-7.md`, `AGENTS.md`, issues #206 en #208
+- **Prompt:** issue #208 — vraag de AI (dezelfde sessie/tool) zelf te verantwoorden welke aannames zijn gemaakt, waarom deze opzet, en wat het risico was waardoor PR #197 is afgewezen
+- **Output (zelfreflectie van de AI):**
+  - **Welke aannames:** (1) de hele datalaag voor schermen 4–7 ineens in één PR (29 bestanden), in plaats van in kleine stappen (AGENTS.md §2.2 "Klein bouwen"). (2) Een zelfbedachte Next.js-proxyroute (`app/api/v1/[...path]/route.ts` + `lib/backend-url.ts`) om de browser via de Next.js-server naar de backend te laten praten — dit patroon staat nergens in het goedgekeurde plan, dus is een niet-afgestemde aanname over architectuur. (3) Gedeelde bestanden aangeraakt (`package.json`, `eslint.config.mjs`, `vitest.setup.ts`, `frontend/README.md`) zonder dat vooraf af te stemmen.
+  - **Waarom deze opzet:** het patroon "datalaag + nep-backend in één keer compleet" is technisch samenhangend (TanStack Query, client, types en MSW horen bij elkaar), maar dat ging voorbij aan de regel dat één onderdeel per keer gebouwd én gereviewd wordt.
+  - **Risico waardoor afgewezen:** Levi bouwde op hetzelfde moment, in zijn PR #205 (geopend 28-10, één dag na het sluiten van #197), zelf exact dezelfde bestanden als onderdeel van het inlogscherm. Levi's "nog niet nodig" wijst daarom waarschijnlijk vooral op dubbel werk, niet alleen op de aannames zelf: twee mensen bouwden onafhankelijk dezelfde datalaag, met kans op afwijkende keuzes die later samengevoegd moeten worden.
+  - **Vervolg:** issue #206 (vervolg op #197) vroeg Joran om de datalaag opnieuw te bouwen, zonder dat te verrekenen met #205 — dat zou dezelfde fout een derde keer herhaald hebben. Dit is aan Joran gemeld; hij bevestigde dat Levi's PR #205 de (mock)datalaag al bevat en dat hij er later op voortbouwt zodra Issam's backend (#164) er is. Zie logregel #160 hierboven voor het vervolg.
+- **Overgenomen door Joran:** _invullen (eigen beoordeling, zie issue #208 "Klaar als")_
+- **Afgewezen door Joran:** _invullen_
+- **Les:** _invullen_
+
 ### 2026-10-27 · #154 Datalaag (stap 1 van het plan scherm 4–7)
 - **Fase:** code + test
 - **Indicator:** FAD 2, FAD 3 (koppeling backend + state), FAD 5 (tests), FAD 6
