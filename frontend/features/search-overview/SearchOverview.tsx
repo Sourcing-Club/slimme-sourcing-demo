@@ -32,7 +32,9 @@ function CandidateCount({ search }: { search: SearchSummary }) {
   return (
     <>
       <span aria-hidden="true">–</span>
-      <span className="rhc-visually-hidden">Nog geen kandidaten</span>
+      <span className="rhc-visually-hidden">
+        {search.status === "failed" ? "Geen kandidaten" : "Nog geen kandidaten"}
+      </span>
     </>
   );
 }
@@ -105,8 +107,8 @@ export function SearchOverview() {
             <TableRow>
               <TableHeaderCell>Vacature</TableHeaderCell>
               <TableHeaderCell>Status</TableHeaderCell>
-              <TableHeaderCell>Kandidaten</TableHeaderCell>
-              <TableHeaderCell>Datum</TableHeaderCell>
+              <TableHeaderCell numericColumn>Kandidaten</TableHeaderCell>
+              <TableHeaderCell>Gestart op</TableHeaderCell>
               <TableHeaderCell>Bewaard</TableHeaderCell>
             </TableRow>
           </TableHeader>
@@ -123,7 +125,7 @@ export function SearchOverview() {
                 <TableCell>
                   <StatusLabel status={search.status} />
                 </TableCell>
-                <TableCell>
+                <TableCell numericColumn>
                   <CandidateCount search={search} />
                 </TableCell>
                 <TableCell>
@@ -135,7 +137,7 @@ export function SearchOverview() {
           </TableBody>
         </Table>
       </div>
-      <Paragraph>Zoekopdrachten worden na 30 dagen automatisch verwijderd.</Paragraph>
+      <Paragraph><small>Zoekopdrachten worden na 30 dagen automatisch verwijderd.</small></Paragraph>
     </>
   );
 }
