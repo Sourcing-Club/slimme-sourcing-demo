@@ -2,6 +2,26 @@
 
 Bewijs voor: FAD 6, AIC 6. Format: [07-ai-gebruikslog.md](../ai-workflow/07-ai-gebruikslog.md). Nieuwste bovenaan.
 
+### 2026-11-03 · #208 AI laten verantwoorden: waarom is PR #197 niet gemerged · review
+- **Fase:** review
+- **Indicator:** AIC 2, FAD 6
+- **Tool + model:** Claude (agent met toegang tot de repo en de issues) · Sonnet 5 en Opus 5.5
+- **Context meegegeven:** PR #197 (diff + review van Levi), PR #205, `docs/ai-log/levi.md`, `docs/plannen/joran-scherm-4-7.md`, `AGENTS.md`, issues #206 en #208
+- **Prompt:** "De frontend die ik deed was afgewezen omdat er te veel aannames gemaakt zijn, zorg dat je het nu op de goede manier doet, kijk naar de GitHub-issues."
+- **Output (verantwoording door de AI):**
+  - **Aannames in #197:** de hele datalaag voor scherm 4–7 in één PR (29 bestanden, 2330 regels). Routes en types zijn gegokt tot de OpenAPI-spec er is (#164). Er zit een doorgeefluik in (`app/api/v1/[...path]/route.ts`) dat niet in het plan stond. Gedeelde bestanden zijn aangepast (`package.json`, `eslint.config.mjs`, `vitest.setup.ts`).
+  - **Waarom deze opzet:** client, TanStack Query, types en MSW horen technisch bij elkaar, dus de AI zette alles in één keer neer. Dat botst met AGENTS.md §2 ("klein bouwen, één onderdeel per keer").
+  - **Waarom afgewezen (review Levi: "nog niet nodig en te veel aannames"):** waarschijnlijk omdat er nog geen scherm was dat de datalaag gebruikte. Een dag later heeft Levi `feat/154-datalaag` in zijn inlog-branch gemerged en er het inloggen op gebouwd (PR #205, commit `62a1dbf`, zie ook `docs/ai-log/levi.md`). De datalaag komt dus via #205 alsnog binnen. Wat Levi precies bedoelde met "te veel aannames" weet de AI niet zeker: navragen.
+- **Fouten van de AI (deze sessie):**
+  - Concludeerde eerst dat Levi dezelfde datalaag zelf opnieuw had gebouwd ("dubbel werk"). Dat was alleen op bestandsnamen gebaseerd, niet op de commits. Na controle van de commits rechtgezet, ook in de reacties op #206 en #208.
+  - Bouwde zonder plan en zonder akkoord scherm 5 (PR #223), bovenop Levi's branch. Dat is dezelfde fout als bij #197. De PR is gesloten zonder merge.
+- **Overgenomen:** _invullen door Joran_
+- **Aangepast:** _invullen_
+- **Afgewezen:** _invullen_
+- **Gecontroleerd met:** commitgeschiedenis van #205 vergeleken met #197 (`62a1dbf` = de #197-commit), log van Levi gelezen
+- **Tijd:** _invullen_
+- **Les:** _invullen_
+
 ### 2026-10-27 · #154 Basis beoordelen (fase A3) + plan scherm 4–7
 - **Fase:** code + test (basis), ontwerp (plan)
 - **Indicator:** FAD 2, FAD 4 (XSS), FAD 5 (tests), FAD 6
