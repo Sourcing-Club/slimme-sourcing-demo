@@ -12,6 +12,7 @@ const eslintConfig = defineConfig([
     },
   },
   // public/mockServiceWorker.js wordt gegenereerd door MSW (npx msw init).
+  // ⚠️ TIJDELIJK (dev:mock) – haal de regel weg als dat bestand weg is.
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "public/mockServiceWorker.js"]),
 ]);
 
