@@ -10,7 +10,7 @@ npm run dev        # http://localhost:3000
 npm run typecheck  # TypeScript-controle
 npm run lint       # ESLint
 npm test           # Vitest (unit- en componenttests)
-npm run dev:mock   # zonder backend: MSW antwoordt met fictieve data (open via http://localhost:3000)
+npm run dev:mock   # TIJDELIJK, zonder backend: MSW antwoordt met fictieve data (open via http://localhost:3000)
 ```
 
 ## Mappen (AOE §4.4)
@@ -21,7 +21,7 @@ npm run dev:mock   # zonder backend: MSW antwoordt met fictieve data (open via h
 | `components/` | Gedeelde componenten die op meerdere schermen terugkomen |
 | `api/` | Communicatie met de backend (`/api/v1`): client, endpoints, types, query-keys |
 | `auth/` | Inloggen en routes afschermen |
-| `mocks/` | Nep-backend (MSW) met **alleen verzonnen** kandidaten, voor tests en `dev:mock` |
+| `mocks/` | Nep-backend (MSW) met **alleen verzonnen** gegevens, voor tests en (tijdelijk) `dev:mock` |
 | `test/` | Hulpjes voor tests (`renderWithQuery`) |
 
 ## Schermen
@@ -59,12 +59,16 @@ we zelf samenstellen:
 |---|---|---|
 | TanStack Query | `app/providers.tsx`, `api/query-client.ts` | Eén QueryClient per tab. Opnieuw proberen alleen bij geen verbinding of 5xx; een besluit (mutation) nooit automatisch opnieuw |
 | API-client | `api/client.ts` | `apiFetch` naar `/api/v1`, cookie mee. Fout → `ApiError` met titel, detail en `correlationId` (problem+json). `toErrorMessageProps` → `<ErrorMessage>` |
-| Endpoints | `api/endpoints.ts` | Eén functie per endpoint (`getSearch`, `getCandidates`, `updateCandidate`, `getExportData`, …) |
+| Endpoints | `api/endpoints.ts` | Eén functie per endpoint. Nu alleen inloggen (`login`, `logout`, `getCurrentUser`) |
 | Types | `api/types.ts` | ⚠️ **Aanname** tot de OpenAPI-spec van de backend er is (#164). Daarna genereren en dit bestand weg |
 | Query-keys | `api/query-keys.ts` | Alle keys op één plek |
-| Doorgeefluik | `app/api/v1/[...path]/route.ts` | Lokaal (docker compose) stuurt Next `/api/v1/*` door naar `BACKEND_URL`. Op Dokploy gaat `/api` rechtstreeks naar de backend |
+
+Er staat alleen wat een scherm al gebruikt. Een nieuw scherm (4 t/m 7: zoekopdrachten, kandidaten, export) zet zijn
+eigen endpoint, types, query-key en MSW-handler erbij, met de routes uit de OpenAPI-spec (#164). Niet vooruit bouwen op
+aannames (zie PR #197).
 
 De browser praat altijd met dezelfde origin (`/api/v1`). Zo werkt de sessiecookie (HTTPOnly) zonder CORS.
+Hoe `/api/v1` bij de echte backend uitkomt (reverse proxy of rewrite), wordt besloten bij de uitrol (#184).
 
 ## Inloggen (#156)
 
@@ -82,12 +86,29 @@ De endpoints `POST /auth/login`, `POST /auth/logout` en `GET /auth/me` zijn een 
 Testaccounts in `dev:mock` en tests (verzonnen): `recruiter@example.org` en `beheerder@example.org`, wachtwoord in
 `mocks/data.ts`. Na herladen ben je in `dev:mock` weer uitgelogd (de nep-backend onthoudt niets).
 
-### Nepdata (`mocks/`)
+### Nep-backend (`mocks/`)
 
-Fictieve zoekopdrachten: `zoek-001` (loopt, na 2× pollen klaar), `zoek-002` (LinkedIn valt uit), `zoek-fout` (serverfout).
-Fictieve kandidaten, met bewust lastige gevallen: XSS in de tekst, prompt-injectie, `javascript:`- en `http:`-links,
-een privéprofiel met bijna niks, en twee mensen met dezelfde naam in verschillende landen. Links gebruiken alleen het
-gereserveerde domein `.example`.
+Alleen de inlog-endpoints met de twee testaccounts hierboven. Nepdata voor een nieuw scherm komt mee met dat scherm.
+Altijd verzonnen; links alleen op het gereserveerde domein `.example`. Zet er ook de lastige gevallen uit
+[05-testen-met-ai.md](../docs/ai-workflow/05-testen-met-ai.md) in (XSS, prompt-injectie, onveilige links).
+
+## ⚠️ Tijdelijk: weg als de backend er is
+
+`npm run dev:mock` is een noodoplossing zolang de backend er niet is. Als de backend draait met een **seeder**
+(testaccounts gehasht in PostgreSQL, Issam #156/#164), gaat dit eruit. In de code staat bij elk stuk `⚠️ TIJDELIJK`.
+
+| Wat | Bestand | Actie |
+|---|---|---|
+| Script `dev:mock` | `package.json` | Weghalen |
+| MSW in de browser | `mocks/browser.ts`, `mocks/MockServiceWorker.tsx`, `public/mockServiceWorker.js` | Weghalen |
+| Opstarten van de mock | `app/providers.tsx` (`API_MOCKING`, `MockServiceWorker`, `mockReady`) | Weghalen; alleen `QueryClientProvider` blijft |
+| ESLint-uitzondering | `eslint.config.mjs` (`public/mockServiceWorker.js`) | Weghalen |
+| `"msw"`-blok | `package.json` (`workerDirectory`) | Weghalen |
+| Testaccounts | `mocks/data.ts` | Naar de seeder van de backend. In `mocks/` blijven ze voor Vitest |
+| Tijdelijke types | `api/types.ts` | Vervangen door types uit de OpenAPI-spec (#164) |
+
+**Blijft wel:** `mocks/server.ts`, `mocks/handlers.ts` en `mocks/data.ts` voor Vitest (testplan #152). Het pakket `msw`
+blijft dus ook (als devDependency).
 
 ## Tests
 
