@@ -12,12 +12,17 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const SEARCHES = "*/api/v1/searches";
 
-/** Vangt elke POST /searches op. `readBody: false` voor bestanden: die lezen niet goed in jsdom. */
-function captureSearchRequests({ readBody = true } = {}) {
-  const requests: (FormData | null)[] = [];
+/**
+ * Vangt elke POST /searches op. Met `rawBody` de body als tekst: een FormData met een bestand kan Node in de
+ * tests niet teruglezen (`request.formData()` faalt dan), de tekst wel.
+ */
+function captureSearchRequests(): FormData[];
+function captureSearchRequests(options: { rawBody: true }): string[];
+function captureSearchRequests({ rawBody = false } = {}) {
+  const requests: (FormData | string)[] = [];
   server.use(
     http.post(SEARCHES, async ({ request }) => {
-      requests.push(readBody ? await request.formData() : null);
+      requests.push(rawBody ? await request.text() : await request.formData());
       await delay(20);
       return HttpResponse.json({ id: "zoek-123" }, { status: 202 });
     }),
@@ -153,7 +158,7 @@ describe("NewSearchForm", () => {
   });
 
   it("controleert het bestandstype en start met een pdf", async () => {
-    const requests = captureSearchRequests({ readBody: false });
+    const requests = captureSearchRequests({ rawBody: true });
     const user = userEvent.setup({ applyAccept: false });
     renderWithQuery(<NewSearchForm />);
     await screen.findByLabelText("ORCID");
@@ -172,6 +177,10 @@ describe("NewSearchForm", () => {
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/searches/zoek-123"));
     expect(requests).toHaveLength(1);
+    // Het bestand gaat mee met de echte naam en inhoud, en de tekst- en linkvelden niet.
+    expect(requests[0]).toContain('name="vacancyFile"; filename="vacature.pdf"');
+    expect(requests[0]).toContain("%PDF-1.7");
+    expect(requests[0]).not.toContain('name="vacancyText"');
   });
 
   it("zet een bestand dat je in het sleepveld sleept in het bestandsveld", async () => {
