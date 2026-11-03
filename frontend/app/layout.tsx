@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SkipLink } from "@rijkshuisstijl-community/components-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { Providers } from "./providers";
 
 // NL Design System: lettertype (lokaal, geen externe fontdienst), tokens en componentstijlen.
 import "@rijkshuisstijl-community/font/dist/index.css";
@@ -20,11 +21,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       {/* rhc-theme geeft alle NL Design System-tokens door aan de componenten */}
       <body className="rhc-theme utrecht-body">
         <SkipLink href="#main">Naar de inhoud</SkipLink>
-        <SiteHeader />
-        <main id="main" className="page-content">
-          {children}
-        </main>
-        <SiteFooter />
+        {/* Ook de kop binnen Providers: daar staat de uitlogknop, die TanStack Query gebruikt. */}
+        <Providers>
+          <SiteHeader />
+          <main id="main" className="page-content">
+            {children}
+          </main>
+          <SiteFooter />
+        </Providers>
       </body>
     </html>
   );

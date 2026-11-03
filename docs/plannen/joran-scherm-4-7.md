@@ -1,6 +1,6 @@
 # Plan Joran · scherm 4 t/m 7
 
-Stap 2 van de werkwijze (prompt P1): eerst het plan, nog geen schermcode. **Joran keurt dit plan goed of past het aan**; pas daarna bouwen.
+Stap 2 van de werkwijze (prompt P1): eerst het plan, nog geen schermcode. **Goedgekeurd door Joran op 27-10-2026** (volgorde zoals in §6).
 Bron: featurekaarten `scherm-4-status`, `scherm-5-beoordelen`, `scherm-6-kandidaat`, `scherm-7-export`, en het besluit van 27-10-2026 (scherm 4 naar Joran, Word-bestand in de frontend).
 
 ## 0. Wat er al ligt (PR #195)
@@ -101,7 +101,7 @@ Elke regel = eigen branch (`feat/<issue>-…`), eigen PR, eigen logregel.
 
 ## 7. Open vragen
 
-- [ ] Wie bouwt de datalaag: Levi of Joran?
-- [ ] Exacte vorm van kandidaat en eisen in de API: wachten op OpenAPI van Issam (#164) of samen nu vastleggen?
+- [x] Wie bouwt de datalaag: **Joran** (besluit 27-10-2026; branch `feat/154-datalaag`)
+- [x] Vorm van kandidaat en eisen: **nu tijdelijke types** in `api/types.ts`, gemarkeerd als aanname. Issam kijkt mee; later vervangen door types uit de OpenAPI (#164)
 - [ ] Mag "geanonimiseerd uit" in de export, en voor wie? (Theo / privacy officer)
 - [ ] Wireframes Bijlage A: klopt de indeling van scherm 5 met dit plan (kaart per kandidaat met knoppen direct zichtbaar)?

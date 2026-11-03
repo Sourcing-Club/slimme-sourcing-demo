@@ -55,3 +55,28 @@ body {
 .source-link__note {
   font-style: italic;
 }
+
+/* Kop: naam van de app links, ingelogde gebruiker + uitloggen rechts. Op smalle schermen onder elkaar. */
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rhc-space-max-md, 1rem);
+}
+
+.user-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rhc-space-max-sm, 0.5rem);
+  overflow-wrap: anywhere;
+}
+
+/* Inlogformulier niet over de hele breedte: prettiger lezen en invullen. */
+.login-form {
+  display: grid;
+  gap: var(--rhc-space-max-md, 1rem);
+  max-inline-size: 28rem;
+  justify-items: start;
+}
