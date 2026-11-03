@@ -27,3 +27,31 @@ export type LoginRequest = {
   email: string;
   password: string;
 };
+
+/** Zoekgebied (#158): alleen Nederland, of de hele EU (mensen die voor de baan naar Nederland kunnen verhuizen). */
+export type SearchRegion = "nl" | "eu";
+
+/**
+ * Een zoekmethode van de backend, bijv. een bron-API, scraper of AI-zoekmethode (GET /search-methods).
+ * De lijst komt uit de backend, zodat er methoden bij kunnen komen zonder de frontend aan te passen.
+ */
+export type SearchMethod = {
+  id: string;
+  name: string;
+  description?: string;
+};
+
+/** De vacature: geplakte tekst, een link naar de vacature of een bestand (pdf/docx). */
+export type VacancyInput = { type: "text"; text: string } | { type: "url"; url: string } | { type: "file"; file: File };
+
+/** Wat de recruiter invult op scherm 3. Gaat als multipart/form-data naar POST /searches (zie api/endpoints.ts). */
+export type NewSearchRequest = {
+  vacancy: VacancyInput;
+  region: SearchRegion;
+  methodIds: string[];
+};
+
+/** Antwoord van POST /searches: 202 Accepted met het id. Scherm 4 pollt daarna de status. */
+export type CreatedSearch = {
+  id: string;
+};
