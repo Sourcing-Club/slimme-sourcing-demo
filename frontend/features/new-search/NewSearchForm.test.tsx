@@ -1,6 +1,6 @@
 import { Activity } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
@@ -167,10 +167,37 @@ describe("NewSearchForm", () => {
     expect(requests).toHaveLength(0);
 
     await user.upload(fileInput, new File(["%PDF-1.7"], "vacature.pdf", { type: "application/pdf" }));
+    expect(screen.getByText("vacature.pdf")).toBeInTheDocument();
     await user.click(startButton());
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/searches/zoek-123"));
     expect(requests).toHaveLength(1);
+  });
+
+  it("zet een bestand dat je in het sleepveld sleept in het bestandsveld", async () => {
+    const user = await renderForm();
+    await user.click(screen.getByLabelText("Bestand uploaden"));
+
+    // jsdom accepteert in `input.files` alleen een echte FileList, en die kun je niet zelf maken.
+    // Daarom een gewone eigenschap, zoals user-event dat ook doet bij `upload`.
+    const fileInput = screen.getByLabelText<HTMLInputElement>("Vacaturebestand");
+    Object.defineProperty(fileInput, "files", { configurable: true, writable: true, value: null });
+    const pdf = new File(["%PDF-1.7"], "vacature.pdf", { type: "application/pdf" });
+    fireEvent.drop(screen.getByText("Sleep het bestand hierheen"), { dataTransfer: { files: [pdf] } });
+
+    // Het formulier leest het bestand uit het bestandsveld; versturen test "controleert het bestandstype".
+    expect(fileInput.files?.[0]).toBe(pdf);
+    expect(screen.getByText("vacature.pdf")).toBeInTheDocument();
+  });
+
+  it("opent de bestandskiezer als je op het sleepveld klikt", async () => {
+    const user = await renderForm();
+    await user.click(screen.getByLabelText("Bestand uploaden"));
+    const openPicker = vi.spyOn(screen.getByLabelText("Vacaturebestand"), "click");
+
+    await user.click(screen.getByText("Kies een bestand"));
+
+    expect(openPicker).toHaveBeenCalledTimes(1);
   });
 
   it("legt uit dat de zoekmethoden niet geladen konden worden", async () => {
