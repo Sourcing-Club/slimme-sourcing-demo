@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -153,6 +153,7 @@ export function NewSearchForm() {
           label="Vacaturetekst"
           name="vacancyText"
           description="Plak de volledige tekst van de vacature."
+          // Het sleepveld voor een bestand is even hoog (globals.css, .file-drop). Pas je dit aan, pas dat dan ook aan.
           rows={12}
           invalid={Boolean(errors.vacancy)}
           errorMessage={errors.vacancy}
@@ -217,11 +218,38 @@ export function NewSearchForm() {
   );
 }
 
-// NL Design System heeft (nog) geen los bestandsveld voor één bestand; daarom een gewoon <input type="file">.
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} kB`;
+  return `${(bytes / (1024 * 1024)).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} MB`;
+}
+
+// NL Design System heeft (nog) geen bestandsveld voor één bestand met een sleepveld; daarom een gewoon
+// <input type="file"> met een eigen sleepveld ernaast. Het sleepveld is even groot als het tekstvak,
+// zodat het formulier niet verspringt als je een andere invoersoort kiest.
 function VacancyFileField({ error }: { error?: string }) {
   const inputId = useId();
   const descriptionId = useId();
   const errorId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    // Zonder preventDefault opent de browser het bestand, in plaats van het hier neer te zetten.
+    event.preventDefault();
+    setIsDragging(true);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDragging(false);
+    const dropped = event.dataTransfer.files;
+    if (!inputRef.current || dropped.length === 0) return;
+    // In het bestandsveld zetten: het formulier leest het bestand daar uit, net als bij "Kies een bestand".
+    // Sleep je er meer dan één, dan gebruiken we de eerste (die staat ook in het veld).
+    inputRef.current.files = dropped;
+    setFile(dropped[0]);
+  }
 
   return (
     <div className="utrecht-form-field rhc-form-field">
@@ -232,14 +260,46 @@ function VacancyFileField({ error }: { error?: string }) {
         Pdf of docx, maximaal {MAX_FILE_SIZE_MB} MB.
       </div>
       {error && <FormFieldErrorMessage id={errorId}>{error}</FormFieldErrorMessage>}
+      {/* Onzichtbaar, maar wel met Tab te bereiken. Enter of spatie opent de bestandskiezer. */}
       <input
+        ref={inputRef}
         id={inputId}
+        className="rhc-visually-hidden file-drop__input"
         type="file"
         name="vacancyFile"
         accept={ACCEPTED_FILE_TYPES}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${descriptionId} ${errorId}` : descriptionId}
+        onChange={(event) => setFile(event.currentTarget.files?.[0] ?? null)}
       />
+      {/* Het sleepveld is voor de muis. Toetsenbord en schermlezer gebruiken het bestandsveld hierboven,
+          dat zelf al zegt welk bestand er gekozen is. */}
+      <div
+        className={["file-drop", isDragging && "file-drop--dragging", error && "file-drop--invalid"]
+          .filter(Boolean)
+          .join(" ")}
+        aria-hidden="true"
+        onClick={() => inputRef.current?.click()}
+        onDragEnter={handleDragOver}
+        onDragOver={handleDragOver}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
+      >
+        {file ? (
+          <>
+            <span className="file-drop__title">{file.name}</span>
+            <span>{formatFileSize(file.size)}</span>
+          </>
+        ) : (
+          <>
+            <span className="file-drop__title">Sleep het bestand hierheen</span>
+            <span>of</span>
+          </>
+        )}
+        <span className="utrecht-button utrecht-button--secondary-action rhc-button">
+          {file ? "Ander bestand kiezen" : "Kies een bestand"}
+        </span>
+      </div>
     </div>
   );
 }
