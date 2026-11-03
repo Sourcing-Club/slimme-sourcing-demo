@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import type { SearchSummary } from "@/api/types";
@@ -18,6 +18,11 @@ const runningSearch: SearchSummary = {
   expiresAt: "2026-12-03T09:00:00Z",
 };
 const doneSearch: SearchSummary = { ...runningSearch, status: "done", candidateCount: 4 };
+
+// Nep-klok vooruit binnen act(): TanStack Query werkt het scherm bij via een timer, en die vuurt tijdens het vooruitzetten.
+async function advanceTime(ms: number) {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+}
 
 describe("SearchOverview", () => {
   afterEach(() => vi.useRealTimers());
@@ -101,12 +106,12 @@ describe("SearchOverview", () => {
     const row = await screen.findByRole("row", { name: /Dierenarts toezicht/ });
     expect(within(row).getByText("Bezig")).toBeInTheDocument();
 
-    await vi.advanceTimersByTimeAsync(3_000);
+    await advanceTime(3_000);
     await waitFor(() => expect(within(row).getByText("Klaar")).toBeInTheDocument());
     expect(calls).toBe(2);
 
     // Alles klaar: niet meer opnieuw laden.
-    await vi.advanceTimersByTimeAsync(10_000);
+    await advanceTime(10_000);
     expect(calls).toBe(2);
   });
 
@@ -130,7 +135,7 @@ describe("SearchOverview", () => {
     renderWithQuery(<SearchOverview />);
     await screen.findByRole("row", { name: /Dierenarts toezicht/ });
 
-    await vi.advanceTimersByTimeAsync(3_000);
+    await advanceTime(3_000);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("De lijst kon niet worden bijgewerkt");
     expect(alert).toHaveTextContent("Foutcode: test-poll");
@@ -139,7 +144,7 @@ describe("SearchOverview", () => {
     expect(within(row).getByText("Bezig")).toBeInTheDocument();
 
     // Geen nieuwe poll zolang de fout er is (anders elke paar seconden een nieuwe foutmelding).
-    await vi.advanceTimersByTimeAsync(10_000);
+    await advanceTime(10_000);
     expect(calls).toBe(2);
 
     await user.click(screen.getByRole("button", { name: "Opnieuw proberen" }));
