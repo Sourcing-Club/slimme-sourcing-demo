@@ -21,6 +21,7 @@ npm run dev:mock   # TIJDELIJK, zonder backend: MSW antwoordt met fictieve data 
 | `components/` | Gedeelde componenten die op meerdere schermen terugkomen |
 | `api/` | Communicatie met de backend (`/api/v1`): client, endpoints, types, query-keys |
 | `auth/` | Inloggen en routes afschermen |
+| `features/` | Onderdelen van één scherm, per scherm een map (bijv. `features/new-search/` voor scherm 3) |
 | `mocks/` | Nep-backend (MSW) met **alleen verzonnen** gegevens, voor tests en (tijdelijk) `dev:mock` |
 | `test/` | Hulpjes voor tests (`renderWithQuery`) |
 | `features/` | Onderdelen van één scherm, per scherm een map (bijv. `features/search-overview/` voor scherm 2) |
@@ -65,6 +66,7 @@ Let op bij `TableHeaderCell`: die zet `scope` niet op de `<th>`. Een rijkop (`sc
 | TanStack Query | `app/providers.tsx`, `api/query-client.ts` | Eén QueryClient per tab. Opnieuw proberen alleen bij geen verbinding of 5xx; een besluit (mutation) nooit automatisch opnieuw |
 | API-client | `api/client.ts` | `apiFetch` naar `/api/v1`, cookie mee. Fout → `ApiError` met titel, detail en `correlationId` (problem+json). `toErrorMessageProps` → `<ErrorMessage>` |
 | Endpoints | `api/endpoints.ts` | Eén functie per endpoint. Nu inloggen (`login`, `logout`, `getCurrentUser`) en het overzicht (`getSearches`) |
+| Endpoints | `api/endpoints.ts` | Eén functie per endpoint. Nu inloggen (`login`, `logout`, `getCurrentUser`) en nieuwe zoekopdracht (`getSearchMethods`, `createSearch`) |
 | Types | `api/types.ts` | ⚠️ **Aanname** tot de OpenAPI-spec van de backend er is (#164). Daarna genereren en dit bestand weg |
 | Query-keys | `api/query-keys.ts` | Alle keys op één plek |
 
@@ -106,6 +108,21 @@ een **aanname** tot de OpenAPI-spec er is (#164, Issam).
 
 De inlog-endpoints met de twee testaccounts hierboven, en 3 zoekopdrachten (klaar, bezig, fout) voor het overzicht (#157).
 Nepdata voor een nieuw scherm komt mee met dat scherm.
+## Nieuwe zoekopdracht (#158)
+
+| Onderdeel | Bestand | Wat |
+|---|---|---|
+| Scherm | `app/searches/new/page.tsx`, `features/new-search/NewSearchForm.tsx` | Vacature als tekst, link of bestand (pdf/docx, max. 5 MB). Zoekgebied Nederland of hele EU. Zoekmethoden uit de backend |
+| Controle | `features/new-search/validate-new-search.ts` | Verplichte velden, alleen `https:`-links, bestandstype en -grootte. De backend controleert dit ook |
+| Starten | `createSearch` in `api/endpoints.ts` | `POST /searches` als multipart/form-data (er kan een bestand in zitten). Antwoord `202` + id → door naar scherm 4 |
+| Zoekmethoden | `getSearchMethods` in `api/endpoints.ts` | `GET /search-methods`. De backend bepaalt welke er zijn (bijv. ORCID, GitHub, een AI-zoekmethode), de frontend toont ze als vinkjes |
+
+De routes en veldnamen (`vacancyText`, `vacancyUrl`, `vacancyFile`, `region`, `methodIds`) zijn een **aanname** tot de
+OpenAPI-spec er is (#164, Issam).
+
+### Nep-backend (`mocks/`)
+
+De inlog-endpoints met de twee testaccounts hierboven, en de zoekmethoden en het starten van een zoekopdracht (#158). Nepdata voor een nieuw scherm komt mee met dat scherm.
 Altijd verzonnen; links alleen op het gereserveerde domein `.example`. Zet er ook de lastige gevallen uit
 [05-testen-met-ai.md](../docs/ai-workflow/05-testen-met-ai.md) in (XSS, prompt-injectie, onveilige links).
 
