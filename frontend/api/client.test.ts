@@ -35,6 +35,25 @@ describe("apiFetch", () => {
     expect(received).toEqual({ method: "PATCH", contentType: "application/json", body: { decision: "approved" } });
   });
 
+  // Alleen tekstvelden: een bestand uit jsdom komt niet goed door de fetch van Node (alleen in tests).
+  it("stuurt FormData als multipart in plaats van JSON", async () => {
+    let received: { contentType: string | null; title: unknown } | undefined;
+    server.use(
+      http.post(url("/upload"), async ({ request }) => {
+        const form = await request.formData();
+        received = { contentType: request.headers.get("content-type"), title: form.get("title") };
+        return HttpResponse.json({ id: "1" });
+      }),
+    );
+    const body = new FormData();
+    body.append("title", "Testvacature");
+
+    await apiFetch("/upload", { method: "POST", body });
+
+    expect(received?.contentType).toMatch(/^multipart\/form-data; boundary=/);
+    expect(received?.title).toBe("Testvacature");
+  });
+
   it("geeft undefined terug bij 204 No Content", async () => {
     server.use(http.delete(url("/ding/1"), () => new HttpResponse(null, { status: 204 })));
     await expect(apiFetch("/ding/1", { method: "DELETE" })).resolves.toBeUndefined();

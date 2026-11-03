@@ -80,3 +80,12 @@ body {
   max-inline-size: 28rem;
   justify-items: start;
 }
+
+/* Nieuwe zoekopdracht (features/new-search): velden onder elkaar, niet breder dan prettig leest. */
+.new-search-form {
+  display: grid;
+  gap: var(--rhc-space-max-lg, 1.5rem);
+  max-inline-size: 48rem;
+  /* Een hele vacature plakken: tekstvak over de volle breedte van het formulier. */
+  --utrecht-textarea-max-inline-size: 100%;
+}
