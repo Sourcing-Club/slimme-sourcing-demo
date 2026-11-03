@@ -101,7 +101,7 @@ Elke regel = eigen branch (`feat/<issue>-…`), eigen PR, eigen logregel.
 
 ## 7. Open vragen
 
-- [x] Wie bouwt de datalaag: **Joran** (besluit 27-10-2026; branch `feat/154-datalaag`)
+- [x] Wie bouwt de datalaag: eerst **Joran** (besluit 27-10-2026, branch `feat/154-datalaag`/PR #197), maar die PR is op 27-10 gesloten zonder te mergen (te veel aannames in één keer, zie `docs/ai-log/joran.md` #208). **Levi** bouwde de datalaag uiteindelijk zelf, als onderdeel van het inlogscherm (PR #205, `auth/frontend-login`, nog niet gemerged). Joran bouwt de schermen (5/6/4/7) daarop voort; de echte backend komt van Issam (#164)
 - [x] Vorm van kandidaat en eisen: **nu tijdelijke types** in `api/types.ts`, gemarkeerd als aanname. Issam kijkt mee; later vervangen door types uit de OpenAPI (#164)
 - [ ] Mag "geanonimiseerd uit" in de export, en voor wie? (Theo / privacy officer)
 - [ ] Wireframes Bijlage A: klopt de indeling van scherm 5 met dit plan (kaart per kandidaat met knoppen direct zichtbaar)?
