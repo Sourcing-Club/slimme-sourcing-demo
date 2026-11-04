@@ -182,17 +182,33 @@ body {
   font-weight: bold;
 }
 
-/* Beheer (features/admin): kop, samenvatting, kaarten en knop onder elkaar met ruimte ertussen. */
-.system-status {
+/* Beheer (features/admin): elk blok met kop, tekst, kaarten of tabel en knop onder elkaar, met ruimte ertussen. */
+.admin-section {
   display: grid;
+  align-content: start;
   justify-items: start;
   gap: var(--rhc-space-max-lg, 1rem);
   margin-block-start: var(--rhc-space-max-2xl, 1.5rem);
+  min-inline-size: 0;
+}
+
+/* Lijsten, tabellen en de grafiek wel over de hele breedte van het blok. */
+.admin-section > :is(.health-list, .table-scroll, .status-group, .approval-chart, .utrecht-alert) {
+  justify-self: stretch;
+}
+
+/* Week, tijd en foutcode niet afbreken; op een smal scherm schuift de tabel dan opzij (.table-scroll). */
+.admin-section :is(th, time, code) {
+  white-space: nowrap;
+}
+
+.status-group {
+  display: grid;
+  gap: var(--rhc-space-max-md, 0.5rem);
 }
 
 /* Eén kaart per onderdeel. Naast elkaar als het past, op 320 px onder elkaar. */
 .health-list {
-  justify-self: stretch;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
   gap: var(--rhc-space-max-md, 1rem);
@@ -225,4 +241,68 @@ body {
 
 .health-dot--down {
   border-color: var(--utrecht-alert-icon-error-color);
+}
+
+/* Goedgekeurd per week (features/admin/ModelQuality). Eén reeks, dus geen legenda: de kop zegt wat het is.
+   Staven max. 24px breed met een ronde top, op één basislijn. Onder de norm: lichtere stap uit dezelfde kleur.
+   De cijfers staan ook in de tabel eronder, dus kleur is nooit de enige drager van informatie. */
+.approval-chart {
+  display: grid;
+  grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+  row-gap: var(--rhc-space-max-sm, 0.5rem);
+  max-inline-size: 32rem;
+  /* Ruimte voor het percentage boven de hoogste staaf. */
+  padding-block-start: var(--rhc-space-max-2xl, 1.5rem);
+  font-size: 0.875rem;
+}
+
+.approval-chart__plot {
+  grid-column: 1 / -1;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+  block-size: 10rem;
+  border-block-end: 1px solid var(--rhc-color-border-strong);
+}
+
+.approval-chart__cell {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.approval-chart__bar {
+  position: relative;
+  inline-size: min(24px, 70%);
+  border-start-start-radius: 4px;
+  border-start-end-radius: 4px;
+  background-color: var(--rhc-color-primary-500);
+}
+
+.approval-chart__bar--low {
+  background-color: var(--rhc-color-primary-300);
+}
+
+.approval-chart__value {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  padding-inline: 2px;
+  /* Achtergrond van de pagina: de normlijn loopt achter het getal langs, niet erdoorheen. */
+  background-color: Canvas;
+  white-space: nowrap;
+}
+
+/* Normlijn (70%), gestippeld, achter de staven. */
+.approval-chart__norm {
+  position: absolute;
+  inset-inline: 0;
+  border-block-start: 2px dashed var(--rhc-color-foreground-subtle);
+  pointer-events: none;
+}
+
+.approval-chart__week {
+  color: var(--rhc-color-foreground-subtle);
+  text-align: center;
 }

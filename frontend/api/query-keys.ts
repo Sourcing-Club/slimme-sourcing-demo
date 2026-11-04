@@ -5,4 +5,7 @@ export const queryKeys = {
   searches: ["searches"] as const,
   searchMethods: ["searchMethods"] as const,
   health: ["health"] as const,
+  modelQuality: ["modelQuality"] as const,
+  errorLog: ["errorLog"] as const,
+  exportLog: ["exportLog"] as const,
 };

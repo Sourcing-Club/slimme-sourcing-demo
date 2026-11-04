@@ -2,6 +2,25 @@
 
 Bewijs voor: DEV 1–6, FAD 6. Format: [07-ai-gebruikslog.md](../ai-workflow/07-ai-gebruikslog.md). Nieuwste bovenaan.
 
+### 2026-11-04 · #162 Scherm 8: beheer uitbreiden + API-contract voor de backend · stap 3 (bouwen)
+- **Fase:** code + test (+ afstemming backend)
+- **Indicator:** DEV 3 (coderen met AI), FAD 2 (scherm + componenten), FAD 3 (koppeling backend + state), DVO 1 (kwaliteitscriteria: norm matchkwaliteit > 70% zichtbaar gemaakt)
+- **Tool + model:** Claude Code · Opus 5.5
+- **Context meegegeven:** vorige sessie, wireframe scherm 8 (statuskaarten, laatste fouten, goedgekeurd per week), branch `scherm/overzicht-zoekopdrachten` (zoekmethoden), plan en branch van Joran (`feat/160-beoordelen`: `decision`, `score`), projectcontext §5 en §8
+- **Prompt:** scherm/overzicht-zoekopdrachten erin mergen; zoekmethoden op beheer uit dezelfde plek als scherm 3; rest van de wireframe erbij (goedgekeurd per week, matchscore, laatste fouten); log van wie een kandidatenlijst exporteert (AVG); voor alles wat nu nep is een duidelijk bericht en documentatie voor Issam
+- **Output:** merge-commit. `GET /search-methods` heeft nu `state`; beheer gebruikt dezelfde functie en query-key als scherm 3. Nieuwe blokken: modeldrift (staafdiagram met normlijn + tabel met matchscore en model, waarschuwing bij daling en modelwissel), laatste fouten, exports. `docs/backend-contract.md` met alle 10 endpoints, voorbeeld-JSON, wat de backend moet bijhouden en een bericht voor Issam. Projectcontext §5 bijgewerkt. 148 tests (19 nieuw na de merge)
+- **Overgenomen:** _invullen_
+- **Aangepast:** _invullen (wat en waarom)_
+- **Afgewezen:** _invullen_
+- **Fouten van de AI (zelf gevonden door testen):**
+  - Eerste versie zette fouten en modeldrift naast elkaar (zoals de wireframe). In de browser was de tabel met 5 kolommen te krap (kolom "Model" viel weg) → blokken onder elkaar
+  - Percentages boven de staven liepen door de normlijn heen → label krijgt de achtergrondkleur van de pagina (`Canvas`)
+  - Op 320 px braken "wk 42", tijden en de modelnaam af over meerdere regels (rijen van 97 px) → `nowrap` op week, tijd en `<code>`; de tabel schuift nu in zijn eigen vak
+  - Test gebruikte `getAllByRole` met een regex; dat kan niet → cellen via `row.children`
+- **Gecontroleerd met:** lint, typecheck, build groen. Code expres kapot gemaakt op 13 plekken (eigen cache voor zoekmethoden, samenvatting bij fout, knop ververst alleen systeem, oude status na mislukte herhaling, norm 70% telt als gehaald, niet afronden, 0 beoordeeld = 0%, tijdzone UTC, weeknummer met voorloopnul, geen modelwissel, waarschuwing altijd, geen "onder de norm", lege exportlijst) → alle 13 gevangen. Kleuren grafiek met de dataviz-validator: contrast ≥ 3:1 en kleurenblind-verschil ΔE 25,7. Rooktest in browser (productie-build met mock, poort 3002): alle blokken, 320 px zonder horizontaal scrollen van de pagina. _Eigen review: invullen_
+- **Tijd:** _invullen_
+- **Les:** _invullen_
+
 ### 2026-11-04 · #162 Scherm 8: beheer · stap 3 (bouwen)
 - **Fase:** code + test
 - **Indicator:** DEV 3 (coderen met AI), FAD 2 (scherm + componenten), FAD 3 (koppeling backend + state)
