@@ -6,7 +6,8 @@ export function SiteHeader() {
   return (
     <PageHeader>
       <div className="page-content site-header">
-        <Link href="/searches" className="nl-link">
+        {/* Naam van de app: een link naar de startpagina, opgemaakt als naam en niet als knop of gewone link. */}
+        <Link href="/searches" className="nl-link site-header__name">
           Slimme Sourcing
         </Link>
         <UserMenu />

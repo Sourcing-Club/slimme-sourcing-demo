@@ -13,6 +13,13 @@ const dateTimeFormat = new Intl.DateTimeFormat("nl-NL", {
   timeZone: "Europe/Amsterdam",
 });
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Valt dit moment binnen de laatste `days` dagen? Precies `days` dagen geleden telt nog mee. */
+export function isWithinLastDays(iso: string, days: number, now = Date.now()): boolean {
+  return now - new Date(iso).getTime() <= days * DAY_MS;
+}
+
 /** Datum en tijd, bijv. 04-11-2026, 09:10. */
 export function formatDateTime(iso: string): string {
   return dateTimeFormat.format(new Date(iso));

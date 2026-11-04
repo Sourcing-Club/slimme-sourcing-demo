@@ -65,6 +65,15 @@ body {
   gap: var(--rhc-space-max-md, 1rem);
 }
 
+/* Naam van de app linksboven: vet en groter, niet onderstreept. Bij hover wel, zodat je ziet dat het een link is.
+   Via de tokens van NL Link: `.nl-link:any-link` wint anders van een gewone klasse. */
+.site-header__name {
+  --nl-link-text-decoration-line: none;
+  --nl-link-hover-text-decoration-line: underline;
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
 .user-menu {
   display: flex;
   flex-wrap: wrap;
@@ -200,6 +209,64 @@ body {
 /* Week, tijd en foutcode niet afbreken; op een smal scherm schuift de tabel dan opzij (.table-scroll). */
 .admin-section :is(th, time, code) {
   white-space: nowrap;
+}
+
+/* Tabel op een telefoon (tot 768 px): elke rij een blokje, met per waarde de kolomnaam ervoor (`data-label`).
+   Zo schuift er niets opzij. De kolomkoppen blijven voor een schermlezer, maar zijn niet te zien.
+   De rollen (role="row" enz.) staan in de JSX: met display: block vergeet Safari anders dat het een tabel is. */
+@media (max-width: 47.9375em) {
+  .stack-table :is(table, tbody, tr, th, td) {
+    display: block;
+  }
+
+  .stack-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Per blokje twee kolommen: kolomnamen (zo breed als de langste) en waarden. */
+  .stack-table tbody tr {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--rhc-space-max-md, 0.75rem);
+    padding-block: var(--rhc-space-max-md, 0.75rem);
+    border-block-end: var(--utrecht-table-row-border-block-end-width, 1px) solid
+      var(--utrecht-table-row-border-block-end-color, currentColor);
+  }
+
+  .stack-table :is(th, td) {
+    block-size: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  /* De rijkop (bijv. "wk 45") als titel van het blokje, over de hele breedte. */
+  .stack-table tbody th {
+    grid-column: 1 / -1;
+    margin-block-end: var(--rhc-space-max-sm, 0.25rem);
+    font-weight: bold;
+  }
+
+  /* Kolomnaam links, waarde ernaast; subgrid lijnt ze uit met de rest van het blokje (en neemt de ruimte ertussen over).
+     Een waarde die niet past (lang e-mailadres) breekt af in plaats van uit te steken. */
+  .stack-table td {
+    --_utrecht-table-cell-text-align: start;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    text-align: start;
+    overflow-wrap: break-word;
+  }
+
+  /* `/ ""`: een schermlezer leest de kolomnaam hier niet nog eens voor; die komt al uit de kolomkop. */
+  .stack-table td::before {
+    content: attr(data-label) / "";
+    font-weight: bold;
+  }
 }
 
 .status-group {

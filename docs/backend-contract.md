@@ -179,6 +179,7 @@ besluiten (dan `reviewedCount: 0`).
   kandidaatgegevens op, alleen aantallen.
 - De frontend rekent het percentage zelf uit en waarschuwt als de laatste week niet boven de norm komt (meer dan 70%,
   projectcontext §8).
+- Stuur altijd alle 8 weken. De frontend toont er standaard 4 en de rest na een klik (projectcontext §5).
 - Dezelfde cijfers passen ook als Prometheus-metric voor Grafana (#173).
 
 ### 9. `GET /admin/errors` (nieuw)
@@ -195,6 +196,7 @@ De laatste 20 fouten, **nieuwste eerst**.
   beheerder de fout terugvindt.
 - `message` is kort en **zonder persoonsgegevens**: geen namen, e-mailadressen, profielen of vacaturetekst.
 - De frontend toont `message` altijd als platte tekst, dus HTML erin is geen risico.
+- De frontend toont standaard de nieuwste 5 en de rest na een klik. Stuur dus gewoon alle 20.
 
 ### 10. `GET /admin/exports` (nieuw)
 
@@ -216,6 +218,8 @@ Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laa
 - Vastleggen bij elke geslaagde `GET /searches/{id}/export` (scherm 7, Joran #163): wie, welke zoekopdracht, hoe laat,
   hoeveel kandidaten.
 - **Geen gegevens van kandidaten** in dit log. `userEmail` is de medewerker, niet de kandidaat.
+- De frontend toont standaard de exports van de laatste 4 weken (op `exportedAt`) en de rest na een klik. Stuur dus
+  gewoon de laatste 50.
 - Het Word-bestand maakt de browser (teambesluit 27-10-2026). De backend ziet dus dat de gegevens zijn opgehaald, niet
   of het bestand is gedownload. Voor de AVG is "opgehaald" genoeg, want dan heeft de medewerker de gegevens.
 
