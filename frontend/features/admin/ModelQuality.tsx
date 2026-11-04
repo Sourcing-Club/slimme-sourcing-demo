@@ -3,7 +3,6 @@
 import { type CSSProperties, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Alert,
   Paragraph,
   Table,
   TableBody,
@@ -19,30 +18,14 @@ import { queryKeys } from "@/api/query-keys";
 import type { ModelQualityWeek } from "@/api/types";
 import { ErrorMessage } from "@/components/ErrorMessage";
 import { LoadingStatus } from "@/components/LoadingStatus";
-import { APPROVAL_NORM, approvalPercentage, missesNorm, weekLabel } from "./format";
+import { approvalPercentage, weekLabel } from "./format";
 import { ShowMoreButton } from "./ShowMoreButton";
 
 /** Zoveel weken staan er standaard in de grafiek en de tabel. Meer past op een telefoon (320 px) niet naast elkaar. */
 const DEFAULT_WEEKS = 4;
 
-/** Waarschuwing als de laatste week de norm niet haalt. Is het model net veranderd, dan staat dat erbij. */
-function DriftWarning({ weeks }: { weeks: ModelQualityWeek[] }) {
-  const latest = weeks.at(-1);
-  const previous = weeks.at(-2);
-  const percentage = latest ? approvalPercentage(latest) : null;
-  if (!latest || !missesNorm(percentage)) return null;
-
-  const modelChanged = previous && previous.modelVersion !== latest.modelVersion;
-  return (
-    <Alert type="warning" role="note">
-      <Paragraph>
-        In {weekLabel(latest.week)} is {percentage}% goedgekeurd: niet meer dan {APPROVAL_NORM}%. De AI matcht
-        mogelijk slechter.
-        {modelChanged && ` Het model is veranderd: van ${previous.modelVersion} naar ${latest.modelVersion}.`}
-      </Paragraph>
-    </Alert>
-  );
-}
+// Geen norm en geen waarschuwing: de AOE (§3.2) laat de norm voor matchkwaliteit bepalen met de testset van
+// HR (taak #132), en die is er nog niet. Een verzonnen grens zou de beheerder een vals oordeel geven.
 
 /**
  * Staafdiagram zoals in de wireframe. Alleen voor het oog: dezelfde cijfers staan in de tabel eronder,
@@ -52,13 +35,11 @@ function ApprovalChart({ weeks }: { weeks: ModelQualityWeek[] }) {
   return (
     <div className="approval-chart" aria-hidden="true" style={{ "--weeks": weeks.length } as CSSProperties}>
       <div className="approval-chart__plot">
-        <div className="approval-chart__norm" style={{ insetBlockEnd: `${APPROVAL_NORM}%` }} />
         {weeks.map((week) => {
           const percentage = approvalPercentage(week);
-          const barClass = missesNorm(percentage) ? "approval-chart__bar approval-chart__bar--low" : "approval-chart__bar";
           return (
             <div key={week.week} className="approval-chart__cell">
-              <div className={barClass} style={{ blockSize: `${percentage ?? 0}%` }}>
+              <div className="approval-chart__bar" style={{ blockSize: `${percentage ?? 0}%` }}>
                 <span className="approval-chart__value">{percentage === null ? "–" : `${percentage}%`}</span>
               </div>
             </div>
@@ -106,7 +87,6 @@ function QualityTable({ id, weeks }: { id: string; weeks: ModelQualityWeek[] }) 
                 </th>
                 <TableCell role="cell" data-label="Goedgekeurd" numericColumn>
                   {percentage === null ? "–" : `${percentage}%`}
-                  {missesNorm(percentage) && " (onder de norm)"}
                 </TableCell>
                 <TableCell role="cell" data-label="Beoordeelde kandidaten" numericColumn>
                   {week.reviewedCount}
@@ -141,17 +121,16 @@ export function ModelQuality() {
   if (quality.isError) return <ErrorMessage {...toErrorMessageProps(quality.error, "Matchkwaliteit laden mislukt")} />;
   if (quality.data.length === 0) return <Paragraph>Er zijn nog geen kandidaten beoordeeld.</Paragraph>;
 
-  // Oudste week eerst, dus de laatste weken staan achteraan. De waarschuwing kijkt naar alle weken.
+  // Oudste week eerst, dus de laatste weken staan achteraan.
   const canShowMore = quality.data.length > DEFAULT_WEEKS;
   const weeks = showAll ? quality.data : quality.data.slice(-DEFAULT_WEEKS);
 
   return (
     <>
       <Paragraph>
-        Hoeveel procent van de beoordeelde kandidaten de recruiters goedkeurden, de laatste {weeks.length} weken. De norm
-        is meer dan {APPROVAL_NORM}% (stippellijn). Zakt dit, dan matcht de AI mogelijk slechter.
+        Hoeveel procent van de beoordeelde kandidaten de recruiters goedkeurden, de laatste {weeks.length} weken. Zakt
+        dit, dan matcht de AI mogelijk slechter. Kijk dan of het model is veranderd.
       </Paragraph>
-      <DriftWarning weeks={quality.data} />
       {canShowMore && (
         <ShowMoreButton
           expanded={showAll}
