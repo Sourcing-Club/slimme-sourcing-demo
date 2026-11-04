@@ -1,8 +1,5 @@
 import type { ModelQualityWeek } from "@/api/types";
 
-/** Norm uit de projectcontext (§8): meer dan 70% van de voorgestelde kandidaten is relevant volgens de recruiter. */
-export const APPROVAL_NORM = 70;
-
 // Vaste tijdzone: zo is de tijd voor iedereen (en in de pipeline) hetzelfde.
 const dateTimeFormat = new Intl.DateTimeFormat("nl-NL", {
   day: "2-digit",
@@ -35,9 +32,4 @@ export function weekLabel(isoWeek: string): string {
 export function approvalPercentage(week: ModelQualityWeek): number | null {
   if (week.reviewedCount === 0) return null;
   return Math.round((week.approvedCount / week.reviewedCount) * 100);
-}
-
-/** Haalt de week de norm (méér dan 70%) niet? Op het afgeronde getal, zodat het klopt met wat je ziet. */
-export function missesNorm(percentage: number | null): boolean {
-  return percentage !== null && percentage <= APPROVAL_NORM;
 }

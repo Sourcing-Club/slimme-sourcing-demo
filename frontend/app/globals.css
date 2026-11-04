@@ -284,8 +284,11 @@ body {
   list-style: none;
 }
 
-/* De kaart vult zijn hele vak, zodat alle kaarten even groot zijn. */
+/* De kaart vult zijn hele vak, zodat alle kaarten even groot zijn.
+   RHC-Card onderstreept de kop bij hover/focus, alsof de kaart een link is. Deze kaarten zijn niet klikbaar,
+   dus geen onderstreping: anders denkt de gebruiker dat hij erop kan klikken. */
 .health-list .rhc-card {
+  --rhc-card-active-text-decoration: none;
   box-sizing: border-box;
   inline-size: 100%;
   block-size: 100%;
@@ -311,8 +314,8 @@ body {
 }
 
 /* Goedgekeurd per week (features/admin/ModelQuality). Eén reeks, dus geen legenda: de kop zegt wat het is.
-   Staven max. 24px breed met een ronde top, op één basislijn. Onder de norm: lichtere stap uit dezelfde kleur.
-   De cijfers staan ook in de tabel eronder, dus kleur is nooit de enige drager van informatie. */
+   Staven max. 24px breed met een ronde top, op één basislijn. Geen normlijn: de norm voor matchkwaliteit
+   is nog niet vastgesteld (AOE §3.2, taak #132). De cijfers staan ook in de tabel eronder. */
 .approval-chart {
   display: grid;
   grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
@@ -346,27 +349,13 @@ body {
   background-color: var(--rhc-color-primary-500);
 }
 
-.approval-chart__bar--low {
-  background-color: var(--rhc-color-primary-300);
-}
-
 .approval-chart__value {
   position: absolute;
   inset-block-end: 100%;
   inset-inline-start: 50%;
   translate: -50% 0;
   padding-inline: 2px;
-  /* Achtergrond van de pagina: de normlijn loopt achter het getal langs, niet erdoorheen. */
-  background-color: Canvas;
   white-space: nowrap;
-}
-
-/* Normlijn (70%), gestippeld, achter de staven. */
-.approval-chart__norm {
-  position: absolute;
-  inset-inline: 0;
-  border-block-start: 2px dashed var(--rhc-color-foreground-subtle);
-  pointer-events: none;
 }
 
 .approval-chart__week {

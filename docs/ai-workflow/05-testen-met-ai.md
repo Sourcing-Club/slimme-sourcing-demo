@@ -33,6 +33,6 @@ AI kan snel tests schrijven. Maar een test die altijd slaagt, bewijst niets. Daa
 - ± 70% testdekking op kernlogica
 - 0 axe-fouten, Lighthouse ≥ 90
 - Edge, Chrome en mobiel vanaf 320 px
-- Matchkwaliteit > 70% relevant volgens recruiter
+- Matchkwaliteit: norm volgt uit de testset van HR-medewerkers (taak #132), nog niet vastgesteld
 
 De resultaten gaan in het testverslag (#174). Iedereen schrijft daar een eigen hoofdstuk.

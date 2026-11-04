@@ -49,7 +49,7 @@ export const testHealth: Health = {
   ],
 };
 
-// Zoals in de wireframe: de laatste week zakt onder de norm, net na een nieuwe modelversie.
+// Zoals in de wireframe: de laatste week zakt, net na een nieuwe modelversie.
 // 8 weken, zoals de backend stuurt (docs/backend-contract.md, endpoint 8); het scherm toont er standaard 4.
 export const testModelQuality: ModelQualityWeek[] = [
   { week: "2026-W38", reviewedCount: 38, approvedCount: 29, averageScore: 79, modelVersion: "model-2026-09" },

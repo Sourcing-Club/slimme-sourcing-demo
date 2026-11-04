@@ -35,7 +35,7 @@ describe("ModelQuality", () => {
     ]);
     const rows = await tableRows();
     expect(rows[0]).toEqual(["wk 42", "71%", "41", "77%", "model-2026-10"]);
-    expect(rows.at(-1)).toEqual(["wk 45", "58% (onder de norm)", "50", "66%", "model-2026-11"]);
+    expect(rows.at(-1)).toEqual(["wk 45", "58%", "50", "66%", "model-2026-11"]);
   });
 
   it("rondt de gemiddelde matchscore af op een heel procent", async () => {
@@ -81,20 +81,14 @@ describe("ModelQuality", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("waarschuwt als de laatste week de norm niet haalt, en noemt de nieuwe modelversie", async () => {
-    renderWithQuery(<ModelQuality />);
-
-    const warning = await screen.findByRole("note");
-    expect(warning).toHaveTextContent("In wk 45 is 58% goedgekeurd: niet meer dan 70%.");
-    expect(warning).toHaveTextContent("Het model is veranderd: van model-2026-10 naar model-2026-11.");
-  });
-
-  it("waarschuwt niet als de laatste week de norm haalt", async () => {
-    server.use(http.get(MODEL_QUALITY, () => HttpResponse.json([goodWeek])));
-    renderWithQuery(<ModelQuality />);
+  it("oordeelt niet met een norm zolang die niet is vastgesteld (AOE §3.2, taak #132)", async () => {
+    // Mock: laatste week 58%, net na een nieuw model. Toch geen waarschuwing, normlijn of "onder de norm".
+    const { container } = renderWithQuery(<ModelQuality />);
 
     await screen.findByRole("table");
     expect(screen.queryByRole("note")).toBeNull();
+    expect(container).not.toHaveTextContent(/norm/i);
+    expect(container.querySelector(".approval-chart__norm")).toBeNull();
   });
 
   it("toont een streepje als er in een week niets is beoordeeld", async () => {
