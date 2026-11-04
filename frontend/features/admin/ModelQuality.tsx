@@ -86,8 +86,12 @@ function QualityTable({ id, weeks }: { id: string; weeks: ModelQualityWeek[] }) 
           <TableRow role="row">
             <TableHeaderCell role="columnheader">Week</TableHeaderCell>
             <TableHeaderCell role="columnheader" numericColumn>Goedgekeurd</TableHeaderCell>
-            <TableHeaderCell role="columnheader" numericColumn>Beoordeeld</TableHeaderCell>
-            <TableHeaderCell role="columnheader" numericColumn>Gem. matchscore</TableHeaderCell>
+            <TableHeaderCell role="columnheader" numericColumn>
+              Beoordeelde kandidaten
+            </TableHeaderCell>
+            <TableHeaderCell role="columnheader" numericColumn>
+              Gemiddelde matchscore
+            </TableHeaderCell>
             <TableHeaderCell role="columnheader">Model</TableHeaderCell>
           </TableRow>
         </TableHeader>
@@ -104,11 +108,12 @@ function QualityTable({ id, weeks }: { id: string; weeks: ModelQualityWeek[] }) 
                   {percentage === null ? "–" : `${percentage}%`}
                   {missesNorm(percentage) && " (onder de norm)"}
                 </TableCell>
-                <TableCell role="cell" data-label="Beoordeeld" numericColumn>
+                <TableCell role="cell" data-label="Beoordeelde kandidaten" numericColumn>
                   {week.reviewedCount}
                 </TableCell>
-                <TableCell role="cell" data-label="Gem. matchscore" numericColumn>
-                  {week.averageScore ?? "–"}
+                <TableCell role="cell" data-label="Gemiddelde matchscore" numericColumn>
+                  {/* Score 0–100 als percentage; een gemiddelde is vaak een kommagetal, dus afronden. */}
+                  {week.averageScore === null ? "–" : `${Math.round(week.averageScore)}%`}
                 </TableCell>
                 <TableCell role="cell" data-label="Model">
                   <code>{week.modelVersion}</code>

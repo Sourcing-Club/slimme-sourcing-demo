@@ -22,12 +22,28 @@ async function tableRows() {
 }
 
 describe("ModelQuality", () => {
-  it("toont per week het percentage goedgekeurd, het aantal beoordeeld, de matchscore en het model in een tabel", async () => {
+  it("toont per week het percentage goedgekeurd, het aantal beoordeelde kandidaten, de matchscore (%) en het model", async () => {
     renderWithQuery(<ModelQuality />);
 
+    const table = await screen.findByRole("table", { name: "Goedgekeurd en matchscore per week" });
+    expect(within(table).getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+      "Week",
+      "Goedgekeurd",
+      "Beoordeelde kandidaten",
+      "Gemiddelde matchscore",
+      "Model",
+    ]);
     const rows = await tableRows();
-    expect(rows[0]).toEqual(["wk 42", "71%", "41", "77", "model-2026-10"]);
-    expect(rows.at(-1)).toEqual(["wk 45", "58% (onder de norm)", "50", "66", "model-2026-11"]);
+    expect(rows[0]).toEqual(["wk 42", "71%", "41", "77%", "model-2026-10"]);
+    expect(rows.at(-1)).toEqual(["wk 45", "58% (onder de norm)", "50", "66%", "model-2026-11"]);
+  });
+
+  it("rondt de gemiddelde matchscore af op een heel procent", async () => {
+    server.use(http.get(MODEL_QUALITY, () => HttpResponse.json([{ ...goodWeek, averageScore: 76.43 }])));
+    renderWithQuery(<ModelQuality />);
+
+    const [row] = await tableRows();
+    expect(row[3]).toBe("76%");
   });
 
   it("is op een telefoon leesbaar zonder opzij te schuiven: elke cel kent zijn kolomnaam", async () => {
