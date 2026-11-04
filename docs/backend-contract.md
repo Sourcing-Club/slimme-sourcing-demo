@@ -177,8 +177,8 @@ besluiten (dan `reviewedCount: 0`).
 - **Let op:** afgewezen kandidaten worden direct verwijderd (AVG). Tel daarom bij elk besluit in `PATCH /candidates/{id}`
   (bijv. een tabel of teller per week en model), niet achteraf uit de tabel met kandidaten. Sla daarbij geen
   kandidaatgegevens op, alleen aantallen.
-- De frontend rekent het percentage zelf uit en waarschuwt als de laatste week niet boven de norm komt (meer dan 70%,
-  projectcontext §8).
+- De frontend rekent het percentage zelf uit. Er is nog geen norm (AOE §3.2: die volgt uit de testset van HR, taak #132),
+  dus de frontend waarschuwt niet.
 - Stuur altijd alle 8 weken. De frontend toont er standaard 4 en de rest na een klik (projectcontext §5).
 - Dezelfde cijfers passen ook als Prometheus-metric voor Grafana (#173).
 

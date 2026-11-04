@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ModelQualityWeek } from "@/api/types";
-import { approvalPercentage, formatDateTime, isWithinLastDays, missesNorm, weekLabel } from "./format";
+import { approvalPercentage, formatDateTime, isWithinLastDays, weekLabel } from "./format";
 
 const week: ModelQualityWeek = { week: "2026-W45", reviewedCount: 50, approvedCount: 29, averageScore: 66, modelVersion: "m" };
 
@@ -26,12 +26,5 @@ describe("format (beheer)", () => {
     expect(isWithinLastDays("2026-11-03T14:30:00Z", 28, now)).toBe(true);
     expect(isWithinLastDays("2026-10-07T10:00:00Z", 28, now)).toBe(true);
     expect(isWithinLastDays("2026-10-07T09:59:00Z", 28, now)).toBe(false);
-  });
-
-  it("haalt de norm alleen met méér dan 70%", () => {
-    expect(missesNorm(71)).toBe(false);
-    expect(missesNorm(70)).toBe(true);
-    expect(missesNorm(58)).toBe(true);
-    expect(missesNorm(null)).toBe(false);
   });
 });

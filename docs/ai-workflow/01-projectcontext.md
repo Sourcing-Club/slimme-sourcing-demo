@@ -101,7 +101,7 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 
 | Eis | Norm |
 |---|---|
-| Matchkwaliteit | > 70% van de voorgestelde kandidaten relevant volgens recruiter. Dierenartsen alleen op vereiste kwalificaties. Recruiter begrijpt waarom |
+| Matchkwaliteit | Norm nog niet vastgesteld: volgt uit de testset van HR-medewerkers (AOE §3.2, taak #132). Dierenartsen alleen op vereiste kwalificaties. Recruiter begrijpt waarom |
 | Snelheid | Interface reageert ≤ 2 s. Zoekopdracht klaar ≤ 5 min (voorlopig) |
 | Bediening | Kandidaat goedkeuren/afwijzen in max. 2 klikken |
 | AI-label | Op 100% van de AI-tekst |

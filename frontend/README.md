@@ -122,12 +122,12 @@ OpenAPI-spec er is (#164, Issam).
 | Link in de kop | `auth/UserMenu.tsx` | "Beheer" staat alleen in de kop als de beheerder is ingelogd. Een link die eruitziet als knop (net als "Uitloggen"), met `aria-current="page"` op `/admin` |
 | Pagina | `app/admin/page.tsx`, `features/admin/AdminSection.tsx` | Vier blokken onder elkaar, elk een `<section>` met kop. Niet naast elkaar zoals in de wireframe: dan passen de tabellen niet |
 | Status | `features/admin/SystemStatus.tsx` | Systeem (`GET /health`) en zoekmethoden (`GET /search-methods`, **zelfde functie en query-key als scherm 3**) als kaarten met "Werkt"/"Storing". Eén zin bovenaan met wat stuk is. Knop "Opnieuw controleren". Mislukt één van de twee, dan daar een foutmelding en geen samenvatting |
-| Modeldrift | `features/admin/ModelQuality.tsx` | `GET /admin/model-quality`. Staafdiagram van het percentage goedgekeurd per week met normlijn (meer dan 70%), en een tabel met "Beoordeelde kandidaten" (goedgekeurd + afgewezen), "Gemiddelde matchscore" (als percentage) en model. Waarschuwing als de laatste week de norm niet haalt, met de modelwissel erbij. De grafiek is `aria-hidden`; de tabel heeft dezelfde cijfers. Standaard de laatste 4 weken, de rest met "Toon meer" |
+| Modeldrift | `features/admin/ModelQuality.tsx` | `GET /admin/model-quality`. Staafdiagram van het percentage goedgekeurd per week, en een tabel met "Beoordeelde kandidaten" (goedgekeurd + afgewezen), "Gemiddelde matchscore" (als percentage) en model. Geen normlijn en geen waarschuwing: de norm voor matchkwaliteit is nog niet vastgesteld (AOE §3.2, taak #132). De grafiek is `aria-hidden`; de tabel heeft dezelfde cijfers. Standaard de laatste 4 weken, de rest met "Toon meer" |
 | Laatste fouten | `features/admin/ErrorLog.tsx` | `GET /admin/errors`: tijd, melding en foutcode (`correlationId`). Melding altijd als platte tekst. Standaard de nieuwste 5, de rest met "Toon meer" |
 | Exports (AVG) | `features/admin/ExportLog.tsx` | `GET /admin/exports`: wie wanneer welke kandidatenlijst exporteerde, met het aantal kandidaten. Geen gegevens van kandidaten. Standaard de laatste 4 weken, de rest met "Toon meer" |
 | Tabel op een telefoon | `.stack-table` in `app/globals.css`, `test/stack-table.ts` | Tot 768 px wordt elke rij een blokje met "kolomnaam – waarde": niets schuift opzij. Elke cel heeft de kolomnaam als `data-label`, en de rollen (`role="row"`, `role="cell"` …) staan er expliciet op, want Safari vergeet anders dat het een tabel is. `expectStackTable` in de tests controleert beide |
 | Meer of minder | `features/admin/ShowMoreButton.tsx` | Eén knop voor de drie blokken hierboven: "Toon meer" / "Toon minder", bewust zonder aantal. Voor een schermlezer staat er onzichtbaar bij waarvan ("Toon meer fouten"). Met `aria-expanded` en `aria-controls` naar de tabel. Alleen te zien als er meer is |
-| Rekenen en datums | `features/admin/format.ts` | Percentage (afgerond), norm, "wk 45", datum en tijd in Nederlandse tijd, "binnen de laatste X dagen" |
+| Rekenen en datums | `features/admin/format.ts` | Percentage (afgerond), "wk 45", datum en tijd in Nederlandse tijd, "binnen de laatste X dagen" |
 
 Alle blokken halen bij elk bezoek opnieuw op (`staleTime: 0`) en hebben een laad-, leeg- en foutstatus. Routes en
 vormen zijn een **aanname** tot de backend er is: zie [docs/backend-contract.md](../docs/backend-contract.md).
@@ -135,7 +135,7 @@ vormen zijn een **aanname** tot de backend er is: zie [docs/backend-contract.md]
 ### Nep-backend (`mocks/`)
 
 De inlog-endpoints met de twee testaccounts hierboven, 3 zoekopdrachten (klaar, bezig, fout) voor het overzicht (#157),
-de zoekmethoden (met status) en het starten van een zoekopdracht (#158), en voor beheer (#162) de status, 8 weken modeldrift (de laatste onder de norm), 7 fouten en 3 exports (één ouder dan 4 weken), zodat je de knoppen "Toon meer" ziet. Nepdata voor een nieuw scherm komt mee met dat scherm.
+de zoekmethoden (met status) en het starten van een zoekopdracht (#158), en voor beheer (#162) de status, 8 weken modeldrift (de laatste week zakt, na een nieuw model), 7 fouten en 3 exports (één ouder dan 4 weken), zodat je de knoppen "Toon meer" ziet. Nepdata voor een nieuw scherm komt mee met dat scherm.
 Altijd verzonnen; links alleen op het gereserveerde domein `.example`. Zet er ook de lastige gevallen uit
 [05-testen-met-ai.md](../docs/ai-workflow/05-testen-met-ai.md) in (XSS, prompt-injectie, onveilige links).
 
