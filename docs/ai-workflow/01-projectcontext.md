@@ -74,7 +74,10 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 - `GET /searches/{id}/candidates` of `GET /candidates?searchId=` → kandidaten (exacte vorm: zie AOE §5.2).
 - `PATCH /candidates/{id}` → besluit (goedgekeurd/afgewezen) en aangepaste mail.
 - `GET /searches/{id}/export` → JSON met **alleen goedgekeurde** kandidaten. De frontend maakt daar het Word-bestand van.
-- `GET /health` → status van app, database, AI-model en bronnen.
+- `GET /search-methods` → zoekmethoden met hun status (`state`). Scherm 3 én scherm 8 halen ze hier vandaan.
+- `GET /health` → status van app, database en AI-model (de bronnen/zoekmethoden via `GET /search-methods`).
+- Alleen beheerder (scherm 8, anders `403`): `GET /admin/model-quality` (goedgekeurd en matchscore per week, modeldrift), `GET /admin/errors` (laatste fouten), `GET /admin/exports` (wie exporteerde welke kandidatenlijst, AVG).
+- **Alle details (voorbeeld-JSON, foutcodes, wat de backend moet bijhouden): [docs/backend-contract.md](../backend-contract.md).** Teambesluit nodig met Issam; tot dan een aanname.
 - JSON in **camelCase**. Fouten als **`application/problem+json`** met een `correlationId`.
 
 > Wijkt de exacte route af in AOE §5.2? Dan geldt de AOE. Issam houdt de OpenAPI-spec (`/docs`) bij; de frontend genereert types uit die spec.

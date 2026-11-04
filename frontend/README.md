@@ -64,7 +64,7 @@ Let op bij `TableHeaderCell`: die zet `scope` niet op de `<th>`. Een rijkop (`sc
 |---|---|---|
 | TanStack Query | `app/providers.tsx`, `api/query-client.ts` | Eén QueryClient per tab. Opnieuw proberen alleen bij geen verbinding of 5xx; een besluit (mutation) nooit automatisch opnieuw |
 | API-client | `api/client.ts` | `apiFetch` naar `/api/v1`, cookie mee. Fout → `ApiError` met titel, detail en `correlationId` (problem+json). `toErrorMessageProps` → `<ErrorMessage>` |
-| Endpoints | `api/endpoints.ts` | Eén functie per endpoint. Nu inloggen (`login`, `logout`, `getCurrentUser`), het overzicht (`getSearches`) en nieuwe zoekopdracht (`getSearchMethods`, `createSearch`), beheer (`getHealth`) |
+| Endpoints | `api/endpoints.ts` | Eén functie per endpoint. Nu inloggen (`login`, `logout`, `getCurrentUser`), het overzicht (`getSearches`), nieuwe zoekopdracht (`getSearchMethods`, `createSearch`) en beheer (`getHealth`, `getModelQuality`, `getErrorLog`, `getExportLog`). **Wat de backend precies moet leveren: [docs/backend-contract.md](../docs/backend-contract.md)** |
 | Types | `api/types.ts` | ⚠️ **Aanname** tot de OpenAPI-spec van de backend er is (#164). Daarna genereren en dit bestand weg |
 | Query-keys | `api/query-keys.ts` | Alle keys op één plek |
 
@@ -120,17 +120,20 @@ OpenAPI-spec er is (#164, Issam).
 |---|---|---|
 | Alleen beheerder | `auth/AdminGuard.tsx`, `app/admin/layout.tsx` | Binnen `AuthGuard`. Een recruiter krijgt een melding in plaats van de pagina. De backend moet een recruiter zelf ook weigeren (403) |
 | Link in de kop | `auth/UserMenu.tsx` | "Beheer" staat alleen in de kop als de beheerder is ingelogd |
-| Scherm | `app/admin/page.tsx`, `features/admin/SystemStatus.tsx` | Per onderdeel (API, database, AI-model, bronnen) een kaart met "Werkt" of "Storing". Bovenaan één zin met wat er stuk is en hoe laat er is gecontroleerd. Knop "Opnieuw controleren" |
-| Data | `getHealth` in `api/endpoints.ts` | `GET /health` met `useQuery`. Bij elk bezoek opnieuw (`staleTime: 0`). Mislukt het, dan een foutmelding met foutcode en géén oude status (die klopt misschien niet meer) |
+| Pagina | `app/admin/page.tsx`, `features/admin/AdminSection.tsx` | Vier blokken onder elkaar, elk een `<section>` met kop. Niet naast elkaar zoals in de wireframe: dan passen de tabellen niet |
+| Status | `features/admin/SystemStatus.tsx` | Systeem (`GET /health`) en zoekmethoden (`GET /search-methods`, **zelfde functie en query-key als scherm 3**) als kaarten met "Werkt"/"Storing". Eén zin bovenaan met wat stuk is. Knop "Opnieuw controleren". Mislukt één van de twee, dan daar een foutmelding en geen samenvatting |
+| Modeldrift | `features/admin/ModelQuality.tsx` | `GET /admin/model-quality`. Staafdiagram van het percentage goedgekeurd per week met normlijn (meer dan 70%), en een tabel met beoordeeld, gemiddelde matchscore en model. Waarschuwing als de laatste week de norm niet haalt, met de modelwissel erbij. De grafiek is `aria-hidden`; de tabel heeft dezelfde cijfers |
+| Laatste fouten | `features/admin/ErrorLog.tsx` | `GET /admin/errors`: tijd, melding en foutcode (`correlationId`). Melding altijd als platte tekst |
+| Exports (AVG) | `features/admin/ExportLog.tsx` | `GET /admin/exports`: wie wanneer welke kandidatenlijst exporteerde, met het aantal kandidaten. Geen gegevens van kandidaten |
+| Rekenen en datums | `features/admin/format.ts` | Percentage (afgerond), norm, "wk 45", datum en tijd in Nederlandse tijd |
 
-Route (`/api/v1/health`) en vorm (`checks` met `id`, `name`, `state` = `up`/`down`, altijd `200`) zijn een **aanname**
-tot de backend er is (#173, Issam). Geeft de backend `503` bij een storing, dan ziet de beheerder nu alleen een
-foutmelding en niet welk onderdeel stuk is.
+Alle blokken halen bij elk bezoek opnieuw op (`staleTime: 0`) en hebben een laad-, leeg- en foutstatus. Routes en
+vormen zijn een **aanname** tot de backend er is: zie [docs/backend-contract.md](../docs/backend-contract.md).
 
 ### Nep-backend (`mocks/`)
 
 De inlog-endpoints met de twee testaccounts hierboven, 3 zoekopdrachten (klaar, bezig, fout) voor het overzicht (#157),
-de zoekmethoden en het starten van een zoekopdracht (#158), en de status voor beheer (#162). Nepdata voor een nieuw scherm komt mee met dat scherm.
+de zoekmethoden (met status) en het starten van een zoekopdracht (#158), en voor beheer (#162) de status, 5 weken modeldrift (de laatste onder de norm), 3 fouten en 2 exports. Nepdata voor een nieuw scherm komt mee met dat scherm.
 Altijd verzonnen; links alleen op het gereserveerde domein `.example`. Zet er ook de lastige gevallen uit
 [05-testen-met-ai.md](../docs/ai-workflow/05-testen-met-ai.md) in (XSS, prompt-injectie, onveilige links).
 

@@ -1,8 +1,20 @@
 import { apiFetch } from "./client";
-import type { CreatedSearch, Health, LoginRequest, NewSearchRequest, SearchMethod, SearchSummary, User } from "./types";
+import type {
+  CreatedSearch,
+  ErrorLogEntry,
+  ExportLogEntry,
+  Health,
+  LoginRequest,
+  ModelQualityWeek,
+  NewSearchRequest,
+  SearchMethod,
+  SearchSummary,
+  User,
+} from "./types";
 
 // Eén functie per endpoint (01-projectcontext.md §5). Alleen wat een scherm al gebruikt.
 // Een nieuw scherm zet zijn eigen endpoints hier, met de routes uit de OpenAPI-spec van de backend (#164).
+// ⚠️ Tot die spec er is: elk endpoint hieronder staat met voorbeeld in docs/backend-contract.md (voor Issam).
 
 // Inloggen (#156). De backend zet de sessie in een HTTPOnly-cookie; de frontend ziet die cookie nooit.
 // routes afgesproken in #156,
@@ -29,7 +41,7 @@ export function getSearches(signal?: AbortSignal) {
 
 // Nieuwe zoekopdracht (#158). ⚠️ AANNAME: routes en veldnamen nog afstemmen met Issam (#164).
 
-/** Welke zoekmethoden de backend nu heeft (bijv. ORCID, GitHub, een AI-zoekmethode). */
+/** Welke zoekmethoden de backend nu heeft (bijv. ORCID, GitHub, een AI-zoekmethode), met hun status. Ook voor scherm 8. */
 export function getSearchMethods(signal?: AbortSignal) {
   return apiFetch<SearchMethod[]>("/search-methods", { signal });
 }
@@ -50,10 +62,25 @@ export function createSearch(request: NewSearchRequest) {
   return apiFetch<CreatedSearch>("/searches", { method: "POST", body: toSearchFormData(request) });
 }
 
-// Beheer (#162). ⚠️ AANNAME: route en vorm nog afstemmen met Issam (#173). Hier via /api/v1, zodat het
-// verzoek dezelfde weg naar de backend gaat als de rest.
+// Beheer (#162), alleen voor de rol beheerder. ⚠️ AANNAME: routes en vorm afstemmen met Issam (#173).
+// GET /health gaat hier via /api/v1, zodat het dezelfde weg naar de backend gaat als de rest.
 
-/** Status van de API, de database, het AI-model en de bronnen. */
+/** Status van de API, de database en het AI-model. De zoekmethoden komen uit getSearchMethods. */
 export function getHealth(signal?: AbortSignal) {
   return apiFetch<Health>("/health", { signal });
+}
+
+/** Goedgekeurd en matchscore per week (modeldrift), oudste week eerst. */
+export function getModelQuality(signal?: AbortSignal) {
+  return apiFetch<ModelQualityWeek[]>("/admin/model-quality", { signal });
+}
+
+/** De laatste fouten uit de logging van de backend, nieuwste eerst. */
+export function getErrorLog(signal?: AbortSignal) {
+  return apiFetch<ErrorLogEntry[]>("/admin/errors", { signal });
+}
+
+/** Wie wanneer een kandidatenlijst heeft geëxporteerd (AVG), nieuwste eerst. */
+export function getExportLog(signal?: AbortSignal) {
+  return apiFetch<ExportLogEntry[]>("/admin/exports", { signal });
 }
