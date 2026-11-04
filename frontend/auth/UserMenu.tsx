@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Paragraph, SecondaryActionButton } from "@rijkshuisstijl-community/components-react";
@@ -7,7 +8,7 @@ import { isApiError } from "@/api/client";
 import { logout } from "@/api/endpoints";
 import { useUserStore } from "./user-store";
 
-/** Wie er is ingelogd + uitloggen. Staat in de kop van elke pagina; leeg als niemand is ingelogd. */
+/** Wie er is ingelogd + uitloggen (en voor een beheerder: naar beheer). Staat in de kop van elke pagina; leeg als niemand is ingelogd. */
 export function UserMenu() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -34,6 +35,11 @@ export function UserMenu() {
 
   return (
     <div className="user-menu">
+      {user.role === "admin" && (
+        <Link href="/admin" className="nl-link">
+          Beheer
+        </Link>
+      )}
       <Paragraph>Ingelogd als {user.email}</Paragraph>
       <SecondaryActionButton type="button" onClick={() => logoutMutation.mutate()} disabled={logoutMutation.isPending}>
         Uitloggen

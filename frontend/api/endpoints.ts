@@ -1,5 +1,5 @@
 import { apiFetch } from "./client";
-import type { LoginRequest, User } from "./types";
+import type { Health, LoginRequest, User } from "./types";
 
 // Eén functie per endpoint (01-projectcontext.md §5). Alleen wat een scherm al gebruikt.
 // Een nieuw scherm zet zijn eigen endpoints hier, met de routes uit de OpenAPI-spec van de backend (#164).
@@ -18,4 +18,12 @@ export function logout() {
 /** Wie is er ingelogd? Geeft een ApiError met status 401 als er geen geldige sessie is. */
 export function getCurrentUser(signal?: AbortSignal) {
   return apiFetch<User>("/auth/me", { signal });
+}
+
+// Beheer (#162). ⚠️ AANNAME: route en vorm nog afstemmen met Issam (#173). Hier via /api/v1, zodat het
+// verzoek dezelfde weg naar de backend gaat als de rest.
+
+/** Status van de API, de database, het AI-model en de bronnen. */
+export function getHealth(signal?: AbortSignal) {
+  return apiFetch<Health>("/health", { signal });
 }
