@@ -73,10 +73,111 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Titel van de pagina met de hoofdknop ernaast. Op smalle schermen onder elkaar. */
+.page-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rhc-space-max-md, 1rem);
+  /* Ruimte tussen de titel en de inhoud (melding of tabel) eronder. */
+  margin-block-end: var(--rhc-space-max-2xl, 1.5rem);
+  /* Alleen een woord dat langer is dan het scherm breed is, breekt af. Geen afbreekstreepje midden in de titel. */
+  overflow-wrap: break-word;
+}
+
+/* Brede tabel op een smal scherm: de tabel schuift, de pagina niet (WCAG 1.4.10). */
+.table-scroll {
+  overflow-x: auto;
+  margin-block-end: var(--rhc-space-max-md, 1rem);
+}
+
+/* Melding "lijst kon niet worden bijgewerkt" met de knop eronder, boven de tabel. */
+.refresh-failed {
+  display: grid;
+  justify-items: start;
+  gap: var(--rhc-space-max-md, 1rem);
+  margin-block-end: var(--rhc-space-max-md, 1rem);
+}
+
 /* Inlogformulier niet over de hele breedte: prettiger lezen en invullen. */
 .login-form {
   display: grid;
   gap: var(--rhc-space-max-md, 1rem);
   max-inline-size: 28rem;
   justify-items: start;
+}
+
+/* Nieuwe zoekopdracht (features/new-search): velden onder elkaar, niet breder dan prettig leest. */
+.new-search-form {
+  display: grid;
+  gap: var(--rhc-space-max-lg, 1.5rem);
+  max-inline-size: 48rem;
+  /* Een hele vacature plakken: tekstvak over de volle breedte van het formulier. */
+  --utrecht-textarea-max-inline-size: 100%;
+}
+
+/* Het tekstvak is inline-block en krijgt daardoor witruimte eronder (basislijn). Zonder die ruimte staat de rest
+   van het formulier op dezelfde plek als bij het sleepveld en het linkveld. */
+.new-search-form .utrecht-textarea {
+  vertical-align: top;
+}
+
+/* Sleepveld voor het vacaturebestand (features/new-search): zelfde maat, rand en tekst als het tekstvak
+   (rows={12}), zodat het formulier niet verspringt als je een andere invoersoort kiest. */
+.file-drop {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rhc-space-max-sm, 0.5rem);
+  inline-size: 100%;
+  /* 12lh = 12 regels van het tekstvak, plus dezelfde padding en rand. */
+  min-block-size: calc(
+    12lh + var(--utrecht-textarea-padding-block-start) + var(--utrecht-textarea-padding-block-end) + 2 *
+      var(--utrecht-textarea-border-width)
+  );
+  padding-block: var(--utrecht-textarea-padding-block-start) var(--utrecht-textarea-padding-block-end);
+  padding-inline: var(--utrecht-textarea-padding-inline-start) var(--utrecht-textarea-padding-inline-end);
+  border: var(--utrecht-textarea-border-width) dashed var(--utrecht-textarea-border-color);
+  border-radius: var(--utrecht-textarea-border-radius);
+  background-color: var(--utrecht-textarea-background-color);
+  color: var(--utrecht-textarea-color);
+  font-size: var(--utrecht-textarea-font-size);
+  line-height: var(--utrecht-textarea-line-height);
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* Alleen het veld zelf vangt muis en slepen op. Anders gaat dragleave af zodra je boven de tekst erin komt. */
+.file-drop > * {
+  pointer-events: none;
+}
+
+.file-drop:hover {
+  border-style: solid;
+}
+
+.file-drop--invalid {
+  border-color: var(--utrecht-textarea-invalid-border-color);
+  background-color: var(--utrecht-textarea-invalid-background-color);
+}
+
+.file-drop--dragging {
+  border-style: solid;
+  background-color: var(--rhc-color-core-50);
+}
+
+/* De focus staat op het onzichtbare bestandsveld; de focusring komt op het sleepveld ernaast. */
+.file-drop__input:focus-visible + .file-drop {
+  outline-color: var(--utrecht-focus-outline-color);
+  outline-offset: var(--utrecht-focus-outline-offset);
+  outline-style: var(--utrecht-focus-outline-style);
+  outline-width: var(--utrecht-focus-outline-width);
+}
+
+.file-drop__title {
+  font-weight: bold;
 }

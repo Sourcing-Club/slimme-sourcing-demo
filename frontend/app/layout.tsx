@@ -18,8 +18,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="nl">
-      {/* rhc-theme geeft alle NL Design System-tokens door aan de componenten */}
-      <body className="rhc-theme utrecht-body">
+      {/* rhc-theme geeft alle NL Design System-tokens door aan de componenten.
+          rhc-theme--fluid-text: tekst en koppen schalen mee met de schermbreedte (kleiner op een telefoon),
+          zodat een paginatitel als "Mijn zoekopdrachten" daar op één regel past. */}
+      <body className="rhc-theme rhc-theme--fluid-text utrecht-body">
         <SkipLink href="#main">Naar de inhoud</SkipLink>
         {/* Ook de kop binnen Providers: daar staat de uitlogknop, die TanStack Query gebruikt. */}
         <Providers>

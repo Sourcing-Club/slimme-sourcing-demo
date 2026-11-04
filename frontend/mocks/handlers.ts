@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
-import type { LoginRequest, User } from "@/api/types";
-import { TEST_PASSWORD, testUsers } from "./data";
+import type { CreatedSearch, LoginRequest, User } from "@/api/types";
+import { TEST_PASSWORD, testSearchMethods, testSearches, testUsers } from "./data";
 
 // Nep-backend (MSW) voor Vitest en `npm run dev:mock`. Volgt de routes uit api/endpoints.ts.
 // Alleen de endpoints die een scherm al gebruikt. Een nieuw scherm zet zijn eigen handlers en
@@ -9,12 +9,13 @@ import { TEST_PASSWORD, testUsers } from "./data";
 const API = "*/api/v1";
 
 // `user` = wie er is ingelogd. Na herladen van de pagina ben je in `dev:mock` weer uitgelogd.
-type MockState = { user: User | null };
+// `searchCount` = hoeveel zoekopdrachten er zijn gestart (voor een nieuw id).
+type MockState = { user: User | null; searchCount: number };
 
 let state: MockState = freshState();
 
 function freshState(): MockState {
-  return { user: null };
+  return { user: null, searchCount: 0 };
 }
 
 /** Zet de nep-backend terug naar het begin (na elke test). */
@@ -47,4 +48,17 @@ export const handlers = [
   }),
 
   http.get(`${API}/auth/me`, () => (state.user ? HttpResponse.json(state.user) : problem(401, "Je bent niet ingelogd"))),
+
+  // Overzicht zoekopdrachten (#157). Filteren op gebruiker doet de echte backend.
+  http.get(`${API}/searches`, () => HttpResponse.json(testSearches)),
+
+  // Nieuwe zoekopdracht (#158)
+  http.get(`${API}/search-methods`, () => HttpResponse.json(testSearchMethods)),
+
+  // 202 Accepted: de zoekopdracht loopt op de achtergrond. Controle van de velden zit in de echte backend.
+  http.post(`${API}/searches`, () => {
+    state.searchCount += 1;
+    const created: CreatedSearch = { id: `zoek-${state.searchCount.toString().padStart(3, "0")}` };
+    return HttpResponse.json(created, { status: 202 });
+  }),
 ];

@@ -2,6 +2,42 @@
 
 Bewijs voor: DEV 1–6, FAD 6. Format: [07-ai-gebruikslog.md](../ai-workflow/07-ai-gebruikslog.md). Nieuwste bovenaan.
 
+### 2026-11-03 · #157 Scherm 2: overzicht zoekopdrachten · stap 3 (bouwen)
+- **Fase:** code + test
+- **Indicator:** DEV 3 (coderen met AI), FAD 2 (scherm + componenten), FAD 3 (koppeling backend + state)
+- **Tool + model:** Claude Code · Opus 5.5
+- **Context meegegeven:** AGENTS.md, 01-projectcontext, featurekaart scherm-2-overzicht, AOE (§5.1–5.2, wireframe Bijlage A scherm 2), testplan, leeruitkomsten, plan van Joran voor scherm 4 (zelfde statusnamen), issuetekst #157
+- **Prompt:** "Maak alleen de taken voor Levi" bij #157: scherm bouwen en koppelen aan `GET /searches`. Code niet te uitgebreid, leesbaar
+- **Output:** branch `scherm/overzicht-zoekopdrachten`. Tabel in `features/search-overview/` met NL Design System-`Table`: vacature (link naar scherm 4), status, kandidaten, datum, "nog X dagen bewaard". Data via `useQuery` op `GET /searches` met laad-, leeg- en foutstatus. Gedeeld component `StatusLabel` (ook voor scherm 4). Nep-backend met 3 zoekopdrachten. 13 nieuwe tests (86 totaal)
+- **Overgenomen:** _invullen_
+- **Aangepast:** _invullen (wat en waarom)_
+- **Afgewezen:** _invullen_
+- **Fouten van de AI (zelf gevonden door testen):**
+  - `scope="row"` op de NLDS-`TableHeaderCell` kwam niet in de HTML: het component haalt `scope` uit de props en zet hem niet op de `<th>`. De test op rijkoppen ving dit → gewone `<th scope="row">` met de NLDS-classes, en een notitie in de README
+  - Op 320 px liep de kop "Mijn zoekopdrachten" buiten het scherm (horizontaal scrollen). Tests vingen dit niet; pas gezien in de browser → woorden in de paginatitel breken nu af
+- **Gecontroleerd met:** lint, typecheck, build, `npm audit` (high) groen. Code expres kapot gemaakt op 9 plekken (afronding dagen, ondergrens 0, tijdzone, lege lijst, foutstatus, rijkop, aantal bij bezig/fout, link, statustekst) → alle 9 gevangen (tijdzone alleen in UTC, zoals in de pipeline). Rooktest in browser met `dev:mock`: inloggen → overzicht, link naar scherm 4, knop naar scherm 3, toetsenbord (tabel scrollbaar met Tab), 320 px zonder horizontaal scrollen van de pagina. _Eigen review: invullen_
+- **Tijd:** _invullen_
+- **Les:** _invullen_
+
+### 2026-11-03 · #158 Scherm 3: vacature invoeren · stap 3 (bouwen)
+- **Fase:** code + test
+- **Indicator:** DEV 3 (coderen met AI), FAD 2 (scherm + componenten), FAD 3 (koppeling backend + state)
+- **Tool + model:** Claude Code · Opus 5.5
+- **Context meegegeven:** AGENTS.md, 01-projectcontext, featurekaart scherm-3-vacature, AOE (§3.2, §5.1–5.2, wireframe Bijlage A scherm 3), testplan, leeruitkomsten, issuetekst #158 (invoer tekst/link/bestand, regio NL of EU, zoekmethoden dynamisch uit de backend)
+- **Prompt:** "Maak alleen de taken voor Levi" bij #158: scherm bouwen en koppelen aan de backend, keuze Nederland of hele EU. Code niet te uitgebreid, leesbaar
+- **Output:** branch `scherm/vacature-invoeren`. Formulier in `features/new-search/` met NL Design System-velden: vacature als tekst, link (`https:`) of bestand (pdf/docx, max. 5 MB), zoekgebied NL/EU, zoekmethoden via `useQuery` op `GET /search-methods`. Starten met `useMutation` op `POST /searches` (multipart) → 202 + id → scherm 4. `apiFetch` kan nu ook `FormData` sturen. Nep-backend uitgebreid. 27 nieuwe tests (100 totaal)
+- **Overgenomen:** _invullen_
+- **Aangepast:** _invullen (wat en waarom)_
+- **Afgewezen:** _invullen_
+- **Fouten van de AI (zelf gevonden door testen):**
+  - Na een zoekopdracht starten en terugkomen op `/searches/new` stond de knop nog op "Bezig met starten…" en stond de oude vacature er nog. Oorzaak: Next 16 (`cacheComponents`) bewaart de pagina met React `<Activity>`. Tests vingen dit niet; pas gezien in de browser → opgelost (formulier leeg bij weggaan) + regressietest met `<Activity>`
+  - Extra controle `if (isStarting) return` tegen dubbel klikken bleek overbodig (kapotmaak-test bleef groen; de uitgeschakelde knop doet het al) → weggehaald
+  - Vaste privacywaarschuwing kreeg `role="alert"` van de NLDS-`Alert` (schermlezer roept hem direct om) → `role="note"`
+  - Een bestand uit jsdom komt niet heel door de `fetch` van Node (alleen in tests). Daarom wordt het bestand direct uit het `<input>` gelezen en is de opbouw van de multipart-velden apart getest; in de browser gecontroleerd dat het bestand goed meegaat
+- **Gecontroleerd met:** lint, typecheck, build, `npm audit` (high) groen. Code expres kapot gemaakt op 8 plekken (geen knop uit, knop weer aan na succes, geen focus, regiofout niet gekoppeld, https-check weg, bestandstype-check weg, niet leegmaken bij weggaan, dubbele guard) → 7 gevangen, 1 bleek overbodige code. Rooktest in browser met `dev:mock`: foutmeldingen + focus, tekst en bestand versturen (multipart met bestand), door naar scherm 4, terugkomen geeft leeg formulier, 320 px zonder horizontaal scrollen. _Eigen review: invullen_
+- **Tijd:** _invullen_
+- **Les:** _invullen_
+
 ### 2026-10-28 · #156 Inloggen bouwen (frontend) · stap 3 (bouwen)
 - **Fase:** code + test
 - **Indicator:** DEV 3 (coderen met AI), FAD 2 (scherm + componenten), FAD 3 (koppeling backend + state)
