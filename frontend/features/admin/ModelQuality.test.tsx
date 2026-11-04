@@ -1,26 +1,68 @@
 import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import type { ModelQualityWeek } from "@/api/types";
 import { server } from "@/mocks/server";
 import { renderWithQuery } from "@/test/render";
+import { expectStackTable } from "@/test/stack-table";
 import { ModelQuality } from "./ModelQuality";
 
 const MODEL_QUALITY = "*/api/v1/admin/model-quality";
 
 const goodWeek: ModelQualityWeek = { week: "2026-W44", reviewedCount: 40, approvedCount: 32, averageScore: 76, modelVersion: "model-a" };
 
+/** De rijen van de tabel (zonder kop) als tekst per cel. */
+async function tableRows() {
+  const table = await screen.findByRole("table", { name: "Goedgekeurd en matchscore per week" });
+  return within(table)
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => Array.from(row.children, (cell) => cell.textContent));
+}
+
 describe("ModelQuality", () => {
   it("toont per week het percentage goedgekeurd, het aantal beoordeeld, de matchscore en het model in een tabel", async () => {
     renderWithQuery(<ModelQuality />);
 
-    const table = await screen.findByRole("table", { name: "Goedgekeurd en matchscore per week" });
-    const rows = within(table)
-      .getAllByRole("row")
-      .slice(1)
-      .map((row) => Array.from(row.children, (cell) => cell.textContent));
-    expect(rows[0]).toEqual(["wk 41", "72%", "50", "78", "model-2026-10"]);
-    expect(rows[4]).toEqual(["wk 45", "58% (onder de norm)", "50", "66", "model-2026-11"]);
+    const rows = await tableRows();
+    expect(rows[0]).toEqual(["wk 42", "71%", "41", "77", "model-2026-10"]);
+    expect(rows.at(-1)).toEqual(["wk 45", "58% (onder de norm)", "50", "66", "model-2026-11"]);
+  });
+
+  it("is op een telefoon leesbaar zonder opzij te schuiven: elke cel kent zijn kolomnaam", async () => {
+    renderWithQuery(<ModelQuality />);
+
+    expectStackTable(await screen.findByRole("table", { name: "Goedgekeurd en matchscore per week" }));
+  });
+
+  it("toont standaard alleen de laatste 4 weken, in de tabel en in de grafiek", async () => {
+    const { container } = renderWithQuery(<ModelQuality />);
+
+    expect((await tableRows()).map(([week]) => week)).toEqual(["wk 42", "wk 43", "wk 44", "wk 45"]);
+    const chartWeeks = Array.from(container.querySelectorAll(".approval-chart__week"), (label) => label.textContent);
+    expect(chartWeeks).toEqual(["wk 42", "wk 43", "wk 44", "wk 45"]);
+  });
+
+  it("toont na een klik alle 8 weken, en na nog een klik weer 4", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<ModelQuality />);
+
+    await user.click(await screen.findByRole("button", { name: "Toon meer weken" }));
+    const rows = await tableRows();
+    expect(rows).toHaveLength(8);
+    expect(rows[0][0]).toBe("wk 38");
+
+    await user.click(screen.getByRole("button", { name: "Toon minder weken" }));
+    expect(await tableRows()).toHaveLength(4);
+  });
+
+  it("toont geen knop als er niet meer dan 4 weken zijn", async () => {
+    server.use(http.get(MODEL_QUALITY, () => HttpResponse.json([goodWeek])));
+    renderWithQuery(<ModelQuality />);
+
+    await screen.findByRole("table");
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("waarschuwt als de laatste week de norm niet haalt, en noemt de nieuwe modelversie", async () => {

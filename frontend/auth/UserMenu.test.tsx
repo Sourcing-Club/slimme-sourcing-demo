@@ -9,12 +9,16 @@ import { UserMenu } from "./UserMenu";
 import { useUserStore } from "./user-store";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+const location = vi.hoisted(() => ({ pathname: "/searches" }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => location.pathname }));
 
 const [recruiter, admin] = testUsers;
 
 describe("UserMenu", () => {
-  beforeEach(() => router.replace.mockClear());
+  beforeEach(() => {
+    router.replace.mockClear();
+    location.pathname = "/searches";
+  });
 
   it("toont niets als niemand is ingelogd", () => {
     const { container } = renderWithQuery(<UserMenu />);
@@ -29,6 +33,16 @@ describe("UserMenu", () => {
     useUserStore.getState().setUser(admin);
     rerender(<UserMenu />);
     expect(screen.getByRole("link", { name: "Beheer" })).toHaveAttribute("href", "/admin");
+  });
+
+  it("zegt bij de link naar beheer dat je op die pagina bent, alleen als je er bent", () => {
+    useUserStore.getState().setUser(admin);
+    const { rerender } = renderWithQuery(<UserMenu />);
+    expect(screen.getByRole("link", { name: "Beheer" })).not.toHaveAttribute("aria-current");
+
+    location.pathname = "/admin";
+    rerender(<UserMenu />);
+    expect(screen.getByRole("link", { name: "Beheer" })).toHaveAttribute("aria-current", "page");
   });
 
   it("logt uit: gebruiker en opgehaalde gegevens weg, door naar /login", async () => {
