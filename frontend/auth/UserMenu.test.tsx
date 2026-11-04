@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { testUsers } from "@/mocks/data";
@@ -27,11 +27,10 @@ describe("UserMenu", () => {
 
   it("toont alleen een beheerder de link naar beheer (scherm 8)", () => {
     useUserStore.getState().setUser(recruiter);
-    const { rerender } = renderWithQuery(<UserMenu />);
+    renderWithQuery(<UserMenu />);
     expect(screen.queryByRole("link", { name: "Beheer" })).toBeNull();
 
-    useUserStore.getState().setUser(admin);
-    rerender(<UserMenu />);
+    act(() => useUserStore.getState().setUser(admin));
     expect(screen.getByRole("link", { name: "Beheer" })).toHaveAttribute("href", "/admin");
   });
 
