@@ -27,3 +27,19 @@ export type LoginRequest = {
   email: string;
   password: string;
 };
+
+/** Werkt een onderdeel, of is er een storing? */
+export type HealthState = "up" | "down";
+
+/** Eén onderdeel uit GET /health: de API, de database, het AI-model (Ollama) of een bron (bijv. ORCID). */
+export type HealthCheck = {
+  id: string;
+  /** Naam voor de beheerder, van de backend. Zo kan er een bron bij komen zonder de frontend aan te passen. */
+  name: string;
+  state: HealthState;
+};
+
+/** Antwoord van GET /health (scherm 8). Ook bij een storing 200, met de storing in `state`. */
+export type Health = {
+  checks: HealthCheck[];
+};

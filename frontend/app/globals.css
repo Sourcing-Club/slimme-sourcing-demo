@@ -80,3 +80,48 @@ body {
   max-inline-size: 28rem;
   justify-items: start;
 }
+
+/* Beheer (features/admin): kop, samenvatting, kaarten en knop onder elkaar met ruimte ertussen. */
+.system-status {
+  display: grid;
+  justify-items: start;
+  gap: var(--rhc-space-max-lg, 1rem);
+  margin-block-start: var(--rhc-space-max-2xl, 1.5rem);
+}
+
+/* Eén kaart per onderdeel. Naast elkaar als het past, op 320 px onder elkaar. */
+.health-list {
+  justify-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--rhc-space-max-md, 1rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* De kaart vult zijn hele vak, zodat alle kaarten even groot zijn. */
+.health-list .rhc-card {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* Stip voor de status, zoals in de wireframe: vol = werkt, open ring = storing. Ook zonder kleur te zien. */
+.health-dot {
+  display: inline-block;
+  inline-size: 0.75em;
+  block-size: 0.75em;
+  margin-inline-end: var(--rhc-space-max-sm, 0.5rem);
+  border: 2px solid;
+  border-radius: 50%;
+}
+
+.health-dot--up {
+  border-color: var(--utrecht-alert-icon-ok-color);
+  background-color: var(--utrecht-alert-icon-ok-color);
+}
+
+.health-dot--down {
+  border-color: var(--utrecht-alert-icon-error-color);
+}

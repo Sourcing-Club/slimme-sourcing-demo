@@ -21,6 +21,7 @@ npm run dev:mock   # TIJDELIJK, zonder backend: MSW antwoordt met fictieve data 
 | `components/` | Gedeelde componenten die op meerdere schermen terugkomen |
 | `api/` | Communicatie met de backend (`/api/v1`): client, endpoints, types, query-keys |
 | `auth/` | Inloggen en routes afschermen |
+| `features/` | Onderdelen van één scherm, per scherm een map (bijv. `features/admin/` voor scherm 8) |
 | `mocks/` | Nep-backend (MSW) met **alleen verzonnen** gegevens, voor tests en (tijdelijk) `dev:mock` |
 | `test/` | Hulpjes voor tests (`renderWithQuery`) |
 
@@ -59,7 +60,7 @@ we zelf samenstellen:
 |---|---|---|
 | TanStack Query | `app/providers.tsx`, `api/query-client.ts` | Eén QueryClient per tab. Opnieuw proberen alleen bij geen verbinding of 5xx; een besluit (mutation) nooit automatisch opnieuw |
 | API-client | `api/client.ts` | `apiFetch` naar `/api/v1`, cookie mee. Fout → `ApiError` met titel, detail en `correlationId` (problem+json). `toErrorMessageProps` → `<ErrorMessage>` |
-| Endpoints | `api/endpoints.ts` | Eén functie per endpoint. Nu alleen inloggen (`login`, `logout`, `getCurrentUser`) |
+| Endpoints | `api/endpoints.ts` | Eén functie per endpoint. Nu inloggen (`login`, `logout`, `getCurrentUser`) en beheer (`getHealth`) |
 | Types | `api/types.ts` | ⚠️ **Aanname** tot de OpenAPI-spec van de backend er is (#164). Daarna genereren en dit bestand weg |
 | Query-keys | `api/query-keys.ts` | Alle keys op één plek |
 
@@ -76,7 +77,7 @@ Hoe `/api/v1` bij de echte backend uitkomt (reverse proxy of rewrite), wordt bes
 |---|---|---|
 | Loginscherm | `app/login/page.tsx`, `auth/LoginForm.tsx` | E-mail + wachtwoord. Fouten staan bij het veld; bij 401 altijd dezelfde melding (verraadt niet óf een e-mailadres bestaat) |
 | Ingelogde gebruiker | `auth/user-store.ts` | Zustand, alleen in het geheugen. Geen token of sessie in de browser: die zit in een HTTPOnly-cookie van de backend |
-| Afschermen | `auth/AuthGuard.tsx` | In `app/searches/layout.tsx` en `app/admin/layout.tsx`. Zonder sessie door naar `/login`. Nieuwe afgeschermde route? Zet er ook een layout met `AuthGuard` bij |
+| Afschermen | `auth/AuthGuard.tsx` | In `app/searches/layout.tsx` en `app/admin/layout.tsx`. Zonder sessie door naar `/login`. Nieuwe afgeschermde route? Zet er ook een layout met `AuthGuard` bij. Alleen voor de beheerder: `AdminGuard` erbinnen (#162) |
 | Sessie verlopen | `api/query-client.ts` | Elke 401 vergeet de gebruiker; `AuthGuard` stuurt dan door naar `/login` |
 | Uitloggen | `auth/UserMenu.tsx` | In de kop. Wist ook alle opgehaalde gegevens uit het geheugen |
 
@@ -86,9 +87,22 @@ De endpoints `POST /auth/login`, `POST /auth/logout` en `GET /auth/me` zijn een 
 Testaccounts in `dev:mock` en tests (verzonnen): `recruiter@example.org` en `beheerder@example.org`, wachtwoord in
 `mocks/data.ts`. Na herladen ben je in `dev:mock` weer uitgelogd (de nep-backend onthoudt niets).
 
+## Beheer (#162)
+
+| Onderdeel | Bestand | Wat |
+|---|---|---|
+| Alleen beheerder | `auth/AdminGuard.tsx`, `app/admin/layout.tsx` | Binnen `AuthGuard`. Een recruiter krijgt een melding in plaats van de pagina. De backend moet een recruiter zelf ook weigeren (403) |
+| Link in de kop | `auth/UserMenu.tsx` | "Beheer" staat alleen in de kop als de beheerder is ingelogd |
+| Scherm | `app/admin/page.tsx`, `features/admin/SystemStatus.tsx` | Per onderdeel (API, database, AI-model, bronnen) een kaart met "Werkt" of "Storing". Bovenaan één zin met wat er stuk is en hoe laat er is gecontroleerd. Knop "Opnieuw controleren" |
+| Data | `getHealth` in `api/endpoints.ts` | `GET /health` met `useQuery`. Bij elk bezoek opnieuw (`staleTime: 0`). Mislukt het, dan een foutmelding met foutcode en géén oude status (die klopt misschien niet meer) |
+
+Route (`/api/v1/health`) en vorm (`checks` met `id`, `name`, `state` = `up`/`down`, altijd `200`) zijn een **aanname**
+tot de backend er is (#173, Issam). Geeft de backend `503` bij een storing, dan ziet de beheerder nu alleen een
+foutmelding en niet welk onderdeel stuk is.
+
 ### Nep-backend (`mocks/`)
 
-Alleen de inlog-endpoints met de twee testaccounts hierboven. Nepdata voor een nieuw scherm komt mee met dat scherm.
+De inlog-endpoints met de twee testaccounts hierboven, en de status voor beheer (#162, met één bron in storing). Nepdata voor een nieuw scherm komt mee met dat scherm.
 Altijd verzonnen; links alleen op het gereserveerde domein `.example`. Zet er ook de lastige gevallen uit
 [05-testen-met-ai.md](../docs/ai-workflow/05-testen-met-ai.md) in (XSS, prompt-injectie, onveilige links).
 

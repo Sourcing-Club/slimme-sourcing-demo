@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import type { LoginRequest, User } from "@/api/types";
-import { TEST_PASSWORD, testUsers } from "./data";
+import { TEST_PASSWORD, testHealth, testUsers } from "./data";
 
 // Nep-backend (MSW) voor Vitest en `npm run dev:mock`. Volgt de routes uit api/endpoints.ts.
 // Alleen de endpoints die een scherm al gebruikt. Een nieuw scherm zet zijn eigen handlers en
@@ -47,4 +47,7 @@ export const handlers = [
   }),
 
   http.get(`${API}/auth/me`, () => (state.user ? HttpResponse.json(state.user) : problem(401, "Je bent niet ingelogd"))),
+
+  // Beheer (#162)
+  http.get(`${API}/health`, () => HttpResponse.json(testHealth)),
 ];

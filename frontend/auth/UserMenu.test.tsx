@@ -11,7 +11,7 @@ import { useUserStore } from "./user-store";
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
-const recruiter = testUsers[0];
+const [recruiter, admin] = testUsers;
 
 describe("UserMenu", () => {
   beforeEach(() => router.replace.mockClear());
@@ -19,6 +19,16 @@ describe("UserMenu", () => {
   it("toont niets als niemand is ingelogd", () => {
     const { container } = renderWithQuery(<UserMenu />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("toont alleen een beheerder de link naar beheer (scherm 8)", () => {
+    useUserStore.getState().setUser(recruiter);
+    const { rerender } = renderWithQuery(<UserMenu />);
+    expect(screen.queryByRole("link", { name: "Beheer" })).toBeNull();
+
+    useUserStore.getState().setUser(admin);
+    rerender(<UserMenu />);
+    expect(screen.getByRole("link", { name: "Beheer" })).toHaveAttribute("href", "/admin");
   });
 
   it("logt uit: gebruiker en opgehaalde gegevens weg, door naar /login", async () => {
