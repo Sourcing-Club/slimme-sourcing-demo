@@ -74,7 +74,11 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 - `GET /searches/{id}/candidates` of `GET /candidates?searchId=` → kandidaten (exacte vorm: zie AOE §5.2).
 - `PATCH /candidates/{id}` → besluit (goedgekeurd/afgewezen) en aangepaste mail.
 - `GET /searches/{id}/export` → JSON met **alleen goedgekeurde** kandidaten. De frontend maakt daar het Word-bestand van.
-- `GET /health` → status van app, database, AI-model en bronnen.
+- `GET /search-methods` → zoekmethoden met hun status (`state`). Scherm 3 én scherm 8 halen ze hier vandaan.
+- `GET /health` → status van app, database en AI-model (de bronnen/zoekmethoden via `GET /search-methods`).
+- Alleen beheerder (scherm 8, anders `403`): `GET /admin/model-quality` (goedgekeurd en matchscore per week, modeldrift), `GET /admin/errors` (laatste fouten), `GET /admin/exports` (wie exporteerde welke kandidatenlijst, AVG).
+  - **Besluit (Levi, 04-11-2026):** het beheerscherm toont standaard **4 weken** modeldrift (van de 8), de **nieuwste 5** fouten (van de 20) en de exports van de **laatste 4 weken** (van de 50). Met de knop "Toon meer" (bewust zonder aantal) ziet de beheerder de rest. Op een telefoon (tot 768 px) wordt elke tabelrij een blokje met "kolomnaam – waarde", zodat er niets opzij schuift. De frontend filtert; de backend hoeft hiervoor niets extra te doen.
+- **Alle details (voorbeeld-JSON, foutcodes, wat de backend moet bijhouden): [docs/backend-contract.md](../backend-contract.md).** Teambesluit nodig met Issam; tot dan een aanname.
 - JSON in **camelCase**. Fouten als **`application/problem+json`** met een `correlationId`.
 
 > Wijkt de exacte route af in AOE §5.2? Dan geldt de AOE. Issam houdt de OpenAPI-spec (`/docs`) bij; de frontend genereert types uit die spec.
@@ -97,7 +101,7 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 
 | Eis | Norm |
 |---|---|
-| Matchkwaliteit | > 70% van de voorgestelde kandidaten relevant volgens recruiter. Dierenartsen alleen op vereiste kwalificaties. Recruiter begrijpt waarom |
+| Matchkwaliteit | Norm nog niet vastgesteld: volgt uit de testset van HR-medewerkers (AOE §3.2, taak #132). Dierenartsen alleen op vereiste kwalificaties. Recruiter begrijpt waarom |
 | Snelheid | Interface reageert ≤ 2 s. Zoekopdracht klaar ≤ 5 min (voorlopig) |
 | Bediening | Kandidaat goedkeuren/afwijzen in max. 2 klikken |
 | AI-label | Op 100% van de AI-tekst |

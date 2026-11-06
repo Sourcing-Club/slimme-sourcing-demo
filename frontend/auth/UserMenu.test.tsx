@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { testUsers } from "@/mocks/data";
@@ -9,16 +9,39 @@ import { UserMenu } from "./UserMenu";
 import { useUserStore } from "./user-store";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+const location = vi.hoisted(() => ({ pathname: "/searches" }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => location.pathname }));
 
-const recruiter = testUsers[0];
+const [recruiter, admin] = testUsers;
 
 describe("UserMenu", () => {
-  beforeEach(() => router.replace.mockClear());
+  beforeEach(() => {
+    router.replace.mockClear();
+    location.pathname = "/searches";
+  });
 
   it("toont niets als niemand is ingelogd", () => {
     const { container } = renderWithQuery(<UserMenu />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("toont alleen een beheerder de link naar beheer (scherm 8)", () => {
+    useUserStore.getState().setUser(recruiter);
+    renderWithQuery(<UserMenu />);
+    expect(screen.queryByRole("link", { name: "Beheer" })).toBeNull();
+
+    act(() => useUserStore.getState().setUser(admin));
+    expect(screen.getByRole("link", { name: "Beheer" })).toHaveAttribute("href", "/admin");
+  });
+
+  it("zegt bij de link naar beheer dat je op die pagina bent, alleen als je er bent", () => {
+    useUserStore.getState().setUser(admin);
+    const { rerender } = renderWithQuery(<UserMenu />);
+    expect(screen.getByRole("link", { name: "Beheer" })).not.toHaveAttribute("aria-current");
+
+    location.pathname = "/admin";
+    rerender(<UserMenu />);
+    expect(screen.getByRole("link", { name: "Beheer" })).toHaveAttribute("aria-current", "page");
   });
 
   it("logt uit: gebruiker en opgehaalde gegevens weg, door naar /login", async () => {

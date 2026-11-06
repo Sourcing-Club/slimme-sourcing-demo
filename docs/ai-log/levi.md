@@ -2,6 +2,42 @@
 
 Bewijs voor: DEV 1–6, FAD 6. Format: [07-ai-gebruikslog.md](../ai-workflow/07-ai-gebruikslog.md). Nieuwste bovenaan.
 
+### 2026-11-04 · #162 Scherm 8: beheer uitbreiden + API-contract voor de backend · stap 3 (bouwen)
+- **Fase:** code + test (+ afstemming backend)
+- **Indicator:** DEV 3 (coderen met AI), FAD 2 (scherm + componenten), FAD 3 (koppeling backend + state), DVO 1 (kwaliteitscriteria: norm matchkwaliteit > 70% zichtbaar gemaakt)
+- **Tool + model:** Claude Code · Opus 5.5
+- **Context meegegeven:** vorige sessie, wireframe scherm 8 (statuskaarten, laatste fouten, goedgekeurd per week), branch `scherm/overzicht-zoekopdrachten` (zoekmethoden), plan en branch van Joran (`feat/160-beoordelen`: `decision`, `score`), projectcontext §5 en §8
+- **Prompt:** scherm/overzicht-zoekopdrachten erin mergen; zoekmethoden op beheer uit dezelfde plek als scherm 3; rest van de wireframe erbij (goedgekeurd per week, matchscore, laatste fouten); log van wie een kandidatenlijst exporteert (AVG); voor alles wat nu nep is een duidelijk bericht en documentatie voor Issam
+- **Output:** merge-commit. `GET /search-methods` heeft nu `state`; beheer gebruikt dezelfde functie en query-key als scherm 3. Nieuwe blokken: modeldrift (staafdiagram met normlijn + tabel met matchscore en model, waarschuwing bij daling en modelwissel), laatste fouten, exports. `docs/backend-contract.md` met alle 10 endpoints, voorbeeld-JSON, wat de backend moet bijhouden en een bericht voor Issam. Projectcontext §5 bijgewerkt. 148 tests (19 nieuw na de merge)
+- **Overgenomen:** _invullen_
+- **Aangepast:** _invullen (wat en waarom)_
+- **Afgewezen:** _invullen_
+- **Fouten van de AI (zelf gevonden door testen):**
+  - Eerste versie zette fouten en modeldrift naast elkaar (zoals de wireframe). In de browser was de tabel met 5 kolommen te krap (kolom "Model" viel weg) → blokken onder elkaar
+  - Percentages boven de staven liepen door de normlijn heen → label krijgt de achtergrondkleur van de pagina (`Canvas`)
+  - Op 320 px braken "wk 42", tijden en de modelnaam af over meerdere regels (rijen van 97 px) → `nowrap` op week, tijd en `<code>`; de tabel schuift nu in zijn eigen vak
+  - Test gebruikte `getAllByRole` met een regex; dat kan niet → cellen via `row.children`
+- **Gecontroleerd met:** lint, typecheck, build groen. Code expres kapot gemaakt op 13 plekken (eigen cache voor zoekmethoden, samenvatting bij fout, knop ververst alleen systeem, oude status na mislukte herhaling, norm 70% telt als gehaald, niet afronden, 0 beoordeeld = 0%, tijdzone UTC, weeknummer met voorloopnul, geen modelwissel, waarschuwing altijd, geen "onder de norm", lege exportlijst) → alle 13 gevangen. Kleuren grafiek met de dataviz-validator: contrast ≥ 3:1 en kleurenblind-verschil ΔE 25,7. Rooktest in browser (productie-build met mock, poort 3002): alle blokken, 320 px zonder horizontaal scrollen van de pagina. _Eigen review: invullen_
+- **Tijd:** _invullen_
+- **Les:** _invullen_
+
+### 2026-11-04 · #162 Scherm 8: beheer · stap 3 (bouwen)
+- **Fase:** code + test
+- **Indicator:** DEV 3 (coderen met AI), FAD 2 (scherm + componenten), FAD 3 (koppeling backend + state)
+- **Tool + model:** Claude Code · Opus 5.5
+- **Context meegegeven:** AGENTS.md, 01-projectcontext, featurekaart scherm-8-beheer en monitoring-health, AOE (§2.1 rol beheerder, user story "zien of de oplossing draait", §6.1, wireframe Bijlage A scherm 8), testplan, leeruitkomsten, issuetekst #162
+- **Prompt:** "Maak alleen de taken voor Levi" bij #162: beheerscherm bouwen. Code niet te uitgebreid, geen dingen die niet gevraagd zijn, wel suggesties voor wat kritisch mist
+- **Output:** branch `scherm/beheer`. Alleen voor de rol beheerder (`AdminGuard` binnen `AuthGuard`), link "Beheer" in de kop alleen voor de beheerder. Scherm in `features/admin/`: per onderdeel (API, database, AI-model, bronnen) een NL Design System-`Card` met "Werkt"/"Storing" uit `GET /health` via `useQuery`, samenvatting bovenaan (live region), knop "Opnieuw controleren". Nep-backend met één bron in storing. 11 nieuwe tests (84 totaal). Bewust niet gebouwd (staat niet in de AOE of hoort in Grafana): gebruikersbeheer, bewaartermijnen, laatste fouten, modeldrift-grafiek
+- **Overgenomen:** _invullen_
+- **Aangepast:** _invullen (wat en waarom)_
+- **Afgewezen:** _invullen_
+- **Fouten van de AI (zelf gevonden door testen):**
+  - De test "bij elk bezoek opnieuw controleren" testte niets: de test-QueryClient heeft al `staleTime` 0. Gevonden door de code kapot te maken (`staleTime: 0` weg → test bleef groen) → test draait nu met de echte QueryClient (30 s cache)
+  - In de browser: statusstippen bijna onzichtbaar (token `status-badge-…-background-color` is een lichte tint), kaarten vulden hun kolom niet, en kop, samenvatting en kaarten plakten tegen elkaar (NLDS-koppen hebben geen marge). Tests vingen dit niet → andere tokens (`alert-icon-ok/error-color`) en een grid met ruimte
+- **Gecontroleerd met:** lint, typecheck, build, `npm audit` (high) groen. Code expres kapot gemaakt op 8 plekken (guard altijd open, link voor iedereen, storing niet in samenvatting, labels omgedraaid, oude status na mislukte herhaling, geen live region, cache van 30 s, knop doet niets) → alle 8 gevangen (na de fix hierboven). Rooktest in browser met `dev:mock`: recruiter ziet geen link en krijgt "geen toegang" op `/admin`, beheerder ziet link en status, Enter op "Opnieuw controleren" ververst de tijd en de focus blijft op de knop, 320 px zonder horizontaal scrollen. _Eigen review: invullen_
+- **Tijd:** _invullen_
+- **Les:** _invullen_
+
 ### 2026-11-03 · #157 Scherm 2: overzicht zoekopdrachten · stap 3 (bouwen)
 - **Fase:** code + test
 - **Indicator:** DEV 3 (coderen met AI), FAD 2 (scherm + componenten), FAD 3 (koppeling backend + state)

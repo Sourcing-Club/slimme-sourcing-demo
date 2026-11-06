@@ -21,7 +21,7 @@ npm run dev:mock   # TIJDELIJK, zonder backend: MSW antwoordt met fictieve data 
 | `components/` | Gedeelde componenten die op meerdere schermen terugkomen |
 | `api/` | Communicatie met de backend (`/api/v1`): client, endpoints, types, query-keys |
 | `auth/` | Inloggen en routes afschermen |
-| `features/` | Onderdelen van één scherm, per scherm een map (bijv. `features/search-overview/` voor scherm 2, `features/new-search/` voor scherm 3) |
+| `features/` | Onderdelen van één scherm, per scherm een map (bijv. `features/search-overview/` voor scherm 2, `features/new-search/` voor scherm 3, `features/admin/` voor scherm 8) |
 | `mocks/` | Nep-backend (MSW) met **alleen verzonnen** gegevens, voor tests en (tijdelijk) `dev:mock` |
 | `test/` | Hulpjes voor tests (`renderWithQuery`) |
 
@@ -64,7 +64,7 @@ Let op bij `TableHeaderCell`: die zet `scope` niet op de `<th>`. Een rijkop (`sc
 |---|---|---|
 | TanStack Query | `app/providers.tsx`, `api/query-client.ts` | Eén QueryClient per tab. Opnieuw proberen alleen bij geen verbinding of 5xx; een besluit (mutation) nooit automatisch opnieuw |
 | API-client | `api/client.ts` | `apiFetch` naar `/api/v1`, cookie mee. Fout → `ApiError` met titel, detail en `correlationId` (problem+json). `toErrorMessageProps` → `<ErrorMessage>` |
-| Endpoints | `api/endpoints.ts` | Eén functie per endpoint. Nu inloggen (`login`, `logout`, `getCurrentUser`), het overzicht (`getSearches`) en nieuwe zoekopdracht (`getSearchMethods`, `createSearch`) |
+| Endpoints | `api/endpoints.ts` | Eén functie per endpoint. Nu inloggen (`login`, `logout`, `getCurrentUser`), het overzicht (`getSearches`), nieuwe zoekopdracht (`getSearchMethods`, `createSearch`) en beheer (`getHealth`, `getModelQuality`, `getErrorLog`, `getExportLog`). **Wat de backend precies moet leveren: [docs/backend-contract.md](../docs/backend-contract.md)** |
 | Types | `api/types.ts` | ⚠️ **Aanname** tot de OpenAPI-spec van de backend er is (#164). Daarna genereren en dit bestand weg |
 | Query-keys | `api/query-keys.ts` | Alle keys op één plek |
 
@@ -81,7 +81,7 @@ Hoe `/api/v1` bij de echte backend uitkomt (reverse proxy of rewrite), wordt bes
 |---|---|---|
 | Loginscherm | `app/login/page.tsx`, `auth/LoginForm.tsx` | E-mail + wachtwoord. Fouten staan bij het veld; bij 401 altijd dezelfde melding (verraadt niet óf een e-mailadres bestaat) |
 | Ingelogde gebruiker | `auth/user-store.ts` | Zustand, alleen in het geheugen. Geen token of sessie in de browser: die zit in een HTTPOnly-cookie van de backend |
-| Afschermen | `auth/AuthGuard.tsx` | In `app/searches/layout.tsx` en `app/admin/layout.tsx`. Zonder sessie door naar `/login`. Nieuwe afgeschermde route? Zet er ook een layout met `AuthGuard` bij |
+| Afschermen | `auth/AuthGuard.tsx` | In `app/searches/layout.tsx` en `app/admin/layout.tsx`. Zonder sessie door naar `/login`. Nieuwe afgeschermde route? Zet er ook een layout met `AuthGuard` bij. Alleen voor de beheerder: `AdminGuard` erbinnen (#162) |
 | Sessie verlopen | `api/query-client.ts` | Elke 401 vergeet de gebruiker; `AuthGuard` stuurt dan door naar `/login` |
 | Uitloggen | `auth/UserMenu.tsx` | In de kop. Wist ook alle opgehaalde gegevens uit het geheugen |
 
@@ -114,10 +114,28 @@ een **aanname** tot de OpenAPI-spec er is (#164, Issam).
 De routes en veldnamen (`vacancyText`, `vacancyUrl`, `vacancyFile`, `region`, `methodIds`) zijn een **aanname** tot de
 OpenAPI-spec er is (#164, Issam).
 
+## Beheer (#162)
+
+| Onderdeel | Bestand | Wat |
+|---|---|---|
+| Alleen beheerder | `auth/AdminGuard.tsx`, `app/admin/layout.tsx` | Binnen `AuthGuard`. Een recruiter krijgt een melding in plaats van de pagina. De backend moet een recruiter zelf ook weigeren (403) |
+| Link in de kop | `auth/UserMenu.tsx` | "Beheer" staat alleen in de kop als de beheerder is ingelogd. Een link die eruitziet als knop (net als "Uitloggen"), met `aria-current="page"` op `/admin` |
+| Pagina | `app/admin/page.tsx`, `features/admin/AdminSection.tsx` | Vier blokken onder elkaar, elk een `<section>` met kop. Niet naast elkaar zoals in de wireframe: dan passen de tabellen niet |
+| Status | `features/admin/SystemStatus.tsx` | Systeem (`GET /health`) en zoekmethoden (`GET /search-methods`, **zelfde functie en query-key als scherm 3**) als kaarten met "Werkt"/"Storing". Eén zin bovenaan met wat stuk is. Knop "Opnieuw controleren". Mislukt één van de twee, dan daar een foutmelding en geen samenvatting |
+| Modeldrift | `features/admin/ModelQuality.tsx` | `GET /admin/model-quality`. Staafdiagram van het percentage goedgekeurd per week, en een tabel met "Beoordeelde kandidaten" (goedgekeurd + afgewezen), "Gemiddelde matchscore" (als percentage) en model. Geen normlijn en geen waarschuwing: de norm voor matchkwaliteit is nog niet vastgesteld (AOE §3.2, taak #132). De grafiek is `aria-hidden`; de tabel heeft dezelfde cijfers. Standaard de laatste 4 weken, de rest met "Toon meer" |
+| Laatste fouten | `features/admin/ErrorLog.tsx` | `GET /admin/errors`: tijd, melding en foutcode (`correlationId`). Melding altijd als platte tekst. Standaard de nieuwste 5, de rest met "Toon meer" |
+| Exports (AVG) | `features/admin/ExportLog.tsx` | `GET /admin/exports`: wie wanneer welke kandidatenlijst exporteerde, met het aantal kandidaten. Geen gegevens van kandidaten. Standaard de laatste 4 weken, de rest met "Toon meer" |
+| Tabel op een telefoon | `.stack-table` in `app/globals.css`, `test/stack-table.ts` | Tot 768 px wordt elke rij een blokje met "kolomnaam – waarde": niets schuift opzij. Elke cel heeft de kolomnaam als `data-label`, en de rollen (`role="row"`, `role="cell"` …) staan er expliciet op, want Safari vergeet anders dat het een tabel is. `expectStackTable` in de tests controleert beide |
+| Meer of minder | `features/admin/ShowMoreButton.tsx` | Eén knop voor de drie blokken hierboven: "Toon meer" / "Toon minder", bewust zonder aantal. Voor een schermlezer staat er onzichtbaar bij waarvan ("Toon meer fouten"). Met `aria-expanded` en `aria-controls` naar de tabel. Alleen te zien als er meer is |
+| Rekenen en datums | `features/admin/format.ts` | Percentage (afgerond), "wk 45", datum en tijd in Nederlandse tijd, "binnen de laatste X dagen" |
+
+Alle blokken halen bij elk bezoek opnieuw op (`staleTime: 0`) en hebben een laad-, leeg- en foutstatus. Routes en
+vormen zijn een **aanname** tot de backend er is: zie [docs/backend-contract.md](../docs/backend-contract.md).
+
 ### Nep-backend (`mocks/`)
 
 De inlog-endpoints met de twee testaccounts hierboven, 3 zoekopdrachten (klaar, bezig, fout) voor het overzicht (#157),
-en de zoekmethoden en het starten van een zoekopdracht (#158). Nepdata voor een nieuw scherm komt mee met dat scherm.
+de zoekmethoden (met status) en het starten van een zoekopdracht (#158), en voor beheer (#162) de status, 8 weken modeldrift (de laatste week zakt, na een nieuw model), 7 fouten en 3 exports (één ouder dan 4 weken), zodat je de knoppen "Toon meer" ziet. Nepdata voor een nieuw scherm komt mee met dat scherm.
 Altijd verzonnen; links alleen op het gereserveerde domein `.example`. Zet er ook de lastige gevallen uit
 [05-testen-met-ai.md](../docs/ai-workflow/05-testen-met-ai.md) in (XSS, prompt-injectie, onveilige links).
 
