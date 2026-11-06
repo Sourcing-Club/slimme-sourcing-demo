@@ -1,0 +1,110 @@
+# Plan Issam · zoekbackend (#164, #166, #167, #173)
+
+Stap 2 van de werkwijze (prompt P1): eerst het plan, daarna pas code. **Goedgekeurd door Issam op 06-11-2026.**
+Bron: de opdracht "kandidaten-zoekbackend", de losse scrapers van Issam (buiten de repo), de featurekaarten `backend-*`,
+`monitoring-health` en `scherm-1` t/m `scherm-8`, en de AOE v1.7.
+
+## 0. Wat er al ligt
+
+- **Losse Python-scrapers** (niet in de repo, wel getest): LinkedIn X-ray via een zoekmachine (eigen SearXNG, Serper of
+  Brave), Exa (zoeken in gewone taal), ORCID, GitHub, en een bulkscript dat bronnen samenvoegt en ontdubbelt. Die
+  scrapers zijn het voorbeeld voor zoekopties, verwerking en velden. Exa, Serper en Brave zijn nog niet live getest.
+- **Frontend:** inloggen (scherm 1) is gemerged. Scherm 2, 3 en 5 staan op open branches. Alle types zijn een
+  aanname tot de OpenAPI-spec van de backend er is.
+- **Backend:** nog niets op deze branch (iteratie 2 begint vanaf nul).
+
+## 1. Besluiten
+
+| # | Onderwerp | Besluit | Status |
+|---|---|---|---|
+| 1 | Scoring | De zoekbackend zoekt en verzamelt. Hij geeft **geen geschiktheidsscore** (AI-verordening: hoog risico). De AI-velden `score`, `explanation`, `summary`, `requirements` en `mailDraft` blijven leeg (`null`). Eventuele AI komt apart (#167) | Afstemmen met Joran (scherm 5 sorteert nu op `score`) |
+| 2 | Taal | Namen in de code in het Engels (AGENTS.md §5). Commentaar en alle meldingen in het Nederlands | Volgt AGENTS.md |
+| 3 | Bronnen | LinkedIn X-ray (SearXNG, Serper, Brave), Exa, ORCID, GitHub. Elke bron is apart aan of uit te zetten. Exa, Serper en Brave staan standaard **uit** tot de privacy officer akkoord geeft | Open punt #165 |
+| 4 | Inloggen | Zoals frontend en AOE aannemen: argon2, sessietabel, cookie `HttpOnly` + `Secure` + `SameSite=Strict`, max. 8 uur, rollen recruiter en beheerder, rem op inlogpogingen, testaccounts via een seeder | Stap 4 |
+| 5 | Database | PostgreSQL 17 met SQLAlchemy 2 en Alembic (psycopg 3). Tests draaien tegen een echte PostgreSQL (in CI als service) | Volgt AOE §4.3 |
+| 6 | CD en hosting | Nog open. CD pas na een besluit over de hosting | Open |
+| 7 | AVG-grondslag | Nog af te stemmen met de functionaris gegevensbescherming | Open |
+
+## 2. API-contract
+
+Alles onder `/api/v1` (behalve `/health`), JSON in camelCase, fouten als `application/problem+json` met `correlationId`.
+De `title` van een fout is Nederlands (B1) en gaat letterlijk naar de gebruiker.
+
+| Route | Scherm | Stap | Opmerking |
+|---|---|---|---|
+| `GET /health` | 8 | 1 | Open (zonder sessie). App en database; bronnen vanaf stap 2 |
+| `GET /api/v1/searches` | 2 | 1 (lege lijst), 5 | Alleen de eigen zoekopdrachten |
+| `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | 1 | 4 | Zoals de frontend aanneemt |
+| `GET /api/v1/search-methods` | 3 | 2 | Per bron ook de opties (dezelfde als in het script) en of de bron beschikbaar is |
+| `POST /api/v1/searches` | 3 | 5 | `202` + id. Extra: gemeenschappelijke criteria (functies, trefwoorden, uitsluiten, niet-bij, regio) en per bron de opties |
+| `GET /api/v1/searches/{id}` | 4 | 5 | `202` zolang de zoekopdracht loopt. Status per bron, met een Nederlandse melding bij een fout |
+| `GET /api/v1/searches/{id}/candidates`, `GET /api/v1/candidates/{id}` | 5, 6 | 5 | AI-velden leeg (besluit 1). Extra: `location` en `details[]` (overige scriptvelden) |
+| `PATCH /api/v1/candidates/{id}` | 5 | 5 | Besluit of mail. Een afgewezen kandidaat wordt direct verwijderd |
+| `GET /api/v1/searches/{id}/export` | 7 | 5 | JSON met alleen goedgekeurde kandidaten (het Word-bestand maakt de frontend) |
+| `GET /api/v1/searches/{id}/export.csv` | – | 5 | Nieuw: `;`, UTF-8 met BOM (opent goed in Excel), alleen goedgekeurde kandidaten, formules onschadelijk gemaakt |
+| `GET /api/v1/admin/sources` | 8 | 7 | Nieuw, alleen beheerder: laatste succes, foutpercentage, kosten deze maand, tegoed |
+
+Afwijking van de ERD (AOE §5.3): een kandidaat kan uit meerdere bronnen komen (nodig voor ontdubbelen), dus kandidaat ↔
+bron wordt veel-op-veel.
+
+## 3. Opzet
+
+```
+backend/app/
+  api/v1/     auth, searches, candidates, search_methods, export, admin
+  sources/    base.py (interface + register), linkedin_xray.py (searxng | serper | brave), exa.py, orcid.py, github.py
+  services/   search_runner, merge, cache, rate_limit, retention, alerts, smoke_test, csv_export
+  core/       config (.env), logging (JSON), errors (problem+json), middleware (correlationId)
+  db/         SQLAlchemy-modellen en Alembic-migraties
+backend/tests/   pytest; per bron verzonnen voorbeeldantwoorden (echte vorm, verzonnen namen, links op .example)
+```
+
+- **Bron = plug-in.** Eén klasse per bron met een Pydantic-model voor precies de opties van het script (zelfde
+  standaardwaarden), `is_configured()` en `async search()`. Een nieuwe bron (Tavily, Linkup) = één bestand + een test.
+- **Uitvoeren.** `POST /searches` geeft `202`. Daarna draaien alle bronnen tegelijk, elk met een eigen time-out. Een bron
+  die faalt krijgt `failed` en een Nederlandse melding (sleutel ontbreekt, tegoed op, niet bereikbaar, tijdelijk
+  geblokkeerd); de rest gaat door. Zoekvarianten (functies × regio's) krijgen een plafond, zodat een zoekopdracht binnen
+  5 minuten klaar is.
+- **Ontdubbelen** met de regels van het bulkscript: sleutel = profiel-URL (LinkedIn-slug, ORCID-id, GitHub-login), nooit
+  de naam. Lege velden aanvullen; bij fragment, opleiding en eerdere functies wint de langste tekst.
+- **Gedeelde limiet per externe dienst** voor alle gebruikers samen: het tempo uit de scripts, wachten bij `429` /
+  `Retry-After`, en na een blokkade gaat de bron een tijdje uit. Dit werkt binnen één backendproces (genoeg voor lokale
+  hosting); bij meer processen gaat de limiet naar de database.
+- **Cache** in PostgreSQL (bron + query + opties), gedeeld tussen gebruikers, met een instelbare bewaartijd. Er staan
+  persoonsgegevens in, dus de cache valt ook onder het opruimen.
+- **Bewaren:** zoekopdracht 30 dagen, kandidaten 28 dagen, afgewezen kandidaten direct weg (instelbaar). Een dagelijkse
+  taak ruimt op en logt alleen aantallen.
+- **Monitoring, licht.** JSON-logs per zoekopdracht en per bron (status, duur, aantal, kosten, cache) met
+  `correlationId`, zonder namen, links of zoektekst. Een auditlog van wie wat zocht en exporteerde, zonder
+  kandidaatgegevens. Waarschuwing via Teams-webhook of e-mail als een bron faalt, het tegoed bijna op is of een bron
+  opeens niets meer teruggeeft. Prometheus en Grafana later (#173).
+- **CI** (GitHub Actions): ruff, pytest zonder netwerk en zonder sleutels, gitleaks, pip-audit en een Docker-build.
+
+## 4. Stappen
+
+Elke stap is een eigen branch en PR naar `prototype/iteration-2`, met tests.
+
+| # | Wat | Branch |
+|---|---|---|
+| 1 | Skelet: config, problem+json, correlationId, JSON-logging, `/health`, PostgreSQL + Alembic, `GET /searches` (leeg), Docker Compose met PostgreSQL en SearXNG, CI | `setup/backend-skelet` |
+| 2 | Bron-interface + LinkedIn X-ray via SearXNG (daarna Serper en Brave), limiter, cache, `GET /search-methods` | `feat/167-linkedin-xray` |
+| 3 | Exa (eerst de actuele API-documentatie nalopen) | `feat/167-exa` |
+| 4 | Inloggen | `feat/156-backend-login` |
+| 5 | Zoekopdracht-API, ontdubbelen, besluiten, export (JSON en CSV), opruimen, auditlog | `feat/164-zoekopdrachten` |
+| 6 | ORCID en GitHub | `feat/167-orcid-github` |
+| 7 | Bronstatus, waarschuwingen, nachtelijke rooktest; CD na besluit 6 | `feat/173-monitoring` |
+
+Later: import van de CSV uit de LinkedIn-bladwijzer, Tavily en Linkup.
+
+## 5. Niet bouwen
+
+Ingelogd LinkedIn automatiseren of LinkedIn zelf scrapen, besloten groepen uitlezen, Google-resultatenpagina's direct
+scrapen (de Google-engine staat in SearXNG uit), CAPTCHA's of bot-detectie omzeilen, geschiktheidsscores.
+
+## 6. Open vragen
+
+- [ ] Scoring-velden leeg laten: akkoord van Joran (besluit 1)
+- [ ] Instellingen per bron op scherm 3: afstemmen met Levi
+- [ ] Toets privacy officer (#165) voor LinkedIn X-ray, Exa, Serper, Brave en GitHub
+- [ ] AVG-grondslag: functionaris gegevensbescherming
+- [ ] Hosting en CD; waar draait de nachtelijke rooktest (SearXNG draait lokaal)
