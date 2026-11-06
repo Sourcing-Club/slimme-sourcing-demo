@@ -17,8 +17,15 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?zet POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-sourcing}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      # Voor de LinkedIn X-ray-bron (vanaf stap 2 van docs/plannen/issam-zoekbackend.md).
+      # Bronnen (zie backend/README.md). SEARXNG_URL is het adres binnen het Docker-netwerk.
+      ENABLED_SOURCES: ${ENABLED_SOURCES:-linkedin-xray}
+      XRAY_PROVIDERS: ${XRAY_PROVIDERS:-searxng}
       SEARXNG_URL: http://searxng:8080
+      SEARXNG_ENGINES: ${SEARXNG_ENGINES:-duckduckgo,bing}
+      BRAVE_API_KEY: ${BRAVE_API_KEY:-}
+      SERPER_API_KEY: ${SERPER_API_KEY:-}
+      CACHE_TTL_DAYS: ${CACHE_TTL_DAYS:-7}
+      SOURCE_COOLDOWN_MINUTES: ${SOURCE_COOLDOWN_MINUTES:-15}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     depends_on:

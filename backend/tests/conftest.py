@@ -20,9 +20,16 @@ def _make_settings(**overrides: Any) -> Settings:
         # Poort 1 op de eigen computer: daar draait geen database, dus /health meldt 'down'.
         "postgres_host": "127.0.0.1",
         "postgres_port": 1,
+        "searxng_url": None,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    """Async tests (`@pytest.mark.anyio`) draaien op asyncio, net als de app."""
+    return "asyncio"
 
 
 @pytest.fixture
