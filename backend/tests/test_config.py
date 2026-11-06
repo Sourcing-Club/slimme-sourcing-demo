@@ -66,3 +66,16 @@ def test_brave_and_serper_are_off_by_default() -> None:
 
     assert settings.xray_providers == ["searxng"]
     assert settings.enabled_sources == ["linkedin-xray"]
+
+
+@pytest.mark.parametrize("name", ["EXA_KEY", "EXA_API_KEY"])
+def test_exa_key_may_have_either_name_like_the_script(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    monkeypatch.delenv("EXA_KEY", raising=False)
+    monkeypatch.delenv("EXA_API_KEY", raising=False)
+    monkeypatch.setenv(name, "nep-sleutel-voor-tests")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.exa_key is not None
+    assert settings.exa_key.get_secret_value() == "nep-sleutel-voor-tests"
+    assert "nep-sleutel-voor-tests" not in repr(settings)

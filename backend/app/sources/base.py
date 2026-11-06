@@ -6,17 +6,19 @@ Een nieuwe bron (bijv. Tavily of Linkup) maak je zo:
 3. Een test met verzonnen voorbeeldantwoorden (geen echte netwerkverzoeken in tests).
 """
 
+import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, ClassVar
+from typing import Annotated, Any, ClassVar
 
 import httpx2
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.config import Settings
 from app.schemas.base import ApiModel
-from app.services.rate_limit import RateLimiters
+from app.services.http import send_with_retry
+from app.services.rate_limit import RateLimiters, ServiceLimiter
 
 
 class SourceErrorKind(StrEnum):
@@ -61,8 +63,15 @@ class SourceResult(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     # Links om dezelfde zoekopdracht zelf te openen, bijv. {"Google": "https://..."}.
     links: dict[str, str] = Field(default_factory=dict)
+    # Profielen die de bron zelf oversloeg door een filter, bijv. 'niet bij' (werkt nu bij de NVWA).
+    skipped: int = 0
     cost_usd: float | None = None
     from_cache: bool = False
+
+
+# Zoektermen in de opties: niet leeg, niet te lang en niet te veel (de zoekmachine moet ze aankunnen).
+SearchTerm = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+TermList = Annotated[list[SearchTerm], Field(max_length=10)]
 
 
 class SourceOptions(ApiModel):
@@ -97,3 +106,72 @@ class Source(ABC):
     def cache_scope(self, options: Any, settings: Settings) -> str:
         """Wat naast de opties bepaalt welk antwoord je krijgt (bijv. de zoekmachine). Hoort in de cachesleutel."""
         return ""
+
+
+def minutes_text(seconds: float) -> str:
+    minutes = max(1, math.ceil(seconds / 60))
+    return "1 minuut" if minutes == 1 else f"{minutes} minuten"
+
+
+def ensure_open(limiter: ServiceLimiter, label: str) -> None:
+    """Gooit een SourceError als de dienst na een blokkade nog dicht is, zonder verzoek naar de dienst."""
+    if (wait := limiter.blocked_for()) > 0:
+        raise SourceError(
+            SourceErrorKind.RATE_LIMITED,
+            f"{label} is tijdelijk dicht na een blokkade. Probeer het over {minutes_text(wait)} opnieuw.",
+            retry_after=wait,
+        )
+
+
+async def request_json(
+    request: httpx2.Request,
+    context: SearchContext,
+    limiter: ServiceLimiter,
+    *,
+    label: str,
+    key_setting: str | None = None,
+    unreachable_hint: str = "",
+    messages: dict[int, tuple[SourceErrorKind, str]] | None = None,
+) -> dict[str, Any]:
+    """Verstuurt het verzoek binnen de limiet van de dienst en maakt van elke fout een nette Nederlandse melding.
+
+    `messages` geeft per HTTP-status een eigen melding, die voor de standaardmelding gaat.
+    """
+    try:
+        response = await send_with_retry(context.http, limiter, request)
+    except httpx2.TimeoutException:
+        raise SourceError(SourceErrorKind.UNREACHABLE, f"{label} reageerde niet op tijd.") from None
+    except httpx2.TransportError:
+        raise SourceError(SourceErrorKind.UNREACHABLE, f"Kan {label} niet bereiken.{unreachable_hint}") from None
+
+    status = response.status_code
+    if messages and status in messages:
+        kind, message = messages[status]
+        raise SourceError(kind, message)
+    if status == 429:
+        # Ook na opnieuw proberen te veel verzoeken: de dienst een tijd dicht, zodat we niet blijven aandringen.
+        cooldown = context.settings.source_cooldown_minutes * 60
+        limiter.block(cooldown)
+        raise SourceError(
+            SourceErrorKind.RATE_LIMITED,
+            f"{label} meldt te veel zoekopdrachten. De bron staat {minutes_text(cooldown)} uit.",
+            retry_after=cooldown,
+        )
+    if status in (401, 403):
+        check = f" Controleer {key_setting}." if key_setting else ""
+        raise SourceError(SourceErrorKind.AUTH_FAILED, f"{label} weigert de sleutel.{check}")
+    if status == 402:
+        raise SourceError(SourceErrorKind.QUOTA_EXHAUSTED, f"Het tegoed bij {label} is op.")
+    if status == 503:
+        raise SourceError(
+            SourceErrorKind.UNREACHABLE, f"{label} is tijdelijk niet beschikbaar. Probeer het later opnieuw."
+        )
+    if status >= 400:
+        raise SourceError(SourceErrorKind.BAD_RESPONSE, f"{label} gaf een fout (HTTP {status}).")
+    try:
+        data = response.json()
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        raise SourceError(SourceErrorKind.BAD_RESPONSE, f"{label} gaf een onverwacht antwoord.")
+    return data
