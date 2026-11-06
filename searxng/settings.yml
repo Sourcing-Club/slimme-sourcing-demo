@@ -1,0 +1,36 @@
+# SearXNG voor de LinkedIn X-ray-bron (docs/plannen/issam-zoekbackend.md).
+# Alleen bereikbaar vanaf je eigen computer en de backend. Nooit openzetten op internet: de limiter staat uit.
+# Alles wat hier niet staat, komt uit de standaardinstellingen van SearXNG.
+use_default_settings: true
+
+general:
+  instance_name: "Slimme Sourcing (intern)"
+  enable_metrics: false
+
+search:
+  safe_search: 0
+  # De backend vraagt de resultaten op als JSON.
+  formats:
+    - html
+    - json
+
+server:
+  # secret_key komt uit SEARXNG_SECRET in .env, nooit uit dit bestand.
+  limiter: false
+  public_instance: false
+  image_proxy: false
+
+outgoing:
+  request_timeout: 5.0
+  max_request_timeout: 10.0
+
+engines:
+  # De backend vraagt alleen deze twee zoekmachines op (engines=duckduckgo,bing). Bing staat standaard uit.
+  - name: duckduckgo
+    disabled: false
+  - name: bing
+    disabled: false
+  # Google blijft uit: Google-resultatenpagina's direct scrapen doen we niet.
+  - name: google
+    disabled: true
+  # Mojeek staat bewust niet aan: die gebruikt een CAPTCHA, en een CAPTCHA omzeilen doen we niet.

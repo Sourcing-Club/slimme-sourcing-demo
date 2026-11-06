@@ -1,0 +1,9 @@
+# Pakketten van de backend, met vaste versies (ook in het Docker-image).
+# Bijwerken: versie aanpassen, daarna `pytest` en `pip-audit -r requirements.txt` draaien.
+fastapi==0.162.0
+uvicorn==0.54.0
+pydantic==2.14.2
+pydantic-settings==2.16.2
+sqlalchemy[asyncio]==2.1.6
+alembic==1.20.1
+psycopg[binary]==3.3.6

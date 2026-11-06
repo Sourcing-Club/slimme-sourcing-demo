@@ -1,0 +1,62 @@
+# Slimme Sourcing: de backend lokaal draaien met één commando.
+#   cp .env.example .env          (vul POSTGRES_PASSWORD en SEARXNG_SECRET in)
+#   docker compose up -d --build
+#
+# Poorten staan alleen op 127.0.0.1 open, niet op het netwerk. Open de database en SearXNG nooit naar buiten.
+# Nog niet in deze opzet: frontend en uitrol (#184), Prometheus en Grafana (#173).
+
+name: slimme-sourcing
+
+services:
+  backend:
+    build: ./backend
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-sourcing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?zet POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-sourcing}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Voor de LinkedIn X-ray-bron (vanaf stap 2 van docs/plannen/issam-zoekbackend.md).
+      SEARXNG_URL: http://searxng:8080
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      searxng:
+        condition: service_started
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sourcing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?zet POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-sourcing}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Eigen zoekserver voor de LinkedIn X-ray-bron: stuurt een zoekopdracht door naar DuckDuckGo en Bing.
+  # Instellingen in searxng/settings.yml. De limiter staat uit, dus nooit openzetten op internet.
+  searxng:
+    image: searxng/searxng:2026.10.27-b5ed73fcb
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?zet SEARXNG_SECRET in .env}
+      SEARXNG_BASE_URL: http://localhost:${SEARXNG_HOST_PORT:-8888}/
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    ports:
+      - "127.0.0.1:${SEARXNG_HOST_PORT:-8888}:8080"
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
