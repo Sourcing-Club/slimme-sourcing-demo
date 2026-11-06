@@ -42,3 +42,27 @@ def test_invalid_setting_names_the_variable_but_not_the_value(monkeypatch: pytes
 
 def test_log_level_may_be_lowercase() -> None:
     assert Settings(_env_file=None, log_level="debug").log_level == "DEBUG"
+
+
+def test_lists_in_env_are_comma_separated(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENABLED_SOURCES", "linkedin-xray, Orcid")
+    monkeypatch.setenv("XRAY_PROVIDERS", "searxng,brave")
+
+    settings = get_settings()
+
+    assert settings.enabled_sources == ["linkedin-xray", "orcid"]
+    assert settings.xray_providers == ["searxng", "brave"]
+
+
+def test_unknown_search_engine_names_the_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XRAY_PROVIDERS", "searxng,google")
+
+    with pytest.raises(ConfigError, match="XRAY_PROVIDERS"):
+        get_settings()
+
+
+def test_brave_and_serper_are_off_by_default() -> None:
+    settings = Settings(_env_file=None)
+
+    assert settings.xray_providers == ["searxng"]
+    assert settings.enabled_sources == ["linkedin-xray"]

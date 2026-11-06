@@ -7,3 +7,5 @@ pydantic-settings==2.16.2
 sqlalchemy[asyncio]==2.1.6
 alembic==1.20.1
 psycopg[binary]==3.3.6
+# HTTP-client voor de bronnen; opvolger van httpx (de TestClient van Starlette gebruikt hem ook).
+httpx2==2.16.0

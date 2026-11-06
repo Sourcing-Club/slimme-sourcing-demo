@@ -4,8 +4,9 @@ Python + FastAPI + PostgreSQL. De backend zoekt openbare kandidaatprofielen in m
 levert ze aan de frontend. Hij geeft **geen geschiktheidsscores**: de recruiter beslist.
 Plan en stappen: [docs/plannen/issam-zoekbackend.md](../docs/plannen/issam-zoekbackend.md).
 
-Dit is stap 1 (het skelet): `/health`, `GET /api/v1/searches` (nog een lege lijst), foutafhandeling, logging,
-PostgreSQL met migraties, Docker Compose en de pipeline. De bronnen komen in de volgende stappen.
+Er staan nu stap 1 (het skelet: `/health`, `GET /api/v1/searches` als lege lijst, foutafhandeling, logging,
+PostgreSQL, Docker Compose en de pipeline) en stap 2 (de LinkedIn X-ray-bron, gedeelde limiet, cache en
+`GET /api/v1/search-methods`). Zoekopdrachten starten via de API komt in stap 5.
 
 ## Starten met Docker Compose
 
@@ -66,7 +67,49 @@ TEST_DATABASE_URL=postgresql+psycopg://sourcing:<wachtwoord>@localhost:5432/sour
 | `app/core/` | Instellingen (`config.py`), fouten (`errors.py`), logging (`logging.py`), correlationId (`middleware.py`) |
 | `app/db/` | Databaseverbinding, modellen en Alembic-migraties |
 | `app/schemas/` | Wat de API in- en uitgaat (Pydantic, JSON in camelCase) |
-| `tests/` | pytest, alleen met verzonnen gegevens |
+| `app/sources/` | De bronnen: één bestand per bron, met dezelfde interface (`base.py`) |
+| `app/services/` | Gedeelde limiet per dienst, HTTP-client, cache en het uitvoeren van één bron |
+| `tests/` | pytest, alleen met verzonnen gegevens; voorbeeldantwoorden van diensten in `tests/fixtures/` |
+
+## Bronnen
+
+Elke bron is een klasse in `app/sources/` met een optiemodel (dezelfde opties en standaardwaarden als het
+script waar hij op is gebaseerd). `GET /api/v1/search-methods` geeft per bron die opties en of de bron
+beschikbaar is; scherm 3 kan daar zelf formuliervelden van maken.
+
+| Bron | Gebaseerd op | Status |
+|---|---|---|
+| `linkedin-xray` | `linkedin_zoeken.py` | Klaar. Via SearXNG; Brave en Serper staan uit (#165) |
+| `exa`, `orcid`, `github` | `exa_zoeken.py`, `orcid_zoeken.py`, `github_zoeken.py` | Stap 3 en 6 |
+
+Hoe een bron zoekt (`app/services/source_runner.py`):
+
+1. **Cache:** dezelfde zoekopdracht (bron, zoekmachine, opties; hoofdletters tellen niet) komt uit PostgreSQL
+   zolang hij niet verlopen is. Een antwoord met waarschuwingen (bijv. één zoekmachine viel uit) wordt niet bewaard.
+2. **Gedeelde limiet:** per dienst één wachtrij voor alle gebruikers, met het tempo uit de scripts
+   (SearXNG 3 s per verzoek, Brave 1,1 s, Serper 0,5 s). Bij 429 wacht hij 2, 4, 8 en 16 s. Blijft de dienst
+   weigeren, of geven alle zoekmachines een CAPTCHA, dan gaat de dienst `SOURCE_COOLDOWN_MINUTES` dicht.
+3. **Fouten** worden een `SourceError` met een Nederlandse melding: sleutel ontbreekt, sleutel geweigerd,
+   tegoed op, niet bereikbaar, tijdelijk geblokkeerd.
+4. **Log:** per bron één JSON-regel met status, duur, aantal resultaten, cache en kosten. Geen zoektekst, namen of
+   links; een `queryHash` koppelt de regel aan de cache.
+
+| Instelling | Standaard | Wat |
+|---|---|---|
+| `ENABLED_SOURCES` | `linkedin-xray` | Bronnen die aan staan, met komma's |
+| `XRAY_PROVIDERS` | `searxng` | Zoekmachines voor LinkedIn X-ray, in volgorde van voorkeur (`searxng`, `brave`, `serper`) |
+| `SEARXNG_URL` | – | Adres van SearXNG (Docker Compose: `http://searxng:8080`) |
+| `SEARXNG_ENGINES` | `duckduckgo,bing` | Zoekmachines binnen SearXNG |
+| `BRAVE_API_KEY`, `SERPER_API_KEY` | – | Sleutels; alleen gebruikt als de dienst in `XRAY_PROVIDERS` staat |
+| `CACHE_TTL_DAYS` | `7` | Hoe lang de cache een antwoord bewaart (0 = uit, max. 28) |
+| `SOURCE_COOLDOWN_MINUTES` | `15` | Hoe lang een dienst dicht blijft na een blokkade |
+
+**Let op bij LinkedIn X-ray via SearXNG** (getest op 06-11-2026): Bing negeert `site:linkedin.com/in` en geeft
+gewone pagina's terug (de bron filtert die weg). De profielen komen dus van DuckDuckGo. Vraagt DuckDuckGo om een
+CAPTCHA, dan levert de bron niets op tot de blokkade voorbij is: wacht een uur. We omzeilen geen CAPTCHA's.
+Mojeek staat uit omdat het een CAPTCHA gebruikt, Google omdat we Google-resultaten niet direct scrapen.
+
+Een nieuwe bron toevoegen staat bovenaan `app/sources/base.py`.
 
 ## Afspraken
 
