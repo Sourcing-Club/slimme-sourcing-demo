@@ -1,6 +1,11 @@
+import { AdminGuard } from "@/auth/AdminGuard";
 import { AuthGuard } from "@/auth/AuthGuard";
 
-// Beheer (scherm 8) alleen na inloggen. De controle op de rol beheerder komt in #162.
+// Beheer (scherm 8): eerst inloggen, daarna alleen voor de rol beheerder.
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
-  return <AuthGuard>{children}</AuthGuard>;
+  return (
+    <AuthGuard>
+      <AdminGuard>{children}</AdminGuard>
+    </AuthGuard>
+  );
 }

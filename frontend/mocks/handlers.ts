@@ -1,8 +1,18 @@
 import { http, HttpResponse } from "msw";
 import type { CreatedSearch, LoginRequest, User } from "@/api/types";
-import { TEST_PASSWORD, testSearchMethods, testSearches, testUsers } from "./data";
+import {
+  TEST_PASSWORD,
+  testErrorLog,
+  testExportLog,
+  testHealth,
+  testModelQuality,
+  testSearchMethods,
+  testSearches,
+  testUsers,
+} from "./data";
 
 // Nep-backend (MSW) voor Vitest en `npm run dev:mock`. Volgt de routes uit api/endpoints.ts.
+// ⚠️ Elke handler hier is een endpoint dat de echte backend nog moet leveren: zie docs/backend-contract.md.
 // Alleen de endpoints die een scherm al gebruikt. Een nieuw scherm zet zijn eigen handlers en
 // fictieve data erbij, in dezelfde vorm als de OpenAPI-spec van de backend (#164).
 // Het "*" ervoor laat de handlers werken op elke origin (localhost, jsdom).
@@ -61,4 +71,10 @@ export const handlers = [
     const created: CreatedSearch = { id: `zoek-${state.searchCount.toString().padStart(3, "0")}` };
     return HttpResponse.json(created, { status: 202 });
   }),
+
+  // Beheer (#162). De echte backend geeft hier 403 aan een recruiter; de nep-backend controleert dat niet.
+  http.get(`${API}/health`, () => HttpResponse.json(testHealth)),
+  http.get(`${API}/admin/model-quality`, () => HttpResponse.json(testModelQuality)),
+  http.get(`${API}/admin/errors`, () => HttpResponse.json(testErrorLog)),
+  http.get(`${API}/admin/exports`, () => HttpResponse.json(testExportLog)),
 ];

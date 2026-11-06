@@ -1,4 +1,5 @@
 // ⚠️ AANNAME – tijdelijke types tot de OpenAPI-spec van de backend er is (#164, Issam).
+// Het hele contract (routes, voorbeelden, foutcodes) staat voor de backend in docs/backend-contract.md.
 // Zodra de spec er is: genereer de types met openapi-typescript en verwijder dit bestand.
 // Alleen wat een scherm al gebruikt. JSON van de API is camelCase (AGENTS.md §5).
 
@@ -53,6 +54,7 @@ export type SearchMethod = {
   id: string;
   name: string;
   description?: string;
+  state: HealthState;
 };
 
 /** De vacature: geplakte tekst, een link naar de vacature of een bestand (pdf/docx). */
@@ -68,4 +70,58 @@ export type NewSearchRequest = {
 /** Antwoord van POST /searches: 202 Accepted met het id. Scherm 4 pollt daarna de status. */
 export type CreatedSearch = {
   id: string;
+};
+
+/** Werkt een onderdeel, of is er een storing? */
+export type HealthState = "up" | "down";
+
+/** Eén onderdeel uit GET /health: de API, de database of het AI-model (Ollama). Zoekmethoden staan in GET /search-methods. */
+export type HealthCheck = {
+  id: string;
+  /** Naam voor de beheerder, van de backend. Zo kan er een bron bij komen zonder de frontend aan te passen. */
+  name: string;
+  state: HealthState;
+};
+
+/** Antwoord van GET /health (scherm 8). Ook bij een storing 200, met de storing in `state`. */
+export type Health = {
+  checks: HealthCheck[];
+};
+
+/**
+ * Eén week uit GET /admin/model-quality (scherm 8, modeldrift).
+ * Telt de besluiten van recruiters (PATCH /candidates/{id}) op het moment van besluiten:
+ * afgewezen kandidaten worden direct verwijderd, dus achteraf tellen kan niet.
+ */
+export type ModelQualityWeek = {
+  /** ISO-week, bijv. "2026-W45". */
+  week: string;
+  /** Kandidaten waarover een recruiter deze week besliste (goedgekeurd + afgewezen). */
+  reviewedCount: number;
+  approvedCount: number;
+  /** Gemiddelde matchscore (0–100) van de kandidaten die de AI deze week voorstelde; null als er geen waren. */
+  averageScore: number | null;
+  /** Het AI-model dat deze week de kandidaten voorstelde. Een nieuw model verklaart vaak een daling. */
+  modelVersion: string;
+};
+
+/** Eén fout uit GET /admin/errors. Zonder persoonsgegevens: alleen wat er misging en de correlationId. */
+export type ErrorLogEntry = {
+  id: string;
+  occurredAt: string; // ISO 8601
+  /** Korte omschrijving voor de beheerder, bijv. "Zoekmethode niet bereikbaar: GitHub". */
+  message: string;
+  correlationId: string;
+};
+
+/** Eén export uit GET /admin/exports (AVG: wie heeft welke kandidatenlijst meegenomen). Geen gegevens van kandidaten. */
+export type ExportLogEntry = {
+  id: string;
+  exportedAt: string; // ISO 8601
+  /** De medewerker die de export maakte. */
+  userEmail: string;
+  searchId: string;
+  vacancyTitle: string;
+  /** Aantal (goedgekeurde) kandidaten in de export. */
+  candidateCount: number;
 };

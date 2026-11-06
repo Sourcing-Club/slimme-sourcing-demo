@@ -1,0 +1,251 @@
+# API-contract: wat de frontend van de backend verwacht
+
+**Voor:** Issam (backend) · **Van:** Levi (frontend) · **Stand:** 04-11-2026, branch `scherm/beheer` (bevat ook scherm 2 en 3)
+
+De frontend werkt nu met een nep-backend (MSW). Alles in dit document is dus een **aanname** tot de backend er is.
+Bouw je een endpoint zoals hieronder, dan werkt de frontend zonder aanpassingen. Wil je iets anders? Prima, laat het
+weten: dan passen we eerst dit document aan en daarna de code.
+
+## Bericht voor Issam (om door te sturen)
+
+> Hoi Issam, de frontend van scherm 1, 2, 3 en 8 is klaar tegen een nep-backend. In `docs/backend-contract.md` staan
+> alle endpoints die de frontend aanroept, met voorbeeld-JSON en foutcodes. Nieuw voor jou zijn vooral:
+>
+> 1. `GET /search-methods` krijgt per methode een `state` (`up`/`down`). Scherm 3 en scherm 8 halen de zoekmethoden
+>    allebei hier vandaan.
+> 2. `GET /health` geeft de status van API, database en AI-model.
+> 3. Drie endpoints voor scherm 8 (alleen voor de beheerder, anders 403): `GET /admin/model-quality` (goedgekeurd en
+>    matchscore per week), `GET /admin/errors` (laatste fouten) en `GET /admin/exports` (wie exporteerde wat, voor de AVG).
+>
+> Voor die drie moet de backend iets bijhouden: besluiten tellen bij `PATCH /candidates/{id}` (afgewezen kandidaten
+> worden direct verwijderd, dus achteraf tellen kan niet), fouten opslaan met `correlationId` en een export vastleggen
+> bij `GET /searches/{id}/export`. Onderaan staan 4 open vragen. Kun je laten weten wat je anders wilt?
+
+## Overzicht
+
+| # | Endpoint | Scherm | Wie mag het | Nieuw of veranderd? |
+|---|---|---|---|---|
+| 1 | `POST /auth/login` | 1 Inloggen | iedereen | – |
+| 2 | `POST /auth/logout` | kop | ingelogd | – |
+| 3 | `GET /auth/me` | alle | ingelogd | – |
+| 4 | `GET /searches` | 2 Overzicht | ingelogd (eigen zoekopdrachten) | – |
+| 5 | `POST /searches` | 3 Vacature | ingelogd | – |
+| 6 | `GET /search-methods` | 3 Vacature, 8 Beheer | ingelogd | **veld `state` erbij** |
+| 7 | `GET /health` | 8 Beheer | beheerder | **alleen systeem; zoekmethoden via 6** |
+| 8 | `GET /admin/model-quality` | 8 Beheer | beheerder | **nieuw** |
+| 9 | `GET /admin/errors` | 8 Beheer | beheerder | **nieuw** |
+| 10 | `GET /admin/exports` | 8 Beheer | beheerder | **nieuw** |
+
+De schermen 4 tot en met 7 (Joran) hebben hun eigen endpoints; zie [Afstemming met andere branches](#afstemming-met-andere-branches).
+
+## Afspraken voor alle endpoints
+
+| Onderwerp | Afspraak |
+|---|---|
+| Basis-URL | Alles onder `/api/v1`. De browser praat met dezelfde origin; de proxy naar de backend komt bij de uitrol (#184) |
+| JSON | camelCase. Datums als ISO 8601 in UTC met `Z`, bijv. `"2026-11-04T08:10:00Z"`. Id's als string |
+| Sessie | HTTPOnly-cookie, max. 8 uur. De frontend ziet de cookie nooit |
+| Geen sessie | `401`. De frontend stuurt dan door naar `/login` |
+| Verkeerde rol | `403`. Rollen: `recruiter` en `admin` |
+| Fouten | `application/problem+json` met `title` (Nederlands, voor de gebruiker), `status`, `detail` (optioneel) en `correlationId`. Mag ook in de header `X-Correlation-Id` |
+| Logging | Met `correlationId`, zonder persoonsgegevens |
+
+Voorbeeld van een fout:
+
+```json
+{ "type": "about:blank", "title": "Er ging iets mis op de server", "status": 500, "correlationId": "3f9a-7b21-0c2" }
+```
+
+**Waar staat het in de frontend?** Per endpoint één functie in `frontend/api/endpoints.ts`, het type in
+`frontend/api/types.ts`, en het nep-antwoord in `frontend/mocks/handlers.ts` en `frontend/mocks/data.ts`. Dat
+nep-antwoord is het voorbeeld hieronder.
+
+## Endpoints
+
+### 1. `POST /auth/login`
+
+Body:
+
+```json
+{ "email": "recruiter@example.org", "password": "…" }
+```
+
+- `200` met de gebruiker (zelfde vorm als bij 3) en de sessiecookie.
+- `401` bij een onbekend e-mailadres én bij een verkeerd wachtwoord, met dezelfde melding. Zo verraad je niet of een
+  e-mailadres bestaat.
+
+### 2. `POST /auth/logout`
+
+- `204`, sessie ongeldig. `401` als de sessie al verlopen was (de frontend logt dan ook uit).
+
+### 3. `GET /auth/me`
+
+```json
+{ "id": "gebruiker-002", "email": "beheerder@example.org", "role": "admin" }
+```
+
+- `role` is `"recruiter"` of `"admin"`. Alleen `admin` ziet scherm 8.
+- `401` zonder geldige sessie.
+
+### 4. `GET /searches`
+
+Alleen de zoekopdrachten van de ingelogde gebruiker; de backend filtert.
+
+```json
+[
+  {
+    "id": "zoek-001",
+    "vacancyTitle": "Inspecteur voedselveiligheid",
+    "status": "done",
+    "candidateCount": 12,
+    "createdAt": "2026-11-02T09:00:00Z",
+    "expiresAt": "2026-12-02T09:00:00Z"
+  }
+]
+```
+
+- `status`: `"running"`, `"done"` of `"failed"`. Zolang er één `running` is, vraagt de frontend dit elke 3 s opnieuw.
+- `expiresAt`: wanneer de backend de zoekopdracht verwijdert (max. 30 dagen).
+
+### 5. `POST /searches`
+
+`multipart/form-data`, omdat de vacature ook een bestand kan zijn. Precies één van de drie vacaturevelden:
+
+| Veld | Wat |
+|---|---|
+| `vacancyText` | geplakte tekst |
+| `vacancyUrl` | link, alleen `https:` |
+| `vacancyFile` | pdf of docx, max. 5 MB |
+| `region` | `"nl"` of `"eu"` |
+| `methodIds` | id uit endpoint 6; komt één keer per gekozen methode, minstens één |
+
+- `202 Accepted` met `{ "id": "zoek-004" }`. De zoekopdracht loopt daarna op de achtergrond.
+- `400`/`422` bij foute invoer. De frontend controleert hetzelfde, maar de backend is leidend.
+
+### 6. `GET /search-methods` (veranderd: `state` erbij)
+
+```json
+[
+  { "id": "orcid", "name": "ORCID", "description": "Openbare profielen van onderzoekers", "state": "up" },
+  { "id": "github", "name": "GitHub", "description": "Openbare profielen van ontwikkelaars", "state": "down" }
+]
+```
+
+- Eén plek voor de zoekmethoden: scherm 3 toont ze als keuze, scherm 8 toont hun status. Een nieuwe methode in de
+  backend verschijnt dus vanzelf op beide schermen.
+- `state`: `"up"` als de bron nu bereikbaar is, anders `"down"`. Een korte cache (bijv. 30 s) is prima, zodat niet elk
+  verzoek alle bronnen afgaat.
+- `name` ziet de gebruiker, dus in het Nederlands of als merknaam.
+
+### 7. `GET /health` (alleen het systeem)
+
+```json
+{
+  "checks": [
+    { "id": "api", "name": "Backend / API", "state": "up" },
+    { "id": "database", "name": "Database", "state": "up" },
+    { "id": "ai-model", "name": "AI-model (Ollama)", "state": "up" }
+  ]
+}
+```
+
+- **Altijd `200`**, ook als iets stuk is: de storing staat in `state`. Geeft de backend `503`, dan ziet de beheerder
+  alleen een foutmelding en niet wélk onderdeel stuk is.
+- De frontend roept `/api/v1/health` aan. Zie open vraag 1 als Docker of Prometheus een `/health` zonder inloggen nodig heeft.
+- Zoekmethoden horen hier niet bij; die staan in endpoint 6.
+
+### 8. `GET /admin/model-quality` (nieuw)
+
+Goedgekeurd en matchscore per week, voor modeldrift. **Oudste week eerst**, de laatste 8 weken, ook weken zonder
+besluiten (dan `reviewedCount: 0`).
+
+```json
+[
+  { "week": "2026-W44", "reviewedCount": 44, "approvedCount": 32, "averageScore": 76, "modelVersion": "model-2026-10" },
+  { "week": "2026-W45", "reviewedCount": 50, "approvedCount": 29, "averageScore": 66, "modelVersion": "model-2026-11" }
+]
+```
+
+| Veld | Hoe de backend het berekent |
+|---|---|
+| `week` | ISO-week (`JJJJ-Www`), Nederlandse tijd |
+| `reviewedCount` | aantal besluiten in die week: goedgekeurd + afgewezen |
+| `approvedCount` | aantal goedgekeurd |
+| `averageScore` | gemiddelde `score` (0–100) van de kandidaten die de AI die week voorstelde; `null` als er geen waren. Mag een kommagetal zijn: de frontend rondt af en toont het als percentage (bijv. 77%) |
+| `modelVersion` | het Ollama-model dat die week de kandidaten voorstelde (het meest gebruikte) |
+
+- **Let op:** afgewezen kandidaten worden direct verwijderd (AVG). Tel daarom bij elk besluit in `PATCH /candidates/{id}`
+  (bijv. een tabel of teller per week en model), niet achteraf uit de tabel met kandidaten. Sla daarbij geen
+  kandidaatgegevens op, alleen aantallen.
+- De frontend rekent het percentage zelf uit. Er is nog geen norm (AOE §3.2: die volgt uit de testset van HR, taak #132),
+  dus de frontend waarschuwt niet.
+- Stuur altijd alle 8 weken. De frontend toont er standaard 4 en de rest na een klik (projectcontext §5).
+- Dezelfde cijfers passen ook als Prometheus-metric voor Grafana (#173).
+
+### 9. `GET /admin/errors` (nieuw)
+
+De laatste 20 fouten, **nieuwste eerst**.
+
+```json
+[
+  { "id": "fout-003", "occurredAt": "2026-11-04T08:12:00Z", "message": "Zoekmethode niet bereikbaar: GitHub", "correlationId": "3f9a-7b21-2c2" }
+]
+```
+
+- Uit de gestructureerde logging (niveau `ERROR`). `correlationId` is dezelfde als in de problem+json-fout, zodat de
+  beheerder de fout terugvindt.
+- `message` is kort en **zonder persoonsgegevens**: geen namen, e-mailadressen, profielen of vacaturetekst.
+- De frontend toont `message` altijd als platte tekst, dus HTML erin is geen risico.
+- De frontend toont standaard de nieuwste 5 en de rest na een klik. Stuur dus gewoon alle 20.
+
+### 10. `GET /admin/exports` (nieuw)
+
+Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laatste 50, **nieuwste eerst**.
+
+```json
+[
+  {
+    "id": "export-002",
+    "exportedAt": "2026-11-03T14:30:00Z",
+    "userEmail": "recruiter@example.org",
+    "searchId": "zoek-001",
+    "vacancyTitle": "Inspecteur voedselveiligheid",
+    "candidateCount": 4
+  }
+]
+```
+
+- Vastleggen bij elke geslaagde `GET /searches/{id}/export` (scherm 7, Joran #163): wie, welke zoekopdracht, hoe laat,
+  hoeveel kandidaten.
+- **Geen gegevens van kandidaten** in dit log. `userEmail` is de medewerker, niet de kandidaat.
+- De frontend toont standaard de exports van de laatste 4 weken (op `exportedAt`) en de rest na een klik. Stuur dus
+  gewoon de laatste 50.
+- Het Word-bestand maakt de browser (teambesluit 27-10-2026). De backend ziet dus dat de gegevens zijn opgehaald, niet
+  of het bestand is gedownload. Voor de AVG is "opgehaald" genoeg, want dan heeft de medewerker de gegevens.
+
+## Afstemming met andere branches
+
+| Branch | Wat | Afspraak |
+|---|---|---|
+| `feat/160-beoordelen` (Joran) | `decision: "approved" \| "rejected"` en `score` 0–100 bij een kandidaat | Endpoint 8 telt precies deze besluiten en deze score |
+| `feat/160-beoordelen` (Joran) | `SourceName = "orcid" \| "linkedin"` staat vast in zijn types | **Advies:** gebruik daar het `id` uit endpoint 6. Dan is er één lijst met bronnen, en een nieuwe bron werkt overal |
+| Scherm 7 (Joran, #163) | `GET /searches/{id}/export` | Bij deze aanroep legt de backend endpoint 10 vast |
+| `docs/ai-workflow/01-projectcontext.md` §5 | Korte lijst met endpoints | Verwijst naar dit document voor de details |
+
+## Van nep-backend naar echte backend
+
+1. Issam bouwt de endpoints volgens dit document en zet ze in de OpenAPI-spec (`/docs`, #164).
+2. Frontend: types genereren uit de spec (`openapi-typescript`) en `frontend/api/types.ts` weggooien.
+3. Starten met `npm run dev` (zonder `:mock`) achter de proxy naar `/api/v1` (#184).
+4. De nep-backend in `frontend/mocks/` blijft voor de tests, maar moet blijven kloppen met de spec.
+5. `dev:mock` en wat erbij hoort weghalen: zie "Tijdelijk: weg als de backend er is" in `frontend/README.md`.
+
+## Open vragen
+
+1. **`/health` en inloggen.** Heeft Docker of Prometheus een `/health` zonder sessie nodig? Dan: een open `/health` met
+   alleen `ok` voor Docker, en `/api/v1/health` met de details voor de beheerder (403 voor een recruiter).
+2. **Bewaartermijn van de logs.** Hoe lang bewaren we het foutenlog en het exportlog? Navragen bij de privacy officer (#165).
+3. **Export vastleggen.** Is "gegevens opgehaald" genoeg als export (zie 10)? Zo niet, dan stuurt de frontend na het
+   downloaden een `POST /admin/exports`. Dat is meer werk en minder betrouwbaar.
+4. **Matchscore op de testset (#168).** Dit scherm laat het oordeel van de recruiters zien (productie). De score op de
+   vaste testset hoort in Grafana (#173). Willen we die later ook hier?
