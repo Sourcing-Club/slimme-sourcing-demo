@@ -42,6 +42,7 @@ async def run_source(source: Source, options: Any, context: SearchContext, cache
                 "status": "done",
                 "provider": result.provider,
                 "resultCount": len(result.profiles),
+                "skippedCount": result.skipped,
                 "warningCount": len(result.warnings),
                 "cacheHit": result.from_cache,
                 "costUsd": result.cost_usd,

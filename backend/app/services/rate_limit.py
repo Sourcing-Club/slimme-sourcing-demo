@@ -25,6 +25,8 @@ SERVICE_LIMITS: dict[str, RateLimit] = {
     "searxng": RateLimit(min_interval=3.0),
     "brave": RateLimit(min_interval=1.1),  # gratis abonnement: 1 verzoek per seconde
     "serper": RateLimit(min_interval=0.5),
+    # Exa staat 10 verzoeken per seconde toe op /search (docs.exa.ai); wij blijven daar ruim onder.
+    "exa": RateLimit(min_interval=0.2, max_concurrency=2),
 }
 DEFAULT_LIMIT = RateLimit(min_interval=1.0)
 

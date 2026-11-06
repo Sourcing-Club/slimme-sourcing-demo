@@ -1,0 +1,78 @@
+{
+  "requestId": "verzonnen-0001",
+  "searchTime": 812.4,
+  "results": [
+    {
+      "id": "https://nl.linkedin.com/in/fictief-testprofiel-6",
+      "title": "Testpersoon Zes - Inspecteur natuur - Provincie Voorbeeld | LinkedIn",
+      "url": "https://nl.linkedin.com/in/fictief-testprofiel-6",
+      "highlights": [
+        "Inspecteur natuur bij een verzonnen provincie.",
+        "Groene boa met ervaring in\ntoezicht."
+      ],
+      "entities": [
+        {
+          "id": "verzonnen-persoon-6",
+          "type": "person",
+          "version": 1,
+          "properties": {
+            "name": "Testpersoon Zes",
+            "firstName": "Testpersoon",
+            "lastName": "Zes",
+            "location": "Utrecht, Nederland",
+            "workHistory": [
+              {
+                "title": "Boswachter",
+                "location": "Arnhem",
+                "dates": {"from": "2015-01-01", "to": "2019-02-28"},
+                "company": {"id": "verzonnen-org-1", "name": "Fictief Natuurbeheer"}
+              },
+              {
+                "title": "Inspecteur natuur",
+                "location": "Utrecht",
+                "dates": {"from": "2019-03-01", "to": null},
+                "company": {"id": "verzonnen-org-2", "name": "Provincie Voorbeeld"}
+              }
+            ],
+            "educationHistory": [
+              {
+                "degree": "Bachelor Bos- en natuurbeheer",
+                "dates": {"from": "2011-09-01", "to": "2015-06-30"},
+                "institution": {"id": "verzonnen-school-1", "name": "Fictieve Hogeschool"}
+              }
+            ],
+            "research": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "https://nl.linkedin.com/in/fictief-testprofiel-7",
+      "title": "Voorbeeld Zeven - Handhaver - NVWA | LinkedIn",
+      "url": "https://nl.linkedin.com/in/fictief-testprofiel-7",
+      "highlights": ["Handhaver bij een verzonnen afdeling."]
+    },
+    {
+      "id": "https://www.linkedin.com/in/fictief-testprofiel-6",
+      "title": "Testpersoon Zes | LinkedIn",
+      "url": "https://www.linkedin.com/in/fictief-testprofiel-6?trk=dubbel",
+      "highlights": ["Hetzelfde verzonnen profiel nog een keer."]
+    },
+    {
+      "id": "https://fictief-voorbeeld.example/over-mij",
+      "title": "Over mij - Fictief Acht",
+      "url": "https://fictief-voorbeeld.example/over-mij/",
+      "highlights": ["Persoonlijke site van een verzonnen dierenarts."],
+      "entities": [
+        {
+          "id": "verzonnen-persoon-8",
+          "type": "person",
+          "version": 1,
+          "properties": {"name": "Fictief Acht", "location": "Gent, België", "workHistory": [], "educationHistory": []}
+        }
+      ]
+    }
+  ],
+  "costDollars": {"total": 0.0125, "search": {"neural": 0.01}, "contents": {"highlights": 0.0025}},
+  "warnings": [{"code": "NUM_RESULTS_ADJUSTED", "path": "numResults", "message": "Verzonnen melding voor de test."}]
+}
