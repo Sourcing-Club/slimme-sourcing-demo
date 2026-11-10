@@ -2,10 +2,11 @@
 
 from app.core.config import Settings
 from app.sources.base import Source
+from app.sources.exa import ExaSource
 from app.sources.linkedin_xray import LinkedInXraySource
 
 # Een nieuwe bron: één bestand in deze map, en hier toevoegen (zie app/sources/base.py).
-ALL_SOURCES: tuple[Source, ...] = (LinkedInXraySource(),)
+ALL_SOURCES: tuple[Source, ...] = (LinkedInXraySource(), ExaSource())
 
 
 def enabled_sources(settings: Settings) -> list[Source]:

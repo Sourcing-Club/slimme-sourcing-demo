@@ -72,3 +72,25 @@ def test_unknown_source_in_settings_gives_a_warning(make_settings, caplog: pytes
 
     assert [method["id"] for method in methods] == ["linkedin-xray"]
     assert "Onbekende bron in ENABLED_SOURCES" in caplog.messages
+
+
+def test_exa_is_only_listed_when_enabled_and_needs_a_key(make_settings) -> None:
+    assert [method["id"] for method in _get_methods(make_settings)] == ["linkedin-xray"]
+
+    methods = _get_methods(make_settings, enabled_sources=["linkedin-xray", "exa"])
+    exa = next(method for method in methods if method["id"] == "exa")
+
+    assert exa["available"] is False
+    assert exa["unavailableReason"] == "Er is geen sleutel voor Exa ingesteld (EXA_KEY ontbreekt). Vraag de beheerder."
+    options = {option["key"]: option for option in exa["options"]}
+    assert (options["query"]["type"], options["query"]["required"]) == ("text", True)
+    assert (options["linkedinOnly"]["type"], options["linkedinOnly"]["default"]) == ("boolean", False)
+    assert options["searchType"]["choices"][0] == {"value": "lite", "label": "Snel en goedkoop"}
+    assert options["notAt"]["type"] == "text-list"
+    assert options["maxResults"]["maximum"] == 100
+
+
+def test_exa_with_key_is_available(make_settings) -> None:
+    methods = _get_methods(make_settings, enabled_sources=["exa"], exa_key="nep-sleutel-voor-tests")
+
+    assert [(method["id"], method["available"]) for method in methods] == [("exa", True)]

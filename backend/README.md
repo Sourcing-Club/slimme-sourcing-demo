@@ -80,7 +80,8 @@ beschikbaar is; scherm 3 kan daar zelf formuliervelden van maken.
 | Bron | Gebaseerd op | Status |
 |---|---|---|
 | `linkedin-xray` | `linkedin_zoeken.py` | Klaar. Via SearXNG; Brave en Serper staan uit (#165) |
-| `exa`, `orcid`, `github` | `exa_zoeken.py`, `orcid_zoeken.py`, `github_zoeken.py` | Stap 3 en 6 |
+| `exa` | `exa_zoeken.py` | Klaar, maar staat uit tot #165. Gecontroleerd met docs.exa.ai (06-11-2026); niet live getest |
+| `orcid`, `github` | `orcid_zoeken.py`, `github_zoeken.py` | Stap 6 |
 
 Hoe een bron zoekt (`app/services/source_runner.py`):
 
@@ -101,6 +102,7 @@ Hoe een bron zoekt (`app/services/source_runner.py`):
 | `SEARXNG_URL` | – | Adres van SearXNG (Docker Compose: `http://searxng:8080`) |
 | `SEARXNG_ENGINES` | `duckduckgo,bing` | Zoekmachines binnen SearXNG |
 | `BRAVE_API_KEY`, `SERPER_API_KEY` | – | Sleutels; alleen gebruikt als de dienst in `XRAY_PROVIDERS` staat |
+| `EXA_KEY` (of `EXA_API_KEY`) | – | Sleutel voor Exa; alleen gebruikt als `exa` in `ENABLED_SOURCES` staat |
 | `CACHE_TTL_DAYS` | `7` | Hoe lang de cache een antwoord bewaart (0 = uit, max. 28) |
 | `SOURCE_COOLDOWN_MINUTES` | `15` | Hoe lang een dienst dicht blijft na een blokkade |
 
@@ -108,6 +110,12 @@ Hoe een bron zoekt (`app/services/source_runner.py`):
 gewone pagina's terug (de bron filtert die weg). De profielen komen dus van DuckDuckGo. Vraagt DuckDuckGo om een
 CAPTCHA, dan levert de bron niets op tot de blokkade voorbij is: wacht een uur. We omzeilen geen CAPTCHA's.
 Mojeek staat uit omdat het een CAPTCHA gebruikt, Google omdat we Google-resultaten niet direct scrapen.
+
+**Exa** zoekt in gewone taal ("inspecteur natuur die werkt bij een provincie") in de categorie `people` en geeft
+per persoon ook werkervaring en opleiding (`details`: Sinds, Opleiding, Eerdere functies). Wat afwijkt van
+`exa_zoeken.py`, volgens de documentatie van Exa: 403 betekent "functie uit of team geblokkeerd" (niet "verkeerde
+sleutel"), 402 geldt ook als het budget op is, en bij 503 proberen we het opnieuw. De `warnings` van Exa komen
+alleen in de log (code en pad). De kosten per zoekopdracht (`costDollars.total`) staan in de log als `costUsd`.
 
 Een nieuwe bron toevoegen staat bovenaan `app/sources/base.py`.
 

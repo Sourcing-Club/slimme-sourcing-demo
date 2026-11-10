@@ -96,6 +96,11 @@ Elke stap is een eigen branch en PR naar `prototype/iteration-2`, met tests.
 
 Later: import van de CSV uit de LinkedIn-bladwijzer, Tavily en Linkup.
 
+**Stand 06-11-2026:** stap 1, 2 en 3 zijn gebouwd. Exa is gecontroleerd met docs.exa.ai: de werkwijze van
+`exa_zoeken.py` klopt (`category: "people"`, `entities` met werkervaring en opleiding, `costDollars`). Wel anders:
+403 = functie uit of team geblokkeerd, 402 = tegoed of budget op, en bij 503 opnieuw proberen. Exa is niet live
+getest: hij staat uit tot #165, en een test kost tegoed.
+
 ## 5. Niet bouwen
 
 Ingelogd LinkedIn automatiseren of LinkedIn zelf scrapen, besloten groepen uitlezen, Google-resultatenpagina's direct

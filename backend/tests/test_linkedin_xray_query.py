@@ -10,9 +10,9 @@ from app.sources.linkedin_xray import (
     manual_search_links,
     or_group,
     parse_result,
-    profile_key,
     quote,
 )
+from app.sources.profiles import profile_key
 
 # ---------- zoekopdracht ----------
 
