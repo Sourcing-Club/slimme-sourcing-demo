@@ -422,3 +422,18 @@ body {
 .mail-draft > .utrecht-form-field {
   justify-self: stretch;
 }
+
+/* Kandidaatdetails (features/candidate): onder elkaar, niet breder dan prettig leest. */
+.candidate-detail {
+  display: grid;
+  gap: var(--rhc-space-max-md, 1rem);
+  max-inline-size: 48rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Bronnen onder elkaar: elke link is hoog genoeg om goed aan te tikken (WCAG 2.5.8, minstens 24 px). */
+.source-list .source-link {
+  display: inline-block;
+  padding-block: var(--rhc-space-max-xs, 0.25rem);
+}
