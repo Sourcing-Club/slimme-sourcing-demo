@@ -1,4 +1,7 @@
-"""GET /api/v1/searches en de OpenAPI-spec waar de frontend zijn types uit maakt."""
+"""Zoekopdrachten zonder database: inloggen verplicht, en de OpenAPI-spec waar de frontend zijn types uit maakt.
+
+De echte flow (starten, status, kandidaten, besluiten) staat in test_searches_flow.py.
+"""
 
 from fastapi.testclient import TestClient
 
@@ -11,13 +14,6 @@ def test_list_searches_needs_login(client: TestClient) -> None:
     assert response.json()["title"] == "Je bent niet (meer) ingelogd"
 
 
-def test_list_searches_returns_empty_list_for_now(recruiter_client: TestClient) -> None:
-    response = recruiter_client.get("/api/v1/searches")
-
-    assert response.status_code == 200
-    assert response.json() == []
-
-
 def test_openapi_spec_uses_camel_case_and_problem_json(client: TestClient) -> None:
     spec = client.get("/openapi.json").json()
     schemas = spec["components"]["schemas"]
@@ -25,6 +21,7 @@ def test_openapi_spec_uses_camel_case_and_problem_json(client: TestClient) -> No
     assert set(schemas["SearchSummary"]["properties"]) == {
         "id",
         "vacancyTitle",
+        "region",
         "status",
         "candidateCount",
         "createdAt",

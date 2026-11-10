@@ -40,12 +40,12 @@ def test_request_log_has_route_but_no_query_string(
 ) -> None:
     caplog.set_level(logging.INFO)
 
-    response = recruiter_client.get("/api/v1/searches", params={"naam": "Testpersoon Verzonnen"})
+    response = recruiter_client.get("/api/v1/search-methods", params={"naam": "Testpersoon Verzonnen"})
 
     [line] = _request_logs(caplog)
     assert line["event"] == "http.request"
     assert line["method"] == "GET"
-    assert line["route"] == "/api/v1/searches"
+    assert line["route"] == "/api/v1/search-methods"
     assert line["status"] == 200
     assert isinstance(line["durationMs"], float)
     assert line["correlationId"] == response.headers["x-correlation-id"]

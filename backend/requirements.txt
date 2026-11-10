@@ -11,3 +11,7 @@ psycopg[binary]==3.3.6
 httpx2==2.16.0
 # Wachtwoorden hashen met Argon2id (inloggen, #156).
 argon2-cffi==25.1.0
+# Formulieren met een bestand lezen (POST /searches is multipart/form-data).
+python-multipart==0.0.33
+# Tijdzones (besluiten tellen per week in Nederlandse tijd), ook in het slanke Docker-image.
+tzdata==2026.6

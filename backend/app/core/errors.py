@@ -95,6 +95,7 @@ class AppError(Exception):
         detail: str | None = None,
         type_: str = "about:blank",
         headers: dict[str, str] | None = None,
+        invalid_params: list["InvalidParam"] | None = None,
     ):
         self.status = status
         self.title = title or default_title(status)
@@ -102,6 +103,8 @@ class AppError(Exception):
         self.type = type_
         # Bijv. Retry-After bij 429.
         self.headers = headers
+        # Welk veld niet klopt, zoals bij een 422 van de invoercontrole.
+        self.invalid_params = invalid_params
         super().__init__(self.title)
 
 
@@ -137,7 +140,14 @@ def problem_response(
 
 
 async def _handle_app_error(_: Request, exc: AppError) -> JSONResponse:
-    return problem_response(exc.status, title=exc.title, detail=exc.detail, type_=exc.type, headers=exc.headers)
+    return problem_response(
+        exc.status,
+        title=exc.title,
+        detail=exc.detail,
+        type_=exc.type,
+        headers=exc.headers,
+        invalid_params=exc.invalid_params,
+    )
 
 
 async def _handle_http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
