@@ -35,10 +35,12 @@ def test_unsafe_incoming_correlation_id_is_replaced(client: TestClient, unsafe: 
     uuid.UUID(response.headers["x-correlation-id"])
 
 
-def test_request_log_has_route_but_no_query_string(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
+def test_request_log_has_route_but_no_query_string(
+    recruiter_client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
     caplog.set_level(logging.INFO)
 
-    response = client.get("/api/v1/searches", params={"naam": "Testpersoon Verzonnen"})
+    response = recruiter_client.get("/api/v1/searches", params={"naam": "Testpersoon Verzonnen"})
 
     [line] = _request_logs(caplog)
     assert line["event"] == "http.request"

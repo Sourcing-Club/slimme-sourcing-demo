@@ -5,14 +5,22 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.deps import current_user
 from app.main import create_app
+from tests.helpers import fake_user
 
 
 def _get_methods(make_settings, **overrides) -> list[dict]:
-    with TestClient(create_app(make_settings(**overrides))) as client:
+    app = create_app(make_settings(**overrides))
+    app.dependency_overrides[current_user] = lambda: fake_user("recruiter")
+    with TestClient(app) as client:
         response = client.get("/api/v1/search-methods")
     assert response.status_code == 200
     return response.json()
+
+
+def test_search_methods_need_login(client: TestClient) -> None:
+    assert client.get("/api/v1/search-methods").status_code == 401
 
 
 def test_linkedin_xray_without_search_engine_is_listed_as_unavailable(make_settings) -> None:

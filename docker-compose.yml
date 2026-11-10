@@ -40,6 +40,12 @@ services:
       EXA_KEY: ${EXA_KEY:-}
       CACHE_TTL_DAYS: ${CACHE_TTL_DAYS:-7}
       SOURCE_COOLDOWN_MINUTES: ${SOURCE_COOLDOWN_MINUTES:-15}
+      # Inloggen (zie backend/README.md).
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:8000}
+      SESSION_MAX_HOURS: ${SESSION_MAX_HOURS:-8}
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_WINDOW_MINUTES: ${LOGIN_WINDOW_MINUTES:-15}
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     depends_on:

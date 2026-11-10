@@ -1,14 +1,17 @@
 """Hulpjes voor tests van bronnen: nep-tijd, voorbeeldantwoorden en een context met een nep-netwerk."""
 
 import json
+import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import httpx2
 
 from app.core.config import Settings
+from app.db import models
 from app.services.rate_limit import RateLimiters
 from app.sources.base import SearchContext
 
@@ -55,3 +58,15 @@ async def search_context(
     """Context waarin elk HTTP-verzoek naar `handler` gaat in plaats van naar internet."""
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(handler)) as http:
         yield SearchContext(settings=settings, http=http, limiters=RateLimiters(clock=time.clock, sleep=time.sleep))
+
+
+def fake_user(role: str = "recruiter") -> models.User:
+    """Verzonnen ingelogde gebruiker, voor tests die geen database nodig hebben."""
+    return models.User(
+        id=uuid.UUID(int=1 if role == "recruiter" else 2),
+        email=f"{role}@example.org",
+        password_hash="",
+        role=role,
+        is_active=True,
+        created_at=datetime(2026, 11, 10, tzinfo=UTC),
+    )

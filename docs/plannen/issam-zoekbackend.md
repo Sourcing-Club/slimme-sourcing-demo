@@ -17,10 +17,11 @@ Bron: de opdracht "kandidaten-zoekbackend", de losse scrapers van Issam (buiten 
 
 | # | Onderwerp | Besluit | Status |
 |---|---|---|---|
-| 1 | Scoring | De zoekbackend zoekt en verzamelt. Hij geeft **geen geschiktheidsscore** (AI-verordening: hoog risico). De AI-velden `score`, `explanation`, `summary`, `requirements` en `mailDraft` blijven leeg (`null`). Eventuele AI komt apart (#167) | Afstemmen met Joran (scherm 5 sorteert nu op `score`) |
+| 1 | Scoring | De zoekbackend zoekt en verzamelt. Hij geeft **geen geschiktheidsscore** (AI-verordening: hoog risico). De AI-velden `score`, `explanation`, `summary`, `requirements` en `mailDraft` blijven leeg (`null`); op scherm 8 ook `averageScore` en `modelVersion`, en `/api/v1/health` heeft geen check `ai-model`. Eventuele AI komt apart (#167) | Overgenomen door Issam (10-11-2026); voorgelegd aan Levi en Joran in `docs/backend-contract.md` |
 | 2 | Taal | Namen in de code in het Engels (AGENTS.md §5). Commentaar en alle meldingen in het Nederlands | Volgt AGENTS.md |
 | 3 | Bronnen | LinkedIn X-ray (SearXNG, Serper, Brave), Exa, ORCID, GitHub. Elke bron is apart aan of uit te zetten. Exa, Serper en Brave staan standaard **uit** tot de privacy officer akkoord geeft | Open punt #165 |
-| 4 | Inloggen | Zoals frontend en AOE aannemen: argon2, sessietabel, cookie `HttpOnly` + `Secure` + `SameSite=Strict`, max. 8 uur, rollen recruiter en beheerder, rem op inlogpogingen, testaccounts via een seeder | Stap 4 |
+| 4 | Inloggen | Zoals frontend en AOE aannemen: Argon2id, sessietabel, cookie `HttpOnly` + `Secure` + `SameSite=Lax` (eis van Levi), `Path=/`, max. 8 uur, rollen recruiter en beheerder, rem op inlogpogingen (429), testaccounts via `python -m app.cli seed-test-users`. CSRF: herkomstcontrole (`Origin`) op elke POST, PUT, PATCH en DELETE, want `POST /searches` is geen JSON (bestand) | Gebouwd (stap 4) |
+| 8 | Zoektermen bij `POST /searches` | Scherm 3 stuurt alleen vacature, regio en methoden. Voorlopig wordt de vacaturetitel de functietitel (zoals `kandidaten_bulk.py`); later kunnen optionele velden op scherm 3 komen. Eerst alleen vacaturetekst; bestand en link later | Overgenomen (10-11-2026), stap 5 |
 | 5 | Database | PostgreSQL 17 met SQLAlchemy 2 en Alembic (psycopg 3). Tests draaien tegen een echte PostgreSQL (in CI als service) | Volgt AOE §4.3 |
 | 6 | CD en hosting | Nog open. CD pas na een besluit over de hosting | Open |
 | 7 | AVG-grondslag | Nog af te stemmen met de functionaris gegevensbescherming | Open |
@@ -100,6 +101,11 @@ Later: import van de CSV uit de LinkedIn-bladwijzer, Tavily en Linkup.
 `exa_zoeken.py` klopt (`category: "people"`, `entities` met werkervaring en opleiding, `costDollars`). Wel anders:
 403 = functie uit of team geblokkeerd, 402 = tegoed of budget op, en bij 503 opnieuw proberen. Exa is niet live
 getest: hij staat uit tot #165, en een test kost tegoed.
+
+**Stand 10-11-2026:** de frontend van scherm 1, 2, 3 en 8 is klaar; het contract staat in `docs/backend-contract.md`.
+Stap 4 (inloggen en rechten, plus `GET /api/v1/health` voor de beheerder) is gebouwd. Stap 5 volgt het contract:
+eerst zoekopdrachten, kandidaten en besluiten (met tellen per week), daarna export, exportlog, foutenlog, de
+beheer-endpoints en `state` bij `GET /search-methods`.
 
 ## 5. Niet bouwen
 
