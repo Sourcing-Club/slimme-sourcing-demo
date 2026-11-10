@@ -4,6 +4,8 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+from pydantic import Field
+
 from app.schemas.base import ApiModel
 
 # Dezelfde namen als `ProgressStatus` in de frontend: bezig, klaar of fout.
@@ -26,14 +28,17 @@ class SearchSummary(ApiModel):
 
 
 class SourceProgress(ApiModel):
-    """Status van één zoekmethode binnen de zoekopdracht (scherm 4)."""
+    """Status van één zoekmethode binnen de zoekopdracht (scherm 4), zoals `SourceProgress` in de frontend."""
 
-    # Het id uit GET /search-methods, bijv. 'linkedin-xray'.
-    source: str
+    # Het id uit GET /search-methods, bijv. 'linkedin-xray' (net als `methodIds` bij POST /searches).
+    method_id: str
+    # Naam voor de gebruiker, bijv. 'LinkedIn (via zoekmachine)'.
+    name: str
     status: SearchStatus
     candidate_count: int
-    # Nederlandse uitleg bij een fout of waarschuwing, zonder persoonsgegevens.
-    message: str | None = None
+    # Nederlandse uitleg bij een fout of waarschuwing, zonder persoonsgegevens. Zonder melding ontbreekt het veld
+    # (in de frontend optioneel).
+    message: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Search(SearchSummary):

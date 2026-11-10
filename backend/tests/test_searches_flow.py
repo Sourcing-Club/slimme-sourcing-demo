@@ -150,7 +150,8 @@ def test_search_runs_in_the_background_and_gives_candidates(client: TestClient, 
     assert search["vacancyTitle"] == "Inspecteur natuur (36 uur) - Provincie Voorbeeld"
     assert search["sources"] == [
         {
-            "source": "linkedin-xray",
+            "methodId": "linkedin-xray",
+            "name": "LinkedIn (via zoekmachine)",
             "status": "done",
             "candidateCount": 3,
             "message": "Zoekmachine Bing werkte niet (te veel verzoeken). Probeer het over een uur opnieuw.",
@@ -182,7 +183,7 @@ def test_search_runs_in_the_background_and_gives_candidates(client: TestClient, 
         [],
         None,
     )
-    assert [(s["source"], s["label"], s["url"]) for s in first["sources"]] == [
+    assert [(s["methodId"], s["label"], s["url"]) for s in first["sources"]] == [
         ("linkedin-xray", "LinkedIn-profiel", "https://nl.linkedin.com/in/fictief-testprofiel-1")
     ]
     assert client.get(f"/api/v1/candidates/{first['id']}").json() == first
@@ -216,12 +217,13 @@ def test_failing_source_keeps_the_results_of_the_other(make_settings, db_url: st
     assert search["status"] == "done"
     assert search["sources"] == [
         {
-            "source": "linkedin-xray",
+            "methodId": "linkedin-xray",
+            "name": "LinkedIn (via zoekmachine)",
             "status": "failed",
             "candidateCount": 0,
             "message": "Kan SearXNG niet bereiken. Draait de container?",
         },
-        {"source": "exa", "status": "done", "candidateCount": 3, "message": None},
+        {"methodId": "exa", "name": "Exa (zoeken in gewone taal)", "status": "done", "candidateCount": 3},
     ]
     assert len(candidates) == 3
     exa_request = next(r for r in network.requests if r.url.host == "api.exa.ai")
@@ -254,7 +256,7 @@ def test_same_person_from_two_sources_becomes_one_candidate(make_settings, db_ur
     # 3 van X-ray + 4 van Exa (het dubbele Exa-profiel is door de nieuwe link geen dubbel meer), 1 persoon gedeeld.
     assert len(candidates) == 6
     merged = candidates[0]
-    assert [s["source"] for s in merged["sources"]] == ["linkedin-xray", "exa"]
+    assert [s["methodId"] for s in merged["sources"]] == ["linkedin-xray", "exa"]
     assert merged["name"] == "Testpersoon Een"
     assert merged["details"]["Opleiding"] == "Bachelor Bos- en natuurbeheer, Fictieve Hogeschool"
 
@@ -327,6 +329,33 @@ def test_method_that_is_on_but_not_configured_is_refused(make_settings, db_url: 
 
     assert response.status_code == 422
     assert response.json()["invalidParams"] == [{"name": "methodIds", "reason": "zoekmethode nu niet beschikbaar"}]
+
+
+def test_a_user_can_start_a_limited_number_of_searches_per_hour(
+    make_settings, db_url: str, network: FakeNetwork
+) -> None:
+    client = _client(make_settings, db_url, network, searches_per_hour=2)
+    other = _client(make_settings, db_url, network, login_as=OTHER, searches_per_hour=2)
+    try:
+        _start(client)
+        _start(client)
+        refused = client.post(
+            "/api/v1/searches", data={"vacancyText": VACANCY, "region": "nl", "methodIds": ["linkedin-xray"]}
+        )
+        # Een andere gebruiker heeft een eigen grens.
+        _start(other)
+        _wait(client)
+        _wait(other)
+        listed = client.get("/api/v1/searches").json()
+    finally:
+        client.__exit__(None, None, None)
+        other.__exit__(None, None, None)
+
+    assert refused.status_code == 429
+    assert refused.json()["title"].startswith("Te veel zoekopdrachten. Probeer het over ")
+    assert refused.json()["detail"] == "Je kunt max. 2 zoekopdrachten per uur starten."
+    assert 60 <= int(refused.headers["retry-after"]) <= 3600
+    assert len(listed) == 2
 
 
 def test_searches_need_login(make_settings, db_url: str, network: FakeNetwork) -> None:
@@ -409,6 +438,31 @@ def test_decisions_are_saved_counted_once_and_rejected_candidates_are_deleted(cl
     assert client.patch(f"/api/v1/candidates/{third}", json={}).status_code == 422
 
 
+def test_decisions_at_the_same_time_are_counted_once_and_counted_down_correctly(
+    client: TestClient, db_url: str
+) -> None:
+    search_id = _start(client)
+    _wait(client)
+    first, second, third = (c["id"] for c in client.get(f"/api/v1/searches/{search_id}/candidates").json())
+
+    async def at_the_same_time(*changes: tuple[str, str]) -> list[int]:
+        # Twee verzoeken tegelijk in dezelfde app, zoals twee tabbladen die op hetzelfde moment klikken.
+        transport = httpx2.ASGITransport(app=client.app)
+        async with httpx2.AsyncClient(
+            transport=transport, base_url="https://testserver", cookies=client.cookies
+        ) as http:
+            answers = await asyncio.gather(
+                *(http.patch(f"/api/v1/candidates/{cid}", json={"decision": decision}) for cid, decision in changes)
+            )
+        return [answer.status_code for answer in answers]
+
+    assert client.portal.call(at_the_same_time, (first, "approved"), (first, "approved")) == [200, 200]
+    assert client.portal.call(at_the_same_time, (second, "rejected"), (third, "rejected")) == [200, 200]
+
+    assert _stats(db_url) == [(iso_week(datetime.now(UTC)), 3, 1)]
+    assert client.get(f"/api/v1/searches/{search_id}").json()["candidateCount"] == 1
+
+
 # ---------- logs en herstart ----------
 
 
@@ -454,7 +508,8 @@ def test_search_that_was_running_during_a_restart_is_failed(make_settings, db_ur
 
     assert search["status"] == "failed"
     assert search["sources"][0] == {
-        "source": "linkedin-xray",
+        "methodId": "linkedin-xray",
+        "name": "LinkedIn (via zoekmachine)",
         "status": "failed",
         "candidateCount": 0,
         "message": INTERRUPTED,
@@ -575,7 +630,7 @@ def test_failing_source_is_in_the_error_log_with_the_correlation_id(
     [error] = admin.get("/api/v1/admin/errors").json()
 
     assert error["message"] == "LinkedIn (via zoekmachine): Kan SearXNG niet bereiken. Draait de container?"
-    assert error["source"] == "linkedin-xray"
+    assert error["methodId"] == "linkedin-xray"
     # De zoekopdracht liep op de achtergrond, met het correlationId van het verzoek dat hem startte.
     assert error["correlationId"] == started.headers["x-correlation-id"]
 
@@ -590,7 +645,7 @@ def test_unexpected_error_is_in_the_error_log_without_its_text(client: TestClien
     assert response.status_code == 500
     [error] = admin.get("/api/v1/admin/errors").json()
     assert error["message"] == "Onverwachte fout bij GET /api/v1/test/crash (RuntimeError)."
-    assert (error["correlationId"], error["source"]) == (response.headers["x-correlation-id"], None)
+    assert (error["correlationId"], error["methodId"]) == (response.headers["x-correlation-id"], None)
 
 
 def test_model_quality_has_eight_weeks_with_the_decisions_of_this_week(client: TestClient, admin: TestClient) -> None:

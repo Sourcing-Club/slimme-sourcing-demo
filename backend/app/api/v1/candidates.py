@@ -7,7 +7,7 @@ import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 
 from app.api.deps import CurrentUser, DbSession
 from app.api.routing import api_router
@@ -21,13 +21,22 @@ logger = logging.getLogger(__name__)
 router = api_router("/candidates", tag="kandidaten")
 
 
-async def own_candidate(db: DbSession, candidate_id: UUID, user: models.User) -> models.Candidate:
-    """De kandidaat uit een zoekopdracht van deze gebruiker. Anders (of afgewezen en dus weg): 404."""
-    candidate = await db.scalar(
+async def own_candidate(
+    db: DbSession, candidate_id: UUID, user: models.User, *, for_update: bool = False
+) -> models.Candidate:
+    """De kandidaat uit een zoekopdracht van deze gebruiker. Anders (of afgewezen en dus weg): 404.
+
+    Met `for_update` blijft de rij vergrendeld tot de commit: een tweede verzoek op dezelfde kandidaat wacht dan, en
+    ziet daarna het nieuwe besluit (of dat de kandidaat weg is).
+    """
+    query = (
         select(models.Candidate)
         .join(models.Search, models.Search.id == models.Candidate.search_id)
         .where(models.Candidate.id == candidate_id, models.Search.user_id == user.id)
     )
+    if for_update:
+        query = query.with_for_update(of=models.Candidate)
+    candidate = await db.scalar(query)
     if candidate is None:
         raise AppError(404)
     return candidate
@@ -50,9 +59,10 @@ async def update_candidate(candidate_id: UUID, body: CandidateUpdate, user: Curr
     """Goedkeuren, afwijzen en/of de mailtekst opslaan.
 
     Afwijzen verwijdert de kandidaat direct (AOE §5.3); het antwoord laat hem nog één keer zien, met 'rejected'.
-    Het eerste besluit telt mee voor scherm 8 (alleen aantallen per week).
+    Het eerste besluit telt mee voor scherm 8 (alleen aantallen per week). Twee verzoeken tegelijk tellen één keer:
+    de kandidaat is vergrendeld tot de commit.
     """
-    candidate = await own_candidate(db, candidate_id, user)
+    candidate = await own_candidate(db, candidate_id, user, for_update=True)
     sources = await _sources(db, candidate.id)
     now = datetime.now(UTC)
 
@@ -64,10 +74,13 @@ async def update_candidate(candidate_id: UUID, body: CandidateUpdate, user: Curr
         await count_decision(db, body.decision, now)
     if body.decision == "rejected":
         answer = to_schema(candidate, sources, decision="rejected")
-        search = await db.get(models.Search, candidate.search_id)
         await db.delete(candidate)
-        if search is not None:
-            search.candidate_count = max(0, search.candidate_count - 1)
+        # In de database zelf aftellen: twee afwijzingen tegelijk in dezelfde zoekopdracht tellen dan allebei.
+        await db.execute(
+            update(models.Search)
+            .where(models.Search.id == candidate.search_id)
+            .values(candidate_count=func.greatest(models.Search.candidate_count - 1, 0))
+        )
         await db.commit()
         _log(user, candidate_id, "rejected")
         return answer
