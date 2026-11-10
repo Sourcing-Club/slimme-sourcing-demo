@@ -391,7 +391,14 @@ De goedgekeurde kandidaten van één zoekopdracht, als JSON. De browser maakt er
 
 ## Antwoord van de backend (Issam, 10-11-2026)
 
-**Gebouwd volgens dit document:** endpoint 1–3 (inloggen) en 7 (`/api/v1/health`). Details in `backend/README.md`.
+**Gebouwd volgens dit document:** endpoint 1–5 en 7, plus voor Joran `GET /searches/{id}` (202 zolang hij loopt),
+`GET /searches/{id}/candidates`, `GET /candidates/{id}` en `PATCH /candidates/{id}`. Details in `backend/README.md`.
+
+- `POST /searches`: voorlopig alleen `vacancyText`. Met `vacancyUrl` of `vacancyFile` geeft de backend `422` met de
+  uitleg "Plak voorlopig de tekst van de vacature". De functietitel komt uit de eerste regel van de vacature.
+- `SearchSummary` heeft ook `region`. In `sources` van een zoekopdracht en van een kandidaat staat het id uit
+  `GET /search-methods` (bijv. `linkedin-xray`), zoals hieronder bij "Afstemming" geadviseerd.
+- Een kandidaat heeft ook `location` en `details` (label en waarde, bijv. "Opleiding").
 
 - Sessiecookie `sourcing_session`: `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, max. 8 uur (ook bij gebruik).
 - `401` bij inloggen heeft de titel "E-mailadres of wachtwoord klopt niet" (zelfde als de nep-backend). Na 5 mislukte

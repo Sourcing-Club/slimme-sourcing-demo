@@ -45,6 +45,9 @@ class _FakeSource(Source):
     def unavailable_reason(self, settings: Settings) -> str | None:
         return None
 
+    def options_for_vacancy(self, job_title: str, region: str) -> _Options:
+        return _Options(term=job_title)
+
     async def search(self, options: _Options, context: SearchContext) -> SourceResult:
         self.calls += 1
         if self._error:

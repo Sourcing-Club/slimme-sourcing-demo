@@ -88,7 +88,7 @@ def database_url() -> str:
 
 @pytest.fixture
 def migrated_database_url(database_url: str) -> str:
-    """De testdatabase op de nieuwste migratie, met lege tabellen voor gebruikers en sessies."""
+    """De testdatabase op de nieuwste migratie, met lege tabellen."""
     url = make_url(database_url).set(drivername=DB_DRIVER)
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.attributes["database_url"] = url
@@ -96,7 +96,9 @@ def migrated_database_url(database_url: str) -> str:
     command.upgrade(config, "head")
     engine = create_engine(url)
     with engine.begin() as connection:
-        connection.execute(text("DELETE FROM sessions"))
+        # Gebruikers weg = ook hun sessies, zoekopdrachten en kandidaten (ON DELETE CASCADE).
         connection.execute(text("DELETE FROM users"))
+        connection.execute(text("DELETE FROM source_cache"))
+        connection.execute(text("DELETE FROM decision_stats"))
     engine.dispose()
     return url.render_as_string(hide_password=False)

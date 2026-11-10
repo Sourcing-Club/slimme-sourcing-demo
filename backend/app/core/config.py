@@ -63,6 +63,13 @@ class Settings(BaseSettings):
     cache_ttl_days: int = Field(default=7, ge=0, le=28)
     # Na een blokkade (bijv. te veel verzoeken) blijft een zoekdienst zo lang dicht.
     source_cooldown_minutes: int = Field(default=15, ge=1, le=24 * 60)
+    # Zo lang mag één bron over een zoekopdracht doen. Een hele zoekopdracht hoort binnen 5 minuten klaar te zijn.
+    source_timeout_seconds: int = Field(default=240, ge=10, le=600)
+
+    # Bewaartermijnen (AOE §5.2; nog af te stemmen met de privacy officer, #165). Een afgewezen kandidaat wordt
+    # direct verwijderd; de rest ruimt de backend elk uur op.
+    retention_search_days: int = Field(default=30, ge=1, le=30)
+    retention_candidate_days: int = Field(default=28, ge=1, le=28)
 
     # Inloggen (#156). Een sessie duurt max. 8 uur (AOE §5.2).
     session_max_hours: int = Field(default=8, ge=1, le=8)

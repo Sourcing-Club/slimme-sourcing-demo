@@ -4,10 +4,13 @@ Starten vanuit backend/:  uvicorn app.main:create_app --factory --reload
 De instellingen komen uit .env (zie backend/README.md).
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
+from datetime import timedelta
 
+import httpx2
 from fastapi import FastAPI
 
 from app import __version__
@@ -19,19 +22,54 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.db.session import build_engine, build_session_factory
 from app.services.auth import LoginThrottle
+from app.services.cache import SourceCache
+from app.services.http import build_http_client
+from app.services.rate_limit import RateLimiters
+from app.services.retention import retention_loop
+from app.services.searches import SearchJobs, SearchRuntime, recover_interrupted
 from app.sources import unknown_source_ids
+from app.sources.base import SearchContext
 
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    yield
+    state = app.state
+    async with build_http_client(transport=state.http_transport) as http:
+        state.search_runtime = SearchRuntime(
+            settings=state.settings,
+            session_factory=state.session_factory,
+            context=SearchContext(settings=state.settings, http=http, limiters=state.rate_limiters),
+            cache=SourceCache(state.session_factory, timedelta(days=state.settings.cache_ttl_days)),
+            jobs=SearchJobs(),
+        )
+        try:
+            await recover_interrupted(state.session_factory)
+        except Exception as exc:  # database (nog) niet bereikbaar: de backend start toch, /health meldt het
+            logger.warning(
+                "Onderbroken zoekopdrachten nakijken lukte niet",
+                extra={"fields": {"event": "search.recover_failed", "errorType": type(exc).__name__}},
+            )
+        retention = asyncio.create_task(retention_loop(state.session_factory))
+        try:
+            yield
+        finally:
+            retention.cancel()
+            with suppress(asyncio.CancelledError):
+                await retention
+            await state.search_runtime.jobs.stop()
     # Bij afsluiten de databaseverbindingen netjes sluiten.
-    await app.state.db_engine.dispose()
+    await state.db_engine.dispose()
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    transport: httpx2.AsyncBaseTransport | None = None,
+    rate_limiters: RateLimiters | None = None,
+) -> FastAPI:
+    """Maakt de app. `transport` en `rate_limiters` zijn alleen voor tests (nep-netwerk en nep-tijd)."""
     settings = settings or get_settings()
     configure_logging(settings.log_level)
     for source_id in unknown_source_ids(settings):
@@ -53,6 +91,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db_engine = build_engine(settings)
     app.state.session_factory = build_session_factory(app.state.db_engine)
     app.state.login_throttle = LoginThrottle(settings.login_max_attempts, settings.login_window_minutes * 60)
+    # Eén limiet per externe dienst voor alle gebruikers samen (services/rate_limit.py).
+    app.state.rate_limiters = rate_limiters or RateLimiters()
+    app.state.http_transport = transport
 
     register_exception_handlers(app)
     # De laatst toegevoegde middleware draait als eerste: eerst het correlationId, dan de CSRF-controle

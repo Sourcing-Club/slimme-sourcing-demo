@@ -7,9 +7,10 @@ Plan en stappen: [docs/plannen/issam-zoekbackend.md](../docs/plannen/issam-zoekb
 Er staan nu:
 - stap 1: het skelet (`/health`, foutafhandeling, logging, PostgreSQL, Docker Compose en de pipeline);
 - stap 2 en 3: de bronnen LinkedIn X-ray en Exa, met gedeelde limiet, cache en `GET /api/v1/search-methods`;
-- stap 4: inloggen en rechten (`/api/v1/auth/...`, rollen recruiter en beheerder, `GET /api/v1/health`).
+- stap 4: inloggen en rechten (`/api/v1/auth/...`, rollen recruiter en beheerder, `GET /api/v1/health`);
+- stap 5 (deel 1): zoekopdrachten starten en volgen, kandidaten, besluiten en opruimen.
 
-Zoekopdrachten starten, kandidaten en export komen in stap 5 (zie `docs/backend-contract.md`).
+Export, exportlog, foutenlog en de beheer-endpoints komen in deel 2 van stap 5 (zie `docs/backend-contract.md`).
 
 ## Starten met Docker Compose
 
@@ -108,6 +109,33 @@ Volgens `docs/backend-contract.md` (endpoint 1–3) en de featurekaart van scher
   `Sec-Fetch-Site`) krijgt `403`. Toegestane herkomst: `ALLOWED_ORIGINS`. Alleen JSON waar mogelijk; `POST /searches`
   stuurt een bestand en valt daarom onder de herkomstcontrole.
 - **Logs:** wel `userId` en rol bij inloggen, nooit het e-mailadres of wachtwoord.
+
+## Zoekopdrachten en kandidaten (#164)
+
+Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van scherm 4–6 (branch `feat/160-beoordelen`).
+
+| Endpoint | Wat |
+|---|---|
+| `GET /api/v1/searches` | De eigen zoekopdrachten, nieuwste eerst |
+| `POST /api/v1/searches` | Formulier (multipart): `vacancyText`, `region` (`nl`/`eu`), `methodIds` (één of meer). `202` met `{id}`; de zoekopdracht loopt op de achtergrond |
+| `GET /api/v1/searches/{id}` | Status, met per zoekmethode `status`, `candidateCount` en een Nederlandse `message`. `202` zolang hij loopt, daarna `200` |
+| `GET /api/v1/searches/{id}/candidates` | De kandidaten die nog niet zijn afgewezen |
+| `GET /api/v1/candidates/{id}` | Eén kandidaat |
+| `PATCH /api/v1/candidates/{id}` | `{decision?: "approved" \| "rejected", mailDraft?}`. Afwijzen verwijdert de kandidaat direct |
+
+- **Van vacature naar zoekterm:** de eerste regel van de vacature is de titel; zonder tekst tussen haakjes en zonder
+  wat na ` - ` of ` bij ` komt, wordt dat de functietitel waarop elke bron zoekt (`options_for_vacancy()` per bron).
+  De vacaturetekst zelf bewaren we niet. Een link of bestand kan de backend nog niet lezen (`422` met uitleg).
+- **Uitvoeren:** alle gekozen bronnen tegelijk, elk met `SOURCE_TIMEOUT_SECONDS`. Een bron die faalt krijgt `failed`
+  en een melding; de andere resultaten blijven. Alleen als alle bronnen falen, is de zoekopdracht `failed`.
+- **Samenvoegen** op de profiellink (bij LinkedIn de slug), nooit op naam (`services/merge.py`).
+- **Geen AI-score:** `score`, `explanation`, `summary` en `mailDraft` zijn `null`, `requirements` is `[]`.
+  Extra velden: `location` en `details` (bijv. opleiding uit Exa).
+- **Toegang:** een zoekopdracht of kandidaat van een ander geeft `404`.
+- **Besluiten tellen:** het eerste besluit over een kandidaat telt mee per ISO-week in Nederlandse tijd (tabel
+  `decision_stats`, alleen aantallen) voor `GET /admin/model-quality`.
+- **Opruimen:** elk uur zoekopdrachten na `RETENTION_SEARCH_DAYS` (30), kandidaten na `RETENTION_CANDIDATE_DAYS` (28),
+  verlopen cache en sessies. Zoekopdrachten die liepen tijdens een herstart, staan na het opstarten op `failed`.
 
 ## Bronnen
 

@@ -1,0 +1,447 @@
+"""De hele flow tegen een echte PostgreSQL: zoekopdracht starten, status opvragen, kandidaten en besluiten.
+
+De bronnen praten met een nep-netwerk dat de verzonnen voorbeeldantwoorden uit tests/fixtures/ geeft, en de limiet
+gebruikt nep-tijd. Er gaat dus niets naar internet.
+"""
+
+import asyncio
+import copy
+import json
+import logging
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+
+import httpx2
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, insert, select
+
+from app.core.logging import JsonFormatter
+from app.core.security import hash_password
+from app.db import models
+from app.main import create_app
+from app.services.candidates import iso_week
+from app.services.rate_limit import RateLimiters
+from app.services.searches import INTERRUPTED
+from tests.helpers import FakeTime, fixture_json
+
+pytestmark = pytest.mark.db
+
+PASSWORD = "test-wachtwoord"
+RECRUITER = "recruiter@example.org"
+OTHER = "ander@example.org"
+# Verzonnen vacature. De functietitel staat op de eerste regel.
+VACANCY = "Vacature: Inspecteur natuur (36 uur) - Provincie Voorbeeld\n\nWij zoeken een inspecteur natuur (verzonnen)."
+
+
+class FakeNetwork:
+    """Nep-internet: SearXNG geeft de voorbeeldpagina's, Exa het voorbeeldantwoord."""
+
+    def __init__(self) -> None:
+        self.requests: list[httpx2.Request] = []
+        self.searxng_down = False
+        self.exa_answer = fixture_json("exa_search.json")
+        # Als dit gezet is, wacht elk verzoek tot de test het vrijgeeft (zo zie je 'running').
+        self.release: asyncio.Event | None = None
+        self._pages = {1: fixture_json("searxng_page1.json"), 2: fixture_json("searxng_page2.json")}
+
+    async def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        if self.release is not None:
+            await self.release.wait()
+        if request.url.host == "searxng.test":
+            if self.searxng_down:
+                raise httpx2.ConnectError("verbinding geweigerd", request=request)
+            page = int(request.url.params["pageno"])
+            return httpx2.Response(200, json=self._pages.get(page, self._pages[2]))
+        if request.url.host == "api.exa.ai":
+            return httpx2.Response(200, json=self.exa_answer)
+        return httpx2.Response(404)
+
+
+@pytest.fixture
+def db_url(migrated_database_url: str) -> str:
+    engine = create_engine(migrated_database_url)
+    with engine.begin() as connection:
+        for email in (RECRUITER, OTHER):
+            connection.execute(
+                insert(models.User).values(email=email, password_hash=hash_password(PASSWORD), role="recruiter")
+            )
+    engine.dispose()
+    return migrated_database_url
+
+
+@pytest.fixture
+def network() -> FakeNetwork:
+    return FakeNetwork()
+
+
+def _client(make_settings, db_url: str, network: FakeNetwork, login_as: str | None = RECRUITER, **overrides):
+    settings = make_settings(database_url=db_url, searxng_url="http://searxng.test:8080", cache_ttl_days=0, **overrides)
+    time = FakeTime()
+    app = create_app(
+        settings,
+        transport=httpx2.MockTransport(network),
+        rate_limiters=RateLimiters(clock=time.clock, sleep=time.sleep),
+    )
+    client = TestClient(app, base_url="https://testserver")
+    client.__enter__()
+    if login_as:
+        assert client.post("/api/v1/auth/login", json={"email": login_as, "password": PASSWORD}).status_code == 200
+    return client
+
+
+@pytest.fixture
+def client(make_settings, db_url: str, network: FakeNetwork) -> Iterator[TestClient]:
+    test_client = _client(make_settings, db_url, network)
+    yield test_client
+    test_client.__exit__(None, None, None)
+
+
+def _start(client: TestClient, methods: tuple[str, ...] = ("linkedin-xray",), region: str = "nl") -> str:
+    response = client.post(
+        "/api/v1/searches", data={"vacancyText": VACANCY, "region": region, "methodIds": list(methods)}
+    )
+    assert response.status_code == 202, response.text
+    return response.json()["id"]
+
+
+def _wait(client: TestClient) -> None:
+    """Wacht tot alle zoekopdrachten op de achtergrond klaar zijn."""
+    client.portal.call(client.app.state.search_runtime.jobs.wait)
+
+
+def _sql(db_url: str, statement) -> list:
+    engine = create_engine(db_url)
+    with engine.begin() as connection:
+        result = connection.execute(statement)
+        rows = result.all() if result.returns_rows else []
+    engine.dispose()
+    return rows
+
+
+# ---------- starten, status en kandidaten ----------
+
+
+def test_search_runs_in_the_background_and_gives_candidates(client: TestClient, network: FakeNetwork) -> None:
+    search_id = _start(client)
+    _wait(client)
+
+    response = client.get(f"/api/v1/searches/{search_id}")
+    assert response.status_code == 200
+    search = response.json()
+    assert (search["status"], search["region"], search["candidateCount"]) == ("done", "nl", 3)
+    # De titel komt uit de eerste regel; de vacaturetekst zelf bewaart de backend niet.
+    assert search["vacancyTitle"] == "Inspecteur natuur (36 uur) - Provincie Voorbeeld"
+    assert search["sources"] == [
+        {
+            "source": "linkedin-xray",
+            "status": "done",
+            "candidateCount": 3,
+            "message": "Zoekmachine Bing werkte niet (te veel verzoeken). Probeer het over een uur opnieuw.",
+        }
+    ]
+    # De functietitel uit de vacature werd de zoekterm.
+    query = network.requests[0].url.params["q"]
+    assert query.startswith('"Inspecteur natuur" ') and query.endswith("site:nl.linkedin.com/in")
+
+    [summary] = client.get("/api/v1/searches").json()
+    assert summary["id"] == search_id
+    created, expires = (datetime.fromisoformat(summary[k]) for k in ("createdAt", "expiresAt"))
+    assert expires - created == timedelta(days=30)
+
+    candidates = client.get(f"/api/v1/searches/{search_id}/candidates").json()
+    assert [c["name"] for c in candidates] == ["Testpersoon Een", "Voorbeeld Twee", "Fictief Drie"]
+    first = candidates[0]
+    assert (first["headline"], first["country"], first["location"], first["decision"]) == (
+        "Inspecteur natuur bij Provincie Voorbeeld",
+        "Nederland",
+        "Utrecht",
+        "open",
+    )
+    # Geen AI in deze backend: geen score, uitleg, eisen of mailvoorstel.
+    assert (first["score"], first["explanation"], first["summary"], first["requirements"], first["mailDraft"]) == (
+        None,
+        None,
+        None,
+        [],
+        None,
+    )
+    assert [(s["source"], s["label"], s["url"]) for s in first["sources"]] == [
+        ("linkedin-xray", "LinkedIn-profiel", "https://nl.linkedin.com/in/fictief-testprofiel-1")
+    ]
+    assert client.get(f"/api/v1/candidates/{first['id']}").json() == first
+
+
+def test_running_search_answers_202_until_it_is_done(client: TestClient, network: FakeNetwork) -> None:
+    network.release = asyncio.Event()
+    search_id = _start(client)
+
+    running = client.get(f"/api/v1/searches/{search_id}")
+    assert running.status_code == 202
+    assert (running.json()["status"], running.json()["sources"][0]["status"]) == ("running", "running")
+    assert client.get("/api/v1/searches").json()[0]["status"] == "running"
+
+    client.portal.call(network.release.set)
+    _wait(client)
+    assert client.get(f"/api/v1/searches/{search_id}").status_code == 200
+
+
+def test_failing_source_keeps_the_results_of_the_other(make_settings, db_url: str, network: FakeNetwork) -> None:
+    network.searxng_down = True
+    client = _client(make_settings, db_url, network, enabled_sources=["linkedin-xray", "exa"], exa_key="nep-sleutel")
+    try:
+        search_id = _start(client, ("linkedin-xray", "exa"))
+        _wait(client)
+        search = client.get(f"/api/v1/searches/{search_id}").json()
+        candidates = client.get(f"/api/v1/searches/{search_id}/candidates").json()
+    finally:
+        client.__exit__(None, None, None)
+
+    assert search["status"] == "done"
+    assert search["sources"] == [
+        {
+            "source": "linkedin-xray",
+            "status": "failed",
+            "candidateCount": 0,
+            "message": "Kan SearXNG niet bereiken. Draait de container?",
+        },
+        {"source": "exa", "status": "done", "candidateCount": 3, "message": None},
+    ]
+    assert len(candidates) == 3
+    exa_request = next(r for r in network.requests if r.url.host == "api.exa.ai")
+    assert json.loads(exa_request.content)["query"] == "Inspecteur natuur die werkt in Nederland"
+
+
+def test_search_fails_when_every_source_fails(client: TestClient, network: FakeNetwork) -> None:
+    network.searxng_down = True
+    search_id = _start(client)
+    _wait(client)
+
+    search = client.get(f"/api/v1/searches/{search_id}").json()
+
+    assert (search["status"], search["candidateCount"], search["sources"][0]["status"]) == ("failed", 0, "failed")
+    assert client.get(f"/api/v1/searches/{search_id}/candidates").json() == []
+
+
+def test_same_person_from_two_sources_becomes_one_candidate(make_settings, db_url: str, network: FakeNetwork) -> None:
+    # Exa vindt het eerste X-ray-profiel ook (andere schrijfwijze van de link).
+    network.exa_answer = copy.deepcopy(network.exa_answer)
+    network.exa_answer["results"][0]["url"] = "https://www.linkedin.com/in/Fictief-Testprofiel-1?trk=exa"
+    client = _client(make_settings, db_url, network, enabled_sources=["linkedin-xray", "exa"], exa_key="nep-sleutel")
+    try:
+        search_id = _start(client, ("linkedin-xray", "exa"))
+        _wait(client)
+        candidates = client.get(f"/api/v1/searches/{search_id}/candidates").json()
+    finally:
+        client.__exit__(None, None, None)
+
+    # 3 van X-ray + 4 van Exa (het dubbele Exa-profiel is door de nieuwe link geen dubbel meer), 1 persoon gedeeld.
+    assert len(candidates) == 6
+    merged = candidates[0]
+    assert [s["source"] for s in merged["sources"]] == ["linkedin-xray", "exa"]
+    assert merged["name"] == "Testpersoon Een"
+    assert merged["details"]["Opleiding"] == "Bachelor Bos- en natuurbeheer, Fictieve Hogeschool"
+
+
+# ---------- invoer en toegang ----------
+
+
+@pytest.mark.parametrize(
+    ("data", "files", "expected"),
+    [
+        ({"region": "nl", "methodIds": ["linkedin-xray"]}, None, "Vul precies één"),
+        (
+            {
+                "vacancyText": VACANCY,
+                "vacancyUrl": "https://werkenbij.example/1",
+                "region": "nl",
+                "methodIds": ["linkedin-xray"],
+            },
+            None,
+            "Vul precies één",
+        ),
+        (
+            {"vacancyUrl": "https://werkenbij.example/1", "region": "nl", "methodIds": ["linkedin-xray"]},
+            None,
+            "Plak voorlopig",
+        ),
+        (
+            {"region": "nl", "methodIds": ["linkedin-xray"]},
+            {"vacancyFile": ("vacature.pdf", b"%PDF-1.7 verzonnen", "application/pdf")},
+            "Plak voorlopig",
+        ),
+        ({"vacancyText": "x", "region": "nl", "methodIds": ["linkedin-xray"]}, None, "functietitel op de eerste regel"),
+        ({"vacancyText": VACANCY, "region": "nl", "methodIds": ["bestaat-niet"]}, None, "Onbekende zoekmethode"),
+    ],
+)
+def test_invalid_search_is_refused_with_a_dutch_message(
+    client: TestClient, data: dict, files: dict | None, expected: str
+) -> None:
+    response = client.post("/api/v1/searches", data=data, files=files)
+
+    assert response.status_code == 422
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert expected in response.json()["detail"]
+    assert client.get("/api/v1/searches").json() == []
+
+
+@pytest.mark.parametrize(
+    ("data", "param"),
+    [
+        ({"vacancyText": VACANCY, "region": "nl"}, {"name": "methodIds", "reason": "verplicht"}),
+        (
+            {"vacancyText": VACANCY, "region": "us", "methodIds": ["linkedin-xray"]},
+            {"name": "region", "reason": "geen geldige keuze"},
+        ),
+    ],
+)
+def test_missing_or_invalid_fields_are_named(client: TestClient, data: dict, param: dict) -> None:
+    response = client.post("/api/v1/searches", data=data)
+
+    assert response.status_code == 422
+    assert param in response.json()["invalidParams"]
+
+
+def test_method_that_is_on_but_not_configured_is_refused(make_settings, db_url: str, network: FakeNetwork) -> None:
+    client = _client(make_settings, db_url, network, enabled_sources=["linkedin-xray", "exa"])
+    try:
+        response = client.post("/api/v1/searches", data={"vacancyText": VACANCY, "region": "nl", "methodIds": ["exa"]})
+    finally:
+        client.__exit__(None, None, None)
+
+    assert response.status_code == 422
+    assert response.json()["invalidParams"] == [{"name": "methodIds", "reason": "zoekmethode nu niet beschikbaar"}]
+
+
+def test_searches_need_login(make_settings, db_url: str, network: FakeNetwork) -> None:
+    client = _client(make_settings, db_url, network, login_as=None)
+    try:
+        started = client.post(
+            "/api/v1/searches", data={"vacancyText": VACANCY, "region": "nl", "methodIds": ["linkedin-xray"]}
+        )
+        listed = client.get("/api/v1/searches")
+    finally:
+        client.__exit__(None, None, None)
+
+    assert (started.status_code, listed.status_code) == (401, 401)
+
+
+def test_someone_else_cannot_see_or_change_your_search(
+    client: TestClient, make_settings, db_url: str, network: FakeNetwork
+) -> None:
+    search_id = _start(client)
+    _wait(client)
+    candidate_id = client.get(f"/api/v1/searches/{search_id}/candidates").json()[0]["id"]
+
+    other = _client(make_settings, db_url, network, login_as=OTHER)
+    try:
+        answers = [
+            other.get(f"/api/v1/searches/{search_id}").status_code,
+            other.get(f"/api/v1/searches/{search_id}/candidates").status_code,
+            other.get(f"/api/v1/candidates/{candidate_id}").status_code,
+            other.patch(f"/api/v1/candidates/{candidate_id}", json={"decision": "approved"}).status_code,
+        ]
+        listed = other.get("/api/v1/searches").json()
+    finally:
+        other.__exit__(None, None, None)
+
+    assert answers == [404, 404, 404, 404]
+    assert listed == []
+    assert client.get(f"/api/v1/candidates/{candidate_id}").json()["decision"] == "open"
+
+
+# ---------- besluiten ----------
+
+
+def _stats(db_url: str) -> list[tuple[str, int, int]]:
+    rows = _sql(
+        db_url, select(models.DecisionStat.week, models.DecisionStat.reviewed_count, models.DecisionStat.approved_count)
+    )
+    return [tuple(row) for row in rows]
+
+
+def test_decisions_are_saved_counted_once_and_rejected_candidates_are_deleted(client: TestClient, db_url: str) -> None:
+    search_id = _start(client)
+    _wait(client)
+    first, second, third = (c["id"] for c in client.get(f"/api/v1/searches/{search_id}/candidates").json())
+    week = iso_week(datetime.now(UTC))
+
+    approved = client.patch(f"/api/v1/candidates/{first}", json={"decision": "approved"})
+    again = client.patch(f"/api/v1/candidates/{first}", json={"decision": "approved"})
+    assert (approved.status_code, approved.json()["decision"], again.json()["decision"]) == (
+        200,
+        "approved",
+        "approved",
+    )
+    assert _stats(db_url) == [(week, 1, 1)]
+
+    rejected = client.patch(f"/api/v1/candidates/{second}", json={"decision": "rejected"})
+    assert (rejected.status_code, rejected.json()["decision"]) == (200, "rejected")
+    assert client.get(f"/api/v1/candidates/{second}").status_code == 404
+    assert [c["id"] for c in client.get(f"/api/v1/searches/{search_id}/candidates").json()] == [first, third]
+    assert client.get(f"/api/v1/searches/{search_id}").json()["candidateCount"] == 2
+    assert _sql(db_url, select(models.Candidate.id).where(models.Candidate.id == uuid.UUID(second))) == []
+    assert _stats(db_url) == [(week, 2, 1)]
+
+    mail = client.patch(f"/api/v1/candidates/{third}", json={"mailDraft": "Beste kandidaat, (verzonnen tekst)"})
+    assert (mail.json()["mailDraft"], mail.json()["mailDraftEditedByUser"], mail.json()["decision"]) == (
+        "Beste kandidaat, (verzonnen tekst)",
+        True,
+        "open",
+    )
+    assert _stats(db_url) == [(week, 2, 1)]
+    assert client.patch(f"/api/v1/candidates/{third}", json={}).status_code == 422
+
+
+# ---------- logs en herstart ----------
+
+
+def test_logs_contain_no_vacancy_or_candidate_data(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+
+    search_id = _start(client)
+    _wait(client)
+    first = client.get(f"/api/v1/searches/{search_id}/candidates").json()[0]["id"]
+    client.patch(f"/api/v1/candidates/{first}", json={"decision": "rejected"})
+
+    lines = [JsonFormatter().format(record) for record in caplog.records]
+    events = {json.loads(line).get("event") for line in lines}
+    assert {"search.started", "source.search", "search.finished", "candidate.decided"} <= events
+    for forbidden in ("Provincie Voorbeeld", "Testpersoon", "fictief-testprofiel", "Inspecteur natuur"):
+        assert not any(forbidden in line for line in lines), forbidden
+
+
+def test_search_that_was_running_during_a_restart_is_failed(make_settings, db_url: str, network: FakeNetwork) -> None:
+    [(user_id,)] = _sql(db_url, select(models.User.id).where(models.User.email == RECRUITER))
+    search_id = uuid.uuid4()
+    now = datetime.now(UTC)
+    _sql(
+        db_url,
+        insert(models.Search).values(
+            id=search_id,
+            user_id=user_id,
+            vacancy_title="Verzonnen vacature",
+            region="nl",
+            status="running",
+            candidate_count=0,
+            created_at=now,
+            expires_at=now + timedelta(days=30),
+        ),
+    )
+    _sql(db_url, insert(models.SearchSource).values(search_id=search_id, source_id="linkedin-xray", status="running"))
+
+    client = _client(make_settings, db_url, network)  # opstarten = onderbroken zoekopdrachten nakijken
+    try:
+        search = client.get(f"/api/v1/searches/{search_id}").json()
+    finally:
+        client.__exit__(None, None, None)
+
+    assert search["status"] == "failed"
+    assert search["sources"][0] == {
+        "source": "linkedin-xray",
+        "status": "failed",
+        "candidateCount": 0,
+        "message": INTERRUPTED,
+    }
