@@ -14,23 +14,25 @@ Team: Joran Floor, Levi Janssen, Issam Amarnis · Praktijkbegeleider: Theo Buddi
 
 ## Lokaal draaien
 
-Frontend:
-
-```bash
-cd frontend
-npm install
-npm run dev               # http://localhost:3000
-```
-
-Backend met PostgreSQL en SearXNG (Docker Compose):
+De hele app (frontend, backend, PostgreSQL en SearXNG) met Docker Compose:
 
 ```bash
 cp .env.example .env      # vul POSTGRES_PASSWORD en SEARXNG_SECRET in
 docker compose up -d --build
 ```
 
-De backend draait dan op http://localhost:8000 (OpenAPI op `/docs`). Meer in [backend/README.md](backend/README.md).
-Nog niet in Docker Compose: de frontend en de uitrol (#184, Levi en Issam), en Prometheus en Grafana (#173, Issam).
+De app draait dan op http://localhost:3000, de backend op http://localhost:8000 (OpenAPI op `/docs`).
+De frontend stuurt `/api/v1` door naar de backend ([frontend/proxy.ts](frontend/proxy.ts)). Meer in [backend/README.md](backend/README.md).
+Nog niet in Docker Compose: Prometheus en Grafana (#173, Issam).
+
+Aan de frontend werken (direct herladen bij een wijziging): start alleen de backend in Docker, en de frontend met npm.
+
+```bash
+docker compose up -d backend
+cd frontend
+npm install
+npm run dev               # http://localhost:3000, /api/v1 gaat naar http://localhost:8000
+```
 
 ## Pipeline
 

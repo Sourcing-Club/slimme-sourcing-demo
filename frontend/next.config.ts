@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Klein Docker-image: alleen de bestanden die de server nodig heeft (frontend/Dockerfile).
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   // Alleen pagina's met een eigen `instant`-instelling controleren. Afgeschermde pagina's (AuthGuard)
