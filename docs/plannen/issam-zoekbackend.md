@@ -103,9 +103,10 @@ Later: import van de CSV uit de LinkedIn-bladwijzer, Tavily en Linkup.
 getest: hij staat uit tot #165, en een test kost tegoed.
 
 **Stand 10-11-2026:** de frontend van scherm 1, 2, 3 en 8 is klaar; het contract staat in `docs/backend-contract.md`.
-Stap 4 (inloggen en rechten, plus `GET /api/v1/health` voor de beheerder) is gebouwd. Stap 5 volgt het contract:
-eerst zoekopdrachten, kandidaten en besluiten (met tellen per week), daarna export, exportlog, foutenlog, de
-beheer-endpoints en `state` bij `GET /search-methods`.
+Stap 4 (inloggen en rechten, plus `GET /api/v1/health` voor de beheerder) is gebouwd, en deel 1 van stap 5:
+zoekopdrachten starten en volgen, kandidaten, besluiten (met tellen per week) en opruimen. Deel 2: export (JSON en
+CSV), exportlog, foutenlog, de beheer-endpoints en `state` bij `GET /search-methods`. Live via SearXNG gaven
+DuckDuckGo en Bing op 10-11 allebei niets (blokkade); de backend zette de bron toen netjes 15 minuten dicht.
 
 ## 5. Niet bouwen
 

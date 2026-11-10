@@ -1,0 +1,241 @@
+"""Een zoekopdracht uitvoeren: alle gekozen bronnen tegelijk, elk met een eigen time-out, en daarna samenvoegen.
+
+Valt een bron uit, dan blijven de resultaten van de andere zichtbaar, met een melding bij die bron (AOE §3.2).
+De zoekopdracht loopt op de achtergrond in het backendproces; de frontend vraagt de status op (202 + pollen).
+"""
+
+import asyncio
+import logging
+import time
+import uuid
+from collections.abc import Coroutine
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.config import Settings
+from app.core.text import minutes_text
+from app.db import models
+from app.services.cache import SourceCache
+from app.services.merge import MergedProfile, country_of, merge_results
+from app.services.source_runner import run_source
+from app.sources.base import SearchContext, Source, SourceError, SourceOptions, SourceResult
+
+logger = logging.getLogger(__name__)
+
+INTERRUPTED = "Onderbroken: de backend is opnieuw gestart. Start de zoekopdracht opnieuw."
+UNEXPECTED = "Er ging iets mis bij deze zoekmethode."
+
+
+class SearchJobs:
+    """Zoekopdrachten die op de achtergrond lopen, in dit proces."""
+
+    def __init__(self) -> None:
+        self._tasks: set[asyncio.Task[None]] = set()
+
+    def start(self, coroutine: Coroutine[Any, Any, None]) -> None:
+        # create_task neemt de context mee, dus ook het correlationId van het verzoek dat hem startte.
+        task = asyncio.create_task(coroutine)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def wait(self) -> None:
+        """Wacht tot alles klaar is (voor tests)."""
+        while self._tasks:
+            await asyncio.gather(*list(self._tasks), return_exceptions=True)
+
+    async def stop(self) -> None:
+        """Bij afsluiten: lopende zoekopdrachten afbreken. Bij de volgende start staan ze op 'failed'."""
+        for task in list(self._tasks):
+            task.cancel()
+        await asyncio.gather(*list(self._tasks), return_exceptions=True)
+
+
+@dataclass
+class SearchRuntime:
+    """Alles wat een zoekopdracht op de achtergrond nodig heeft. Eén exemplaar per proces (app.state)."""
+
+    settings: Settings
+    session_factory: async_sessionmaker[AsyncSession]
+    context: SearchContext
+    cache: SourceCache | None
+    jobs: SearchJobs
+
+
+@dataclass(frozen=True)
+class SourcePlan:
+    source: Source
+    options: SourceOptions
+
+
+async def start_search(
+    runtime: SearchRuntime,
+    db: AsyncSession,
+    user: models.User,
+    vacancy_title: str,
+    region: str,
+    plans: list[SourcePlan],
+) -> models.Search:
+    """Slaat de zoekopdracht op (status 'running', per bron ook) en start hem op de achtergrond."""
+    now = datetime.now(UTC)
+    search = models.Search(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        vacancy_title=vacancy_title,
+        region=region,
+        status="running",
+        candidate_count=0,
+        created_at=now,
+        expires_at=now + timedelta(days=runtime.settings.retention_search_days),
+    )
+    db.add(search)
+    for position, plan in enumerate(plans):
+        db.add(models.SearchSource(search_id=search.id, source_id=plan.source.id, position=position, status="running"))
+    await db.commit()
+    logger.info(
+        "Zoekopdracht gestart",
+        extra={
+            "fields": {
+                "event": "search.started",
+                "searchId": str(search.id),
+                "userId": str(user.id),
+                "region": region,
+                "methodIds": [plan.source.id for plan in plans],
+            }
+        },
+    )
+    runtime.jobs.start(execute_search(runtime, search.id, plans))
+    return search
+
+
+async def execute_search(runtime: SearchRuntime, search_id: uuid.UUID, plans: list[SourcePlan]) -> None:
+    started = time.perf_counter()
+    try:
+        outcomes = await asyncio.gather(*(_run_plan(runtime, search_id, plan) for plan in plans))
+        found = [(plan.source.id, result) for plan, result in zip(plans, outcomes, strict=True) if result is not None]
+        status, count = await _store_candidates(runtime, search_id, merge_results(found), succeeded=bool(found))
+    except Exception:
+        logger.exception("Zoekopdracht mislukt", extra={"fields": {"event": "search.unhandled_error"}})
+        status, count = await _mark_failed(runtime, search_id), 0
+    logger.info(
+        "Zoekopdracht klaar",
+        extra={
+            "fields": {
+                "event": "search.finished",
+                "searchId": str(search_id),
+                "status": status,
+                "candidateCount": count,
+                "durationMs": round((time.perf_counter() - started) * 1000, 1),
+            }
+        },
+    )
+
+
+async def _run_plan(runtime: SearchRuntime, search_id: uuid.UUID, plan: SourcePlan) -> SourceResult | None:
+    """Eén bron, met time-out. De status van die bron staat meteen in de database (zichtbaar op scherm 4)."""
+    timeout = runtime.settings.source_timeout_seconds
+    result: SourceResult | None = None
+    try:
+        result = await asyncio.wait_for(
+            run_source(plan.source, plan.options, runtime.context, runtime.cache), timeout=timeout
+        )
+        message = " ".join(result.warnings) or None
+    except SourceError as exc:
+        message = exc.message
+    except TimeoutError:
+        message = f"{plan.source.name} reageerde niet binnen {minutes_text(timeout)}."
+        logger.warning("Bron te laat", extra={"fields": {"event": "source.timeout", "source": plan.source.id}})
+    except Exception:
+        message = UNEXPECTED
+        logger.exception("Onverwachte fout bij een bron", extra={"fields": {"event": "source.unhandled_error"}})
+
+    async with runtime.session_factory() as db:
+        row = await db.get(models.SearchSource, (search_id, plan.source.id))
+        if row is not None:
+            row.status = "done" if result is not None else "failed"
+            row.message = message[:500] if message else None
+            row.candidate_count = len(result.profiles) if result else 0
+            row.query = result.query if result else None
+            row.cost_usd = result.cost_usd if result else None
+            row.from_cache = result.from_cache if result else False
+            row.finished_at = datetime.now(UTC)
+            await db.commit()
+    return result
+
+
+async def _store_candidates(
+    runtime: SearchRuntime, search_id: uuid.UUID, merged: list[MergedProfile], *, succeeded: bool
+) -> tuple[str, int]:
+    now = datetime.now(UTC)
+    expires_at = now + timedelta(days=runtime.settings.retention_candidate_days)
+    async with runtime.session_factory() as db:
+        search = await db.get(models.Search, search_id)
+        if search is None:  # intussen verwijderd
+            return "failed", 0
+        for position, item in enumerate(merged):
+            profile = item.profile
+            candidate_id = uuid.uuid4()
+            db.add(
+                models.Candidate(
+                    id=candidate_id,
+                    search_id=search_id,
+                    position=position,
+                    name=profile.name[:200],
+                    job_title=profile.job_title[:200],
+                    company=profile.company[:200],
+                    location=profile.location[:200],
+                    country=country_of(profile)[:100],
+                    profile_text=profile.snippet,
+                    details=profile.details,
+                    decision="open",
+                    created_at=now,
+                    expires_at=expires_at,
+                )
+            )
+            for source_id, url in item.sources:
+                db.add(models.CandidateSource(candidate_id=candidate_id, source_id=source_id, url=url[:2000]))
+        search.candidate_count = len(merged)
+        search.status = "done" if succeeded else "failed"
+        search.finished_at = now
+        await db.commit()
+        return search.status, len(merged)
+
+
+async def _mark_failed(runtime: SearchRuntime, search_id: uuid.UUID) -> str:
+    async with runtime.session_factory() as db:
+        await db.execute(
+            update(models.SearchSource)
+            .where(models.SearchSource.search_id == search_id, models.SearchSource.status == "running")
+            .values(status="failed", message=UNEXPECTED, finished_at=datetime.now(UTC))
+        )
+        await db.execute(
+            update(models.Search)
+            .where(models.Search.id == search_id)
+            .values(status="failed", finished_at=datetime.now(UTC))
+        )
+        await db.commit()
+    return "failed"
+
+
+async def recover_interrupted(session_factory: async_sessionmaker[AsyncSession]) -> int:
+    """Bij het opstarten: zoekopdrachten die nog 'running' zijn, zijn onderbroken door een herstart."""
+    now = datetime.now(UTC)
+    async with session_factory() as db:
+        await db.execute(
+            update(models.SearchSource)
+            .where(models.SearchSource.status == "running")
+            .values(status="failed", message=INTERRUPTED, finished_at=now)
+        )
+        result = await db.execute(
+            update(models.Search).where(models.Search.status == "running").values(status="failed", finished_at=now)
+        )
+        await db.commit()
+    if result.rowcount:
+        logger.warning(
+            "Onderbroken zoekopdrachten op 'failed' gezet",
+            extra={"fields": {"event": "search.recovered", "count": result.rowcount}},
+        )
+    return result.rowcount
