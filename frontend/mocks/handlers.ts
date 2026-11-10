@@ -1,7 +1,8 @@
 import { http, HttpResponse } from "msw";
-import type { CreatedSearch, LoginRequest, User } from "@/api/types";
+import type { Candidate, CandidateUpdate, CreatedSearch, LoginRequest, User } from "@/api/types";
 import {
   TEST_PASSWORD,
+  testCandidates,
   testErrorLog,
   testExportLog,
   testHealth,
@@ -20,12 +21,13 @@ const API = "*/api/v1";
 
 // `user` = wie er is ingelogd. Na herladen van de pagina ben je in `dev:mock` weer uitgelogd.
 // `searchCount` = hoeveel zoekopdrachten er zijn gestart (voor een nieuw id).
-type MockState = { user: User | null; searchCount: number };
+// `candidates` = de kandidaten, met de besluiten van de recruiter (scherm 5 en 6). Een kopie, zodat een test de testdata niet verandert.
+type MockState = { user: User | null; searchCount: number; candidates: Candidate[] };
 
 let state: MockState = freshState();
 
 function freshState(): MockState {
-  return { user: null, searchCount: 0 };
+  return { user: null, searchCount: 0, candidates: structuredClone(testCandidates) };
 }
 
 /** Zet de nep-backend terug naar het begin (na elke test). */
@@ -40,6 +42,19 @@ function problem(status: number, title: string, detail?: string) {
     { type: "about:blank", title, status, detail, correlationId: `mock-${correlationCounter.toString().padStart(4, "0")}` },
     { status, headers: { "Content-Type": "application/problem+json" } },
   );
+}
+
+const MAX_MAIL_LENGTH = 5000;
+
+// Dezelfde controle als de echte backend moet doen: alleen een besluit en/of een mailtekst, niets anders.
+function isValidCandidateUpdate(body: unknown): body is CandidateUpdate {
+  if (!body || typeof body !== "object") return false;
+  const { decision, mailDraft, ...rest } = body as Record<string, unknown>;
+  if (Object.keys(rest).length > 0) return false;
+  if (decision === undefined && mailDraft === undefined) return false;
+  if (decision !== undefined && decision !== "approved" && decision !== "rejected") return false;
+  if (mailDraft !== undefined && (typeof mailDraft !== "string" || mailDraft.length > MAX_MAIL_LENGTH)) return false;
+  return true;
 }
 
 export const handlers = [
@@ -77,4 +92,29 @@ export const handlers = [
   http.get(`${API}/admin/model-quality`, () => HttpResponse.json(testModelQuality)),
   http.get(`${API}/admin/errors`, () => HttpResponse.json(testErrorLog)),
   http.get(`${API}/admin/exports`, () => HttpResponse.json(testExportLog)),
+
+  // Kandidaten beoordelen (#160). Afgewezen kandidaten zitten er niet meer in: die zijn verwijderd.
+  http.get(`${API}/searches/:searchId/candidates`, ({ params }) => {
+    if (!testSearches.some((search) => search.id === params.searchId)) return problem(404, "Zoekopdracht niet gevonden");
+    return HttpResponse.json(state.candidates.filter((candidate) => candidate.searchId === params.searchId));
+  }),
+
+  http.patch(`${API}/candidates/:candidateId`, async ({ params, request }) => {
+    const index = state.candidates.findIndex((candidate) => candidate.id === params.candidateId);
+    if (index === -1) return problem(404, "Kandidaat niet gevonden", "Misschien is de kandidaat al afgewezen en verwijderd.");
+
+    const body: unknown = await request.json().catch(() => null);
+    if (!isValidCandidateUpdate(body)) return problem(422, "De gegevens kloppen niet");
+
+    const candidate = state.candidates[index];
+    if (body.mailDraft !== undefined) {
+      candidate.mailDraft = body.mailDraft;
+      candidate.mailDraftEditedByUser = true;
+    }
+    if (body.decision) candidate.decision = body.decision;
+
+    // Afgewezen kandidaten worden direct verwijderd (AOE §5.3). Het antwoord is de kandidaat zoals hij was.
+    if (candidate.decision === "rejected") state.candidates.splice(index, 1);
+    return HttpResponse.json(candidate);
+  }),
 ];

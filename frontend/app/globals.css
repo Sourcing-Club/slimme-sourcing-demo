@@ -362,3 +362,63 @@ body {
   color: var(--rhc-color-foreground-subtle);
   text-align: center;
 }
+
+/* Kandidaten beoordelen (features/review): één kaart per kandidaat, onder elkaar. */
+.candidate-list {
+  display: grid;
+  gap: var(--rhc-space-max-2xl, 1.5rem);
+  max-inline-size: 48rem;
+  margin-block-start: var(--rhc-space-max-md, 1rem);
+}
+
+.candidate-card {
+  display: grid;
+  gap: var(--rhc-space-max-md, 1rem);
+  /* Een kaart mag niet breder worden dan het scherm (320 px), ook niet met een lange link of naam erin. */
+  min-inline-size: 0;
+  padding: var(--rhc-space-max-lg, 1.5rem);
+  border: 1px solid var(--rhc-color-border-strong, currentcolor);
+  border-radius: var(--rhc-border-radius-md, 8px);
+  overflow-wrap: anywhere;
+}
+
+.candidate-card__decision {
+  font-weight: bold;
+}
+
+/* Eisen uit de vacature: geen bolletjes, wel ruimte tussen de eisen. */
+.requirement-list {
+  display: grid;
+  gap: var(--rhc-space-max-md, 1rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.requirement-status {
+  font-weight: bold;
+}
+
+/* Goedkeuren en afwijzen naast elkaar; op een smal scherm onder elkaar. */
+.decision-buttons {
+  display: grid;
+  gap: var(--rhc-space-max-md, 1rem);
+}
+
+.decision-buttons__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rhc-space-max-md, 1rem);
+}
+
+.mail-draft {
+  display: grid;
+  justify-items: start;
+  gap: var(--rhc-space-max-sm, 0.5rem);
+  /* Het mailvoorstel over de volle breedte van de kaart. */
+  --utrecht-textarea-max-inline-size: 100%;
+}
+
+.mail-draft > .utrecht-form-field {
+  justify-self: stretch;
+}

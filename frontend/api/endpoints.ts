@@ -1,5 +1,7 @@
 import { apiFetch } from "./client";
 import type {
+  Candidate,
+  CandidateUpdate,
   CreatedSearch,
   ErrorLogEntry,
   ExportLogEntry,
@@ -83,4 +85,17 @@ export function getErrorLog(signal?: AbortSignal) {
 /** Wie wanneer een kandidatenlijst heeft geëxporteerd (AVG), nieuwste eerst. */
 export function getExportLog(signal?: AbortSignal) {
   return apiFetch<ExportLogEntry[]>("/admin/exports", { signal });
+}
+
+// Scherm 4 t/m 7 (Joran: #159, #160, #161, #163). ⚠️ AANNAME: routes en vorm afstemmen met Issam (#164).
+// De routes komen uit 01-projectcontext.md §5 en het plan van de zoekbackend (docs/plannen/issam-zoekbackend.md §2).
+
+/** De voorgestelde kandidaten van een zoekopdracht (zonder de afgewezen kandidaten: die zijn verwijderd). */
+export function getCandidates(searchId: string, signal?: AbortSignal) {
+  return apiFetch<Candidate[]>(`/searches/${encodeURIComponent(searchId)}/candidates`, { signal });
+}
+
+/** Besluit of aangepaste mail opslaan. Bij "rejected" verwijdert de backend de kandidaat direct (AOE §5.3). */
+export function updateCandidate(candidateId: string, update: CandidateUpdate) {
+  return apiFetch<Candidate>(`/candidates/${encodeURIComponent(candidateId)}`, { method: "PATCH", body: update });
 }
