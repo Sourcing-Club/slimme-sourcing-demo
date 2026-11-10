@@ -1,7 +1,8 @@
 import { http, HttpResponse } from "msw";
-import type { Candidate, CandidateUpdate, CreatedSearch, LoginRequest, User } from "@/api/types";
+import type { Candidate, CandidateUpdate, CreatedSearch, LoginRequest, Search, User } from "@/api/types";
 import {
   TEST_PASSWORD,
+  runningSearchSteps,
   testCandidates,
   testErrorLog,
   testExportLog,
@@ -9,6 +10,7 @@ import {
   testModelQuality,
   testSearchMethods,
   testSearches,
+  testSearchSources,
   testUsers,
 } from "./data";
 
@@ -22,12 +24,13 @@ const API = "*/api/v1";
 // `user` = wie er is ingelogd. Na herladen van de pagina ben je in `dev:mock` weer uitgelogd.
 // `searchCount` = hoeveel zoekopdrachten er zijn gestart (voor een nieuw id).
 // `candidates` = de kandidaten, met de besluiten van de recruiter (scherm 5 en 6). Een kopie, zodat een test de testdata niet verandert.
-type MockState = { user: User | null; searchCount: number; candidates: Candidate[] };
+// `searchPolls` = hoe vaak scherm 4 een zoekopdracht die bezig is al heeft opgevraagd (elke poll een stap verder).
+type MockState = { user: User | null; searchCount: number; candidates: Candidate[]; searchPolls: Map<string, number> };
 
 let state: MockState = freshState();
 
 function freshState(): MockState {
-  return { user: null, searchCount: 0, candidates: structuredClone(testCandidates) };
+  return { user: null, searchCount: 0, candidates: structuredClone(testCandidates), searchPolls: new Map() };
 }
 
 /** Zet de nep-backend terug naar het begin (na elke test). */
@@ -92,6 +95,32 @@ export const handlers = [
   http.get(`${API}/admin/model-quality`, () => HttpResponse.json(testModelQuality)),
   http.get(`${API}/admin/errors`, () => HttpResponse.json(testErrorLog)),
   http.get(`${API}/admin/exports`, () => HttpResponse.json(testExportLog)),
+
+  // Status en resultaten (#159). Een zoekopdracht die bezig is gaat bij elke poll een stap verder en is daarna klaar.
+  http.get(`${API}/searches/:searchId`, ({ params }) => {
+    const summary = testSearches.find((search) => search.id === params.searchId);
+    if (!summary) return problem(404, "Zoekopdracht niet gevonden");
+
+    if (summary.status === "running") {
+      const polls = (state.searchPolls.get(summary.id) ?? 0) + 1;
+      state.searchPolls.set(summary.id, polls);
+      const step = runningSearchSteps[Math.min(polls, runningSearchSteps.length) - 1];
+      const search: Search = { ...summary, status: step.status, sources: step.sources };
+      return HttpResponse.json(search);
+    }
+
+    // Klaar of fout: het aantal kandidaten is wat er nu nog is (afgewezen kandidaten zijn verwijderd).
+    const found = state.candidates.filter((candidate) => candidate.searchId === summary.id);
+    const search: Search = {
+      ...summary,
+      candidateCount: found.length,
+      sources: (testSearchSources[summary.id] ?? []).map((source) => ({
+        ...source,
+        candidateCount: found.filter((candidate) => candidate.sources.some((ref) => ref.methodId === source.methodId)).length,
+      })),
+    };
+    return HttpResponse.json(search);
+  }),
 
   // Kandidaten beoordelen (#160). Afgewezen kandidaten zitten er niet meer in: die zijn verwijderd.
   http.get(`${API}/searches/:searchId/candidates`, ({ params }) => {
