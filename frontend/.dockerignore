@@ -1,0 +1,9 @@
+# Niet mee in het Docker-image: wordt in de build opnieuw gemaakt, of hoort er niet in (geheimen).
+node_modules
+.next
+coverage
+*.tsbuildinfo
+next-env.d.ts
+.env*
+Dockerfile
+.dockerignore

@@ -76,3 +76,7 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Het image dat Docker Compose (en later het platform) draait.
+      - name: Docker-build
+        run: docker build --tag slimme-sourcing-frontend:ci .
