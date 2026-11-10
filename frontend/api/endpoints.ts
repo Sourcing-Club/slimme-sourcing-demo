@@ -95,6 +95,11 @@ export function getCandidates(searchId: string, signal?: AbortSignal) {
   return apiFetch<Candidate[]>(`/searches/${encodeURIComponent(searchId)}/candidates`, { signal });
 }
 
+/** Eén kandidaat (scherm 6). Geeft een ApiError met status 404 als de kandidaat is afgewezen en verwijderd. */
+export function getCandidate(candidateId: string, signal?: AbortSignal) {
+  return apiFetch<Candidate>(`/candidates/${encodeURIComponent(candidateId)}`, { signal });
+}
+
 /** Besluit of aangepaste mail opslaan. Bij "rejected" verwijdert de backend de kandidaat direct (AOE §5.3). */
 export function updateCandidate(candidateId: string, update: CandidateUpdate) {
   return apiFetch<Candidate>(`/candidates/${encodeURIComponent(candidateId)}`, { method: "PATCH", body: update });

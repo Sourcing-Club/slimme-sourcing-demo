@@ -99,6 +99,13 @@ export const handlers = [
     return HttpResponse.json(state.candidates.filter((candidate) => candidate.searchId === params.searchId));
   }),
 
+  // Kandidaatdetails (#161). Een afgewezen kandidaat is verwijderd en geeft dus 404.
+  http.get(`${API}/candidates/:candidateId`, ({ params }) => {
+    const candidate = state.candidates.find((c) => c.id === params.candidateId);
+    if (!candidate) return problem(404, "Kandidaat niet gevonden", "Misschien is de kandidaat al afgewezen en verwijderd.");
+    return HttpResponse.json(candidate);
+  }),
+
   http.patch(`${API}/candidates/:candidateId`, async ({ params, request }) => {
     const index = state.candidates.findIndex((candidate) => candidate.id === params.candidateId);
     if (index === -1) return problem(404, "Kandidaat niet gevonden", "Misschien is de kandidaat al afgewezen en verwijderd.");

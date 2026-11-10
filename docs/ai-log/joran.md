@@ -2,6 +2,22 @@
 
 Bewijs voor: FAD 6, AIC 6. Format: [07-ai-gebruikslog.md](../ai-workflow/07-ai-gebruikslog.md). Nieuwste bovenaan.
 
+### 2026-11-10 · #161 Scherm 6 kandidaatdetails · stap 3 (bouwen)
+- **Fase:** code + test
+- **Indicator:** FAD 1, FAD 2, FAD 6 (bewijs voor FAD 4)
+- **Tool + model:** Claude (agent met toegang tot de repo) · Fable 5.2 · sessie: https://claude.ai/code/session_019EKcu49wqpPJSrUB2WSb4t
+- **Context meegegeven:** AGENTS.md, 01-projectcontext, kaart scherm-6, plan `docs/plannen/joran-scherm-4-7.md` §4, code van scherm 5
+- **Prompt:** zelfde sessie als #160 ("rond al mijn missende taken voor deze sprint af")
+- **Output:** branch `feat/161-scherm-6-kandidaat` (bovenop `feat/160-scherm-5-beoordelen`). `getCandidate` + handler in de nep-backend, `features/candidate/CandidateDetail.tsx`, de pagina, 14 tests. Beslisknoppen, eisen en score komen van scherm 5 (niet dubbel gebouwd).
+- **Overgenomen:** _invullen_
+- **Aangepast:** _invullen (wat en waarom)_
+- **Afgewezen:** _invullen_
+- **Fouten van de AI:** de AI liet in een test eerst een regel staan die niets deed (een lijst opzoeken en weggooien); de AI haalde die zelf weer weg. _Aanvullen na eigen review._
+- **Keuzes van de AI die ik moet nakijken:** (1) na afwijzen ga je terug naar de lijst, na goedkeuren blijf je op het scherm; (2) het mailvoorstel staat alleen op scherm 5, niet hier; (3) de naam van de kandidaat is de h1 van de pagina.
+- **Gecontroleerd met:** typecheck, lint en 222 tests groen (door de AI gedraaid). 6 keer de code expres kapotgemaakt (AI-label weg, bronlink zonder controle, niet terug na afwijzen, 404 niet herkend, kopniveau, profieltekst als HTML): elke breuk liet tests falen. _Nog zelf doen: code lezen, in de browser bekijken, vragen of een recruiter begrijpt waarom de kandidaat is voorgesteld (testplan)._
+- **Tijd:** _invullen_
+- **Les:** _invullen_
+
 ### 2026-11-10 · #160 Scherm 5 kandidaten beoordelen · stap 3 (bouwen, opnieuw op de datalaag van Levi)
 - **Fase:** code + test
 - **Indicator:** FAD 2, FAD 3, FAD 6 (bewijs voor FAD 4)
