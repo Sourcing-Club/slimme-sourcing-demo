@@ -4,6 +4,7 @@ import type {
   CandidateUpdate,
   CreatedSearch,
   ErrorLogEntry,
+  ExportData,
   ExportLogEntry,
   Health,
   LoginRequest,
@@ -109,4 +110,13 @@ export function getCandidate(candidateId: string, signal?: AbortSignal) {
 /** Besluit of aangepaste mail opslaan. Bij "rejected" verwijdert de backend de kandidaat direct (AOE §5.3). */
 export function updateCandidate(candidateId: string, update: CandidateUpdate) {
   return apiFetch<Candidate>(`/candidates/${encodeURIComponent(candidateId)}`, { method: "PATCH", body: update });
+}
+
+/**
+ * De goedgekeurde kandidaten voor het Word-bestand, als JSON (scherm 7).
+ * ⚠️ De backend legt elke aanroep vast als export (contract, endpoint 10). Roep dit dus alleen aan als de recruiter
+ * op "downloaden" klikt, niet om het scherm te vullen.
+ */
+export function getExportData(searchId: string, signal?: AbortSignal) {
+  return apiFetch<ExportData>(`/searches/${encodeURIComponent(searchId)}/export`, { signal });
 }

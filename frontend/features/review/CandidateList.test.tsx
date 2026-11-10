@@ -201,6 +201,21 @@ describe("CandidateList", () => {
     );
   });
 
+  it("toont de link naar de export pas als er iemand is goedgekeurd", async () => {
+    mockCandidates(["kand-sterk"]);
+    const user = userEvent.setup();
+    renderWithQuery(<CandidateList searchId={SEARCH_ID} />);
+
+    const card = await screen.findByRole("article", { name: "Lotte Voorbeeld" });
+    expect(screen.queryByRole("link", { name: /exporteren naar Word/ })).toBeNull();
+
+    await user.click(within(card).getByRole("button", { name: /Goedkeuren/ }));
+    expect(await screen.findByRole("link", { name: /exporteren naar Word/ })).toHaveAttribute(
+      "href",
+      `/searches/${SEARCH_ID}/export`,
+    );
+  });
+
   it("verbergt goedgekeurde kandidaten met het filter en onthoudt het filter in sessionStorage", async () => {
     mockCandidates(["kand-sterk", "kand-twijfel"]);
     const user = userEvent.setup();
