@@ -9,3 +9,5 @@ alembic==1.20.1
 psycopg[binary]==3.3.6
 # HTTP-client voor de bronnen; opvolger van httpx (de TestClient van Starlette gebruikt hem ook).
 httpx2==2.16.0
+# Wachtwoorden hashen met Argon2id (inloggen, #156).
+argon2-cffi==25.1.0

@@ -64,17 +64,29 @@ class Settings(BaseSettings):
     # Na een blokkade (bijv. te veel verzoeken) blijft een zoekdienst zo lang dicht.
     source_cooldown_minutes: int = Field(default=15, ge=1, le=24 * 60)
 
+    # Inloggen (#156). Een sessie duurt max. 8 uur (AOE §5.2).
+    session_max_hours: int = Field(default=8, ge=1, le=8)
+    # Cookie alleen via https. Browsers zien localhost ook als veilig, dus lokaal kan dit aan blijven.
+    session_cookie_secure: bool = True
+    # Waar de app draait: alleen die herkomst (Origin) mag een POST, PUT, PATCH of DELETE doen (CSRF).
+    allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000", "http://localhost:8000"]
+    # Rem op inlogpogingen: zoveel mislukte pogingen per e-mailadres binnen het venster, daarna 429.
+    login_max_attempts: int = Field(default=5, ge=1, le=100)
+    login_window_minutes: int = Field(default=15, ge=1, le=24 * 60)
+    # Wachtwoord voor de verzonnen testaccounts (python -m app.cli seed-test-users). Alleen lokaal.
+    seed_password: SecretStr | None = None
+
     @field_validator("log_level", mode="before")
     @classmethod
     def _log_level_upper(cls, value: object) -> object:
         return value.upper() if isinstance(value, str) else value
 
-    @field_validator("enabled_sources", "xray_providers", mode="before")
+    @field_validator("enabled_sources", "xray_providers", "allowed_origins", mode="before")
     @classmethod
     def _comma_separated(cls, value: object) -> object:
         # In .env staat een lijst als tekst met komma's: 'searxng,brave'.
         if isinstance(value, str):
-            return [part.strip().lower() for part in value.split(",") if part.strip()]
+            return [part.strip().lower().rstrip("/") for part in value.split(",") if part.strip()]
         return value
 
     def database_url_object(self) -> URL:

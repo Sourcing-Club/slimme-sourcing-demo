@@ -249,3 +249,31 @@ Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laa
    downloaden een `POST /admin/exports`. Dat is meer werk en minder betrouwbaar.
 4. **Matchscore op de testset (#168).** Dit scherm laat het oordeel van de recruiters zien (productie). De score op de
    vaste testset hoort in Grafana (#173). Willen we die later ook hier?
+
+## Antwoord van de backend (Issam, 10-11-2026)
+
+**Gebouwd volgens dit document:** endpoint 1–3 (inloggen) en 7 (`/api/v1/health`). Details in `backend/README.md`.
+
+- Sessiecookie `sourcing_session`: `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, max. 8 uur (ook bij gebruik).
+- `401` bij inloggen heeft de titel "E-mailadres of wachtwoord klopt niet" (zelfde als de nep-backend). Na 5 mislukte
+  pogingen per e-mailadres binnen 15 minuten volgt `429` met een `Retry-After`-header en een Nederlandse titel.
+- **CSRF:** "alleen JSON-POSTs" kan niet overal, want `POST /searches` stuurt een bestand. Daarom weigert de backend
+  elke POST, PUT, PATCH en DELETE van een andere herkomst (`Origin`) met `403`. De herkomst van de frontend moet in
+  `ALLOWED_ORIGINS` staan (standaard `http://localhost:3000`). Waar geen bestand is, blijft het JSON.
+
+**Antwoord op de open vragen:**
+
+1. `/health`: ja, allebei. Een open `/health` (alleen `ok`/`down`, `503` bij een storing) voor Docker, en
+   `/api/v1/health` zoals endpoint 7: alleen de beheerder, altijd `200`.
+2. Bewaartermijn van de logs: wordt instelbaar; de waarde vragen we aan de privacy officer (#165).
+3. Export vastleggen bij "gegevens opgehaald": eens, geen `POST /admin/exports`.
+4. Score op de testset in Grafana (#173), niet op dit scherm: eens.
+
+**Wat anders gaat (graag reageren):**
+
+- **Geen AI-score in de zoekbackend.** De backend zoekt en verzamelt, maar geeft geen geschiktheidsscore (opdracht,
+  AI-verordening hoog risico). Daarom: `score` (Joran) en `averageScore` zijn `null`, `modelVersion` is `null`
+  (graag het type in de frontend naar `string | null`), en `/api/v1/health` heeft geen check `ai-model` zolang de
+  backend geen AI-model gebruikt. `reviewedCount` en `approvedCount` werken wel.
+- `GET /search-methods` geeft naast `id`, `name` en `description` ook `available`, `unavailableReason` en `options`
+  (de instellingen per bron als formuliervelden). `state` komt erbij in de volgende stap.
