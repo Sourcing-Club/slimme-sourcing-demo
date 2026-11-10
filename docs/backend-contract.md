@@ -232,6 +232,7 @@ Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laa
 | 11 | `GET /searches/{id}/candidates` | 5 Beoordelen | ingelogd (eigen zoekopdracht) |
 | 12 | `PATCH /candidates/{id}` | 5 Beoordelen, 6 Kandidaat | ingelogd (eigen zoekopdracht) |
 | 13 | `GET /candidates/{id}` | 6 Kandidaat | ingelogd (eigen zoekopdracht) |
+| 14 | `GET /searches/{id}` | 4 Status | ingelogd (eigen zoekopdracht) |
 
 ### 11. `GET /searches/{id}/candidates`
 
@@ -296,6 +297,34 @@ Eén kandidaat, in dezelfde vorm als bij 11.
 
 - `404` als de kandidaat niet bestaat, al is afgewezen (dus verwijderd) of niet bij een zoekopdracht van deze gebruiker
   hoort. De frontend toont dan "Deze kandidaat is er niet (meer)".
+
+### 14. `GET /searches/{id}`
+
+Eén zoekopdracht: dezelfde velden als bij 4, plus de voortgang per zoekmethode.
+
+```json
+{
+  "id": "zoek-002",
+  "vacancyTitle": "Dierenarts toezicht",
+  "status": "running",
+  "candidateCount": 0,
+  "createdAt": "2026-11-10T08:00:00Z",
+  "expiresAt": "2026-12-10T08:00:00Z",
+  "sources": [
+    { "methodId": "orcid", "name": "ORCID", "status": "done", "candidateCount": 4 },
+    { "methodId": "github", "name": "GitHub", "status": "failed", "candidateCount": 0, "message": "De bron reageerde niet op tijd." }
+  ]
+}
+```
+
+- Zolang `status` `"running"` is, vraagt de frontend dit elke 3 s opnieuw. Bij `"done"` of `"failed"` stopt dat. Het
+  antwoord mag `200` of `202` zijn: de frontend kijkt naar `status` in de JSON.
+- `sources[].methodId` en `name` zijn die van endpoint 6. `status` per bron: `"running"`, `"done"` of `"failed"`.
+- Valt één bron uit, dan blijft `status` van de zoekopdracht `"done"` en krijgt alleen die bron `"failed"` met een korte
+  `message` (Nederlands, zonder persoonsgegevens). De frontend toont dan een waarschuwing en de andere resultaten.
+- `status: "failed"` voor de hele zoekopdracht alleen als er niets is gelukt.
+- De knop "Kandidaten beoordelen" komt als `status` `"done"` is en `candidateCount` groter dan 0.
+- `404` als de zoekopdracht niet bestaat, is verwijderd (na 30 dagen) of niet van deze gebruiker is.
 
 ## Afstemming met andere branches
 
