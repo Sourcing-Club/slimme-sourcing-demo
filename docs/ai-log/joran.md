@@ -2,6 +2,23 @@
 
 Bewijs voor: FAD 6, AIC 6. Format: [07-ai-gebruikslog.md](../ai-workflow/07-ai-gebruikslog.md). Nieuwste bovenaan.
 
+### 2026-11-10 · #159 Scherm 4 status en resultaten · stap 3 (bouwen)
+- **Fase:** code + test
+- **Indicator:** FAD 2, FAD 3, FAD 6
+- **Tool + model:** Claude (agent met toegang tot de repo) · Fable 5.2 · sessie: https://claude.ai/code/session_019EKcu49wqpPJSrUB2WSb4t
+- **Context meegegeven:** AGENTS.md, 01-projectcontext, kaart scherm-4, plan `docs/plannen/joran-scherm-4-7.md` §2, scherm 2 van Levi (zelfde manier van pollen), plan zoekbackend van Issam
+- **Prompt:** zelfde sessie als #160 ("rond al mijn missende taken voor deze sprint af")
+- **Output:** branch `feat/159-scherm-4-status` (bovenop `feat/161-scherm-6-kandidaat`). `getSearch` + types `Search` en `SourceProgress`, nep-backend die een lopende zoekopdracht per poll een stap verder zet, `features/search-status/` (`useSearchStatus`, `SearchStatus`, `SourceStatusList`, `status-text`), de pagina, 23 tests.
+- **Overgenomen:** _invullen_
+- **Aangepast:** _invullen (wat en waarom)_
+- **Afgewezen:** _invullen_
+- **Fouten van de AI:** (1) taalfout "1 van de 2 bronnen zijn klaar" (moet "is"); de AI zag het zelf en verbeterde het. (2) De eerste versie van de 404-melding gooide de `detail` van de backend weg bij andere fouten; verbeterd. (3) Een expres ingebouwde fout (pollen elke 0,5 s) liet eerst geen test falen, omdat de test dezelfde constante gebruikte; test aangevuld met de grens 2–3 s uit de kaart. _Aanvullen na eigen review._
+- **Keuzes van de AI die ik moet nakijken:** (1) de knop "Kandidaten beoordelen" komt pas als de zoekopdracht klaar is (niet tijdens het zoeken); (2) na een mislukte poll stopt het pollen tot de recruiter op "Opnieuw proberen" klikt, net als op scherm 2; (3) een bron heeft `methodId` + `name` van de backend; (4) status per bron als lijst, niet als tabel (past op 320 px).
+- **Niet gedaan:** "zoekopdracht klaar ≤ 5 min: meten en noteren voor het testverslag" kan pas met de echte backend (#164, #167).
+- **Gecontroleerd met:** typecheck, lint en 245 tests groen (door de AI gedraaid). 7 keer de code expres kapotgemaakt (altijd pollen, doorpollen na een fout, te snel pollen, waarschuwing weg, knop te vroeg, aria-live weg, aantal per bron weg): elke breuk liet tests falen. _Nog zelf doen: code lezen, met een schermlezer luisteren of de voortgang goed wordt voorgelezen, in de browser bekijken._
+- **Tijd:** _invullen_
+- **Les:** _invullen_
+
 ### 2026-11-10 · #161 Scherm 6 kandidaatdetails · stap 3 (bouwen)
 - **Fase:** code + test
 - **Indicator:** FAD 1, FAD 2, FAD 6 (bewijs voor FAD 4)

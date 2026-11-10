@@ -6,6 +6,7 @@ import type {
   ModelQualityWeek,
   SearchMethod,
   SearchSummary,
+  SourceProgress,
   SourceRef,
   User,
 } from "@/api/types";
@@ -41,6 +42,45 @@ export const testSearches: SearchSummary[] = [
   { id: "zoek-001", vacancyTitle: "Inspecteur voedselveiligheid", status: "done", candidateCount: 12, ...startedDaysAgo(2) },
   { id: "zoek-002", vacancyTitle: "Dierenarts toezicht", status: "running", candidateCount: 0, ...startedDaysAgo(0) },
   { id: "zoek-003", vacancyTitle: "Data-analist", status: "failed", candidateCount: 0, ...startedDaysAgo(29) },
+];
+
+// Voortgang per zoekmethode voor scherm 4 (#159), per zoekopdracht uit `testSearches`. De `methodId`s zijn die van
+// `testSearchMethods`. Het aantal kandidaten van een zoekopdracht die klaar is telt de nep-backend zelf (mocks/handlers.ts).
+// zoek-002 is bezig: de nep-backend zet die bij elke poll een stap verder (zie `runningSearchSteps`).
+export const testSearchSources: Record<string, SourceProgress[]> = {
+  "zoek-001": [
+    { methodId: "orcid", name: "ORCID", status: "done", candidateCount: 0 },
+    { methodId: "github", name: "GitHub", status: "done", candidateCount: 0 },
+  ],
+  "zoek-003": [
+    { methodId: "orcid", name: "ORCID", status: "failed", candidateCount: 0, message: "De bron reageerde niet op tijd." },
+    { methodId: "github", name: "GitHub", status: "failed", candidateCount: 0, message: "De bron is tijdelijk niet bereikbaar." },
+  ],
+};
+
+/** De stappen van een zoekopdracht die bezig is: poll 1, poll 2 en vanaf poll 3 klaar (met één bron die uitviel). */
+export const runningSearchSteps: { status: SearchSummary["status"]; sources: SourceProgress[] }[] = [
+  {
+    status: "running",
+    sources: [
+      { methodId: "orcid", name: "ORCID", status: "running", candidateCount: 0 },
+      { methodId: "github", name: "GitHub", status: "running", candidateCount: 0 },
+    ],
+  },
+  {
+    status: "running",
+    sources: [
+      { methodId: "orcid", name: "ORCID", status: "done", candidateCount: 0 },
+      { methodId: "github", name: "GitHub", status: "running", candidateCount: 0 },
+    ],
+  },
+  {
+    status: "done",
+    sources: [
+      { methodId: "orcid", name: "ORCID", status: "done", candidateCount: 0 },
+      { methodId: "github", name: "GitHub", status: "failed", candidateCount: 0, message: "De bron reageerde niet op tijd." },
+    ],
+  },
 ];
 
 // Zoekmethoden van de nep-backend (#158). Geen persoonsgegevens; de echte lijst komt uit de backend.

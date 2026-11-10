@@ -9,6 +9,7 @@ import type {
   LoginRequest,
   ModelQualityWeek,
   NewSearchRequest,
+  Search,
   SearchMethod,
   SearchSummary,
   User,
@@ -89,6 +90,11 @@ export function getExportLog(signal?: AbortSignal) {
 
 // Scherm 4 t/m 7 (Joran: #159, #160, #161, #163). ⚠️ AANNAME: routes en vorm afstemmen met Issam (#164).
 // De routes komen uit 01-projectcontext.md §5 en het plan van de zoekbackend (docs/plannen/issam-zoekbackend.md §2).
+
+/** Status van één zoekopdracht, met de voortgang per zoekmethode. Scherm 4 pollt dit zolang de status "running" is. */
+export function getSearch(searchId: string, signal?: AbortSignal) {
+  return apiFetch<Search>(`/searches/${encodeURIComponent(searchId)}`, { signal });
+}
 
 /** De voorgestelde kandidaten van een zoekopdracht (zonder de afgewezen kandidaten: die zijn verwijderd). */
 export function getCandidates(searchId: string, signal?: AbortSignal) {

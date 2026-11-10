@@ -129,6 +129,23 @@ export type ExportLogEntry = {
 // ── Scherm 4 t/m 7 (Joran: #159, #160, #161, #163). Elk scherm zet hier zijn eigen types bij. ──
 // ⚠️ AANNAME, net als de rest van dit bestand: afstemmen met Issam (#164) en vastleggen in docs/backend-contract.md.
 
+/** Voortgang van één zoekmethode binnen een zoekopdracht (scherm 4). */
+export type SourceProgress = {
+  /** Het `id` van de zoekmethode uit GET /search-methods. Zo is er één lijst met bronnen (advies Levi, 04-11-2026). */
+  methodId: string;
+  /** Naam voor de gebruiker, van de backend (bijv. "ORCID"). */
+  name: string;
+  status: ProgressStatus;
+  candidateCount: number;
+  /** Korte uitleg bij een fout, in het Nederlands en zonder persoonsgegevens. */
+  message?: string;
+};
+
+/** Status en resultaten van één zoekopdracht (GET /searches/{id}, scherm 4). */
+export type Search = SearchSummary & {
+  sources: SourceProgress[];
+};
+
 /** Besluit van de recruiter. De app neemt dit besluit nooit zelf (AGENTS.md §3). */
 export type Decision = "open" | "approved" | "rejected";
 
