@@ -4,9 +4,12 @@ Python + FastAPI + PostgreSQL. De backend zoekt openbare kandidaatprofielen in m
 levert ze aan de frontend. Hij geeft **geen geschiktheidsscores**: de recruiter beslist.
 Plan en stappen: [docs/plannen/issam-zoekbackend.md](../docs/plannen/issam-zoekbackend.md).
 
-Er staan nu stap 1 (het skelet: `/health`, `GET /api/v1/searches` als lege lijst, foutafhandeling, logging,
-PostgreSQL, Docker Compose en de pipeline) en stap 2 (de LinkedIn X-ray-bron, gedeelde limiet, cache en
-`GET /api/v1/search-methods`). Zoekopdrachten starten via de API komt in stap 5.
+Er staan nu:
+- stap 1: het skelet (`/health`, foutafhandeling, logging, PostgreSQL, Docker Compose en de pipeline);
+- stap 2 en 3: de bronnen LinkedIn X-ray en Exa, met gedeelde limiet, cache en `GET /api/v1/search-methods`;
+- stap 4: inloggen en rechten (`/api/v1/auth/...`, rollen recruiter en beheerder, `GET /api/v1/health`).
+
+Zoekopdrachten starten, kandidaten en export komen in stap 5 (zie `docs/backend-contract.md`).
 
 ## Starten met Docker Compose
 
@@ -25,6 +28,16 @@ docker compose up -d --build
 | SearXNG | http://localhost:8888 |
 
 Draait er al een andere SearXNG op poort 8888? Stop die, of zet `SEARXNG_HOST_PORT` in `.env` op een andere poort.
+
+Accounts maken (er is geen registratiescherm):
+
+```bash
+docker compose exec backend python -m app.cli create-user naam@voorbeeld.nl --role admin   # vraagt om het wachtwoord
+docker compose exec backend python -m app.cli seed-test-users   # alleen lokaal; wachtwoord uit SEED_PASSWORD
+```
+
+De testaccounts zijn dezelfde verzonnen accounts als in de nep-backend van de frontend: `recruiter@example.org` en
+`beheerder@example.org`.
 
 ## Starten zonder Docker (ontwikkelen)
 
@@ -63,13 +76,38 @@ TEST_DATABASE_URL=postgresql+psycopg://sourcing:<wachtwoord>@localhost:5432/sour
 | Map | Wat erin staat |
 |---|---|
 | `app/main.py` | De app: `create_app()` zet alles in elkaar |
-| `app/api/` | Endpoints. `health.py` (`/health`), `v1/` (alles onder `/api/v1`) |
-| `app/core/` | Instellingen (`config.py`), fouten (`errors.py`), logging (`logging.py`), correlationId (`middleware.py`) |
+| `app/cli.py` | Gebruikers aanmaken vanaf de opdrachtregel |
+| `app/api/` | Endpoints. `health.py` (`/health`), `v1/` (alles onder `/api/v1`), `deps.py` (ingelogd, rol) |
+| `app/core/` | Instellingen (`config.py`), fouten (`errors.py`), logging (`logging.py`), correlationId (`middleware.py`), wachtwoorden en tokens (`security.py`), CSRF (`csrf.py`) |
 | `app/db/` | Databaseverbinding, modellen en Alembic-migraties |
 | `app/schemas/` | Wat de API in- en uitgaat (Pydantic, JSON in camelCase) |
 | `app/sources/` | De bronnen: één bestand per bron, met dezelfde interface (`base.py`) |
 | `app/services/` | Gedeelde limiet per dienst, HTTP-client, cache en het uitvoeren van één bron |
 | `tests/` | pytest, alleen met verzonnen gegevens; voorbeeldantwoorden van diensten in `tests/fixtures/` |
+
+## Inloggen en rechten (#156)
+
+Volgens `docs/backend-contract.md` (endpoint 1–3) en de featurekaart van scherm 1.
+
+| Endpoint | Wat |
+|---|---|
+| `POST /api/v1/auth/login` | `{email, password}` (alleen JSON). `200` met `{id, email, role}` en de sessiecookie. `401` met dezelfde melding bij een onbekend e-mailadres en een verkeerd wachtwoord. `429` na te veel mislukte pogingen, met `Retry-After` |
+| `POST /api/v1/auth/logout` | `204` en de cookie gewist. `401` als de sessie al verlopen was |
+| `GET /api/v1/auth/me` | De ingelogde gebruiker, of `401` |
+| `GET /api/v1/health` | Alleen de beheerder (`403` voor een recruiter). Altijd `200`, met per onderdeel `up`/`down` |
+
+- **Wachtwoorden** als Argon2id-hash. **Sessie** in de tabel `sessions`: in de cookie staat een willekeurig token, in de
+  database alleen de sha256 ervan. Een sessie duurt max. 8 uur (`SESSION_MAX_HOURS`), ook als je actief bent.
+- **Cookie** `sourcing_session`: `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age` = sessieduur.
+- **Afschermen is de standaard.** Een router uit `api_router()` geeft `401` zonder sessie; met `access="admin"`
+  `403` voor een recruiter. Alleen `access="public"` is open (alleen inloggen gebruikt dat). `/health` (zonder
+  `/api/v1`) blijft open voor Docker, met alleen `ok`/`down`.
+- **Rem op inlogpogingen:** na `LOGIN_MAX_ATTEMPTS` (5) mislukte pogingen per e-mailadres binnen
+  `LOGIN_WINDOW_MINUTES` (15) volgt `429`; per IP-adres mag het 4 keer zo vaak. De tellers staan in het geheugen.
+- **CSRF:** `SameSite=Lax`, en elke POST, PUT, PATCH of DELETE van een andere herkomst (`Origin` of
+  `Sec-Fetch-Site`) krijgt `403`. Toegestane herkomst: `ALLOWED_ORIGINS`. Alleen JSON waar mogelijk; `POST /searches`
+  stuurt een bestand en valt daarom onder de herkomstcontrole.
+- **Logs:** wel `userId` en rol bij inloggen, nooit het e-mailadres of wachtwoord.
 
 ## Bronnen
 

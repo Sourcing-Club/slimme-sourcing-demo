@@ -5,11 +5,17 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 
-from app.core.config import Settings
+from app.api.deps import current_user
+from app.core.config import BACKEND_DIR, DB_DRIVER, Settings
 from app.main import create_app
+from tests.helpers import fake_user
 
 
 def _make_settings(**overrides: Any) -> Settings:
@@ -44,8 +50,26 @@ def app() -> FastAPI:
 
 @pytest.fixture
 def client(app: FastAPI) -> Iterator[TestClient]:
+    """Zonder ingelogde gebruiker."""
     with TestClient(app) as test_client:
         yield test_client
+
+
+def _client_as(app: FastAPI, role: str) -> Iterator[TestClient]:
+    # Zonder database: de ingelogde gebruiker is verzonnen. Het echte inloggen staat in test_auth.py.
+    app.dependency_overrides[current_user] = lambda: fake_user(role)
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def recruiter_client(app: FastAPI) -> Iterator[TestClient]:
+    yield from _client_as(app, "recruiter")
+
+
+@pytest.fixture
+def admin_client(app: FastAPI) -> Iterator[TestClient]:
+    yield from _client_as(app, "admin")
 
 
 @pytest.fixture
@@ -60,3 +84,19 @@ def database_url() -> str:
     if os.environ.get("REQUIRE_DB_TESTS") == "1":
         pytest.fail("REQUIRE_DB_TESTS=1, maar TEST_DATABASE_URL ontbreekt")
     pytest.skip("Geen TEST_DATABASE_URL: databasetest overgeslagen (draait wel in CI)")
+
+
+@pytest.fixture
+def migrated_database_url(database_url: str) -> str:
+    """De testdatabase op de nieuwste migratie, met lege tabellen voor gebruikers en sessies."""
+    url = make_url(database_url).set(drivername=DB_DRIVER)
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.attributes["database_url"] = url
+    config.attributes["configure_logger"] = False
+    command.upgrade(config, "head")
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM sessions"))
+        connection.execute(text("DELETE FROM users"))
+    engine.dispose()
+    return url.render_as_string(hide_password=False)
