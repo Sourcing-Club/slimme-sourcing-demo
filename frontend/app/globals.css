@@ -437,3 +437,27 @@ body {
   display: inline-block;
   padding-block: var(--rhc-space-max-xs, 0.25rem);
 }
+
+/* Status en resultaten (features/search-status): onder elkaar, met ruimte ertussen. */
+.search-status {
+  display: grid;
+  justify-items: start;
+  gap: var(--rhc-space-max-md, 1rem);
+  max-inline-size: 48rem;
+  min-inline-size: 0;
+  margin-block-start: var(--rhc-space-max-md, 1rem);
+  overflow-wrap: anywhere;
+}
+
+.search-status > :is(.utrecht-alert, .refresh-failed) {
+  justify-self: stretch;
+}
+
+.search-status__progress {
+  font-weight: bold;
+}
+
+/* De lijst met bronnen zonder extra ruimte erboven en eronder: het blok regelt de ruimte al. */
+.source-status-list {
+  margin-block: 0;
+}
