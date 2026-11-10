@@ -283,4 +283,23 @@ Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laa
   (graag het type in de frontend naar `string | null`), en `/api/v1/health` heeft geen check `ai-model` zolang de
   backend geen AI-model gebruikt. `reviewedCount` en `approvedCount` werken wel.
 - `GET /search-methods` geeft naast `id`, `name` en `description` ook `available`, `unavailableReason` en `options`
-  (de instellingen per bron als formuliervelden). `state` komt erbij in de volgende stap.
+  (de instellingen per bron als formuliervelden). `state` staat er nu ook in (zie hieronder).
+
+**Erbij gekomen in stap 5 deel 2 (10-11-2026):** endpoint 6, 8, 9 en 10, en de export voor Joran.
+
+- **6. `state`:** `"up"` als de bron is ingesteld, niet dicht is na een blokkade, en (bij onze eigen SearXNG)
+  antwoordt op `/healthz`. Exa, Brave en Serper vragen we niets, want elk verzoek kost tegoed. De status is hooguit
+  30 seconden oud. Extra veld `stateReason`: waarom `"down"`, bijv. "Kan SearXNG niet bereiken. Draait de
+  container?". `available` blijft "is ingesteld": alleen dan accepteert `POST /searches` de methode.
+- **8. `/admin/model-quality`:** zoals beschreven: 8 weken, oudste eerst, ook weken met `0`. `averageScore` en
+  `modelVersion` zijn `null` (geen AI, zie hierboven).
+- **9. `/admin/errors`:** een bron die faalt (bijv. "LinkedIn (via zoekmachine): Kan SearXNG niet bereiken. Draait
+  de container?") en elke onverwachte fout ("Onverwachte fout bij GET /api/v1/... (KeyError)."). Niet uit de logging
+  zelf, maar uit een eigen tabel met dezelfde `correlationId`: bij een `500` het id uit de problem+json, bij een bron
+  het id van `POST /searches`. Extra veld `source`: het id van de zoekmethode, of `null`.
+- **10. `/admin/exports`:** vastgelegd bij elke geslaagde export. Extra veld `format`: `"json"` of `"csv"`.
+- **Export (scherm 7, Joran):** `GET /searches/{id}/export` geeft `ExportData` met alleen de goedgekeurde kandidaten
+  en precies de velden van `ExportCandidate`. `409` ("De zoekopdracht loopt nog") zolang hij loopt. Extra:
+  `GET /searches/{id}/export.csv` (`;`, UTF-8 met BOM, formules onschadelijk gemaakt), ook in het exportlog.
+- **Open vraag 2:** het fouten- en exportlog blijven `RETENTION_LOG_DAYS` dagen staan, standaard 180. Dat is een
+  aanname tot de privacy officer een termijn geeft (#165).

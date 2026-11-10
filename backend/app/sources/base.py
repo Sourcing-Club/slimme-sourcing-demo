@@ -112,15 +112,25 @@ class Source(ABC):
         """Wat naast de opties bepaalt welk antwoord je krijgt (bijv. de zoekmachine). Hoort in de cachesleutel."""
         return ""
 
+    async def down_reason(self, context: SearchContext) -> str | None:
+        """None als de bron nu kan zoeken; anders een korte Nederlandse uitleg (`state` bij GET /search-methods).
+
+        Mag nooit tegoed kosten: een betaalde dienst vragen we hier niets. Standaard: is de bron ingesteld?
+        """
+        return self.unavailable_reason(context.settings)
+
+
+def closed_reason(limiter: ServiceLimiter, label: str) -> str | None:
+    """Waarom de dienst nog dicht is na een blokkade, of None als hij open is."""
+    if (wait := limiter.blocked_for()) > 0:
+        return f"{label} is tijdelijk dicht na een blokkade. Probeer het over {minutes_text(wait)} opnieuw."
+    return None
+
 
 def ensure_open(limiter: ServiceLimiter, label: str) -> None:
     """Gooit een SourceError als de dienst na een blokkade nog dicht is, zonder verzoek naar de dienst."""
-    if (wait := limiter.blocked_for()) > 0:
-        raise SourceError(
-            SourceErrorKind.RATE_LIMITED,
-            f"{label} is tijdelijk dicht na een blokkade. Probeer het over {minutes_text(wait)} opnieuw.",
-            retry_after=wait,
-        )
+    if message := closed_reason(limiter, label):
+        raise SourceError(SourceErrorKind.RATE_LIMITED, message, retry_after=limiter.blocked_for())
 
 
 async def request_json(

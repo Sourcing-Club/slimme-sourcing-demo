@@ -23,10 +23,12 @@ from app.core.middleware import RequestContextMiddleware
 from app.db.session import build_engine, build_session_factory
 from app.services.auth import LoginThrottle
 from app.services.cache import SourceCache
+from app.services.error_log import ErrorLog
 from app.services.http import build_http_client
 from app.services.rate_limit import RateLimiters
 from app.services.retention import retention_loop
 from app.services.searches import SearchJobs, SearchRuntime, recover_interrupted
+from app.services.source_health import SourceHealth
 from app.sources import unknown_source_ids
 from app.sources.base import SearchContext
 
@@ -43,6 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             context=SearchContext(settings=state.settings, http=http, limiters=state.rate_limiters),
             cache=SourceCache(state.session_factory, timedelta(days=state.settings.cache_ttl_days)),
             jobs=SearchJobs(),
+            error_log=state.error_log,
         )
         try:
             await recover_interrupted(state.session_factory)
@@ -51,7 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 "Onderbroken zoekopdrachten nakijken lukte niet",
                 extra={"fields": {"event": "search.recover_failed", "errorType": type(exc).__name__}},
             )
-        retention = asyncio.create_task(retention_loop(state.session_factory))
+        retention = asyncio.create_task(retention_loop(state.session_factory, state.error_log))
         try:
             yield
         finally:
@@ -91,6 +94,10 @@ def create_app(
     app.state.db_engine = build_engine(settings)
     app.state.session_factory = build_session_factory(app.state.db_engine)
     app.state.login_throttle = LoginThrottle(settings.login_max_attempts, settings.login_window_minutes * 60)
+    # Foutenlog voor scherm 8. Ook de middleware schrijft erin (onverwachte fouten).
+    app.state.error_log = ErrorLog(app.state.session_factory, settings.retention_log_days)
+    # Of een zoekmethode nu werkt (GET /search-methods), 30 seconden onthouden.
+    app.state.source_health = SourceHealth()
     # Eén limiet per externe dienst voor alle gebruikers samen (services/rate_limit.py).
     app.state.rate_limiters = rate_limiters or RateLimiters()
     app.state.http_transport = transport

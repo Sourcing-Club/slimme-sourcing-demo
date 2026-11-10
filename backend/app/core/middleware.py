@@ -1,4 +1,5 @@
-"""Middleware per verzoek: correlationId, verzoek loggen (zonder persoonsgegevens), onverwachte fouten afvangen."""
+"""Middleware per verzoek: correlationId, verzoek loggen (zonder persoonsgegevens), onverwachte fouten afvangen en in
+het foutenlog zetten."""
 
 import logging
 import re
@@ -47,14 +48,19 @@ class RequestContextMiddleware:
 
         try:
             await self.app(scope, receive, send_with_correlation_id)
-        except Exception:
+        except Exception as exc:
             # Geen tekst van de fout in de log of het antwoord: alleen het soort fout (zie core/logging.py).
             logger.exception(
                 "Onverwachte fout", extra={"fields": {"event": "http.unhandled_error", "route": _route(scope)}}
             )
-            if response_started:
+            # Was het antwoord al begonnen, dan kan er geen nette 500 meer achteraan: de server breekt het af.
+            already_started = response_started
+            if not already_started:
+                await problem_response(500)(scope, receive, send_with_correlation_id)
+            # Pas na het antwoord: de gebruiker wacht niet op het foutenlog.
+            await _record_error(scope, exc)
+            if already_started:
                 raise
-            await problem_response(500)(scope, receive, send_with_correlation_id)
         finally:
             route = _route(scope)
             logger.log(
@@ -84,3 +90,14 @@ def _incoming_correlation_id(scope: Scope) -> str | None:
 def _route(scope: Scope) -> str | None:
     """De route zonder ingevulde waarden, bijv. '/api/v1/searches/{search_id}'. Nooit de echte URL of querystring."""
     return getattr(scope.get("route"), "path", None)
+
+
+async def _record_error(scope: Scope, exc: Exception) -> None:
+    """Zet de fout in het foutenlog van scherm 8 (app.state.error_log, services/error_log.py): route en soort fout,
+    nooit de tekst van de fout."""
+    error_log = getattr(getattr(scope.get("app"), "state", None), "error_log", None)
+    if error_log is not None:
+        route = _route(scope) or "onbekende route"
+        await error_log.record(
+            "http.unhandled_error", f"Onverwachte fout bij {scope['method']} {route} ({type(exc).__name__})."
+        )
