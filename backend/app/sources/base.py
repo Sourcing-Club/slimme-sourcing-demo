@@ -6,7 +6,6 @@ Een nieuwe bron (bijv. Tavily of Linkup) maak je zo:
 3. Een test met verzonnen voorbeeldantwoorden (geen echte netwerkverzoeken in tests).
 """
 
-import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import StrEnum
@@ -16,6 +15,7 @@ import httpx2
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.config import Settings
+from app.core.text import minutes_text
 from app.schemas.base import ApiModel
 from app.services.http import send_with_retry
 from app.services.rate_limit import RateLimiters, ServiceLimiter
@@ -106,11 +106,6 @@ class Source(ABC):
     def cache_scope(self, options: Any, settings: Settings) -> str:
         """Wat naast de opties bepaalt welk antwoord je krijgt (bijv. de zoekmachine). Hoort in de cachesleutel."""
         return ""
-
-
-def minutes_text(seconds: float) -> str:
-    minutes = max(1, math.ceil(seconds / 60))
-    return "1 minuut" if minutes == 1 else f"{minutes} minuten"
 
 
 def ensure_open(limiter: ServiceLimiter, label: str) -> None:

@@ -13,10 +13,12 @@ from fastapi import FastAPI
 from app import __version__
 from app.api import health, v1
 from app.core.config import Settings, get_settings
+from app.core.csrf import OriginCheckMiddleware
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
-from app.db.session import build_engine
+from app.db.session import build_engine, build_session_factory
+from app.services.auth import LoginThrottle
 from app.sources import unknown_source_ids
 
 logger = logging.getLogger(__name__)
@@ -49,8 +51,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db_engine = build_engine(settings)
+    app.state.session_factory = build_session_factory(app.state.db_engine)
+    app.state.login_throttle = LoginThrottle(settings.login_max_attempts, settings.login_window_minutes * 60)
 
     register_exception_handlers(app)
+    # De laatst toegevoegde middleware draait als eerste: eerst het correlationId, dan de CSRF-controle
+    # (zodat ook een geweigerd verzoek een correlationId en een logregel krijgt).
+    app.add_middleware(OriginCheckMiddleware, allowed_origins=settings.allowed_origins)
     app.add_middleware(RequestContextMiddleware)
     app.include_router(health.router)
     for router in v1.routers:

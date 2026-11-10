@@ -88,11 +88,20 @@ PROBLEM_RESPONSES: dict[int | str, dict[str, Any]] = {
 class AppError(Exception):
     """Verwachte fout met een nette melding voor de gebruiker, bijv. 'bron niet bereikbaar'."""
 
-    def __init__(self, status: int, title: str | None = None, detail: str | None = None, type_: str = "about:blank"):
+    def __init__(
+        self,
+        status: int,
+        title: str | None = None,
+        detail: str | None = None,
+        type_: str = "about:blank",
+        headers: dict[str, str] | None = None,
+    ):
         self.status = status
         self.title = title or default_title(status)
         self.detail = detail
         self.type = type_
+        # Bijv. Retry-After bij 429.
+        self.headers = headers
         super().__init__(self.title)
 
 
@@ -128,7 +137,7 @@ def problem_response(
 
 
 async def _handle_app_error(_: Request, exc: AppError) -> JSONResponse:
-    return problem_response(exc.status, title=exc.title, detail=exc.detail, type_=exc.type)
+    return problem_response(exc.status, title=exc.title, detail=exc.detail, type_=exc.type, headers=exc.headers)
 
 
 async def _handle_http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
