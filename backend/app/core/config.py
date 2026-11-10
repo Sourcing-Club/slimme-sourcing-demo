@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     # direct verwijderd; de rest ruimt de backend elk uur op.
     retention_search_days: int = Field(default=30, ge=1, le=30)
     retention_candidate_days: int = Field(default=28, ge=1, le=28)
+    # Foutenlog en exportlog (scherm 8). Zonder kandidaatgegevens, maar het exportlog bevat wel e-mailadressen van
+    # medewerkers. Een half jaar is een aanname: de termijn vragen we aan de privacy officer (#165).
+    retention_log_days: int = Field(default=180, ge=1, le=730)
 
     # Inloggen (#156). Een sessie duurt max. 8 uur (AOE §5.2).
     session_max_hours: int = Field(default=8, ge=1, le=8)

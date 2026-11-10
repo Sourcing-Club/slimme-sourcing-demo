@@ -24,6 +24,7 @@ from app.sources.base import (
     SourceOptions,
     SourceResult,
     TermList,
+    closed_reason,
     ensure_open,
     minutes_text,
     request_json,
@@ -89,6 +90,8 @@ SEARXNG_LANGUAGES: dict[str, str] = {
 }
 # Zoekmachines geven per zoekopdracht maar een beperkt aantal pagina's (Brave: offset 0-9).
 MAX_PAGES = 10
+# Kort: scherm 3 wacht op deze controle (GET /search-methods).
+SEARXNG_HEALTH_TIMEOUT_SECONDS = 3.0
 
 
 class LinkedInXrayOptions(SourceOptions):
@@ -256,6 +259,20 @@ def engine_warning(engine: str, reason: object) -> str:
     return f"Zoekmachine {name} werkte niet (fout bij de zoekmachine)."
 
 
+async def _searxng_down_reason(context: SearchContext) -> str | None:
+    """SearXNG heeft /healthz: dat kost geen zoekopdracht bij DuckDuckGo of Bing."""
+    url = f"{(context.settings.searxng_url or '').rstrip('/')}/healthz"
+    try:
+        response = await context.http.get(url, timeout=SEARXNG_HEALTH_TIMEOUT_SECONDS)
+    except httpx2.TimeoutException:
+        return "SearXNG reageerde niet op tijd."
+    except httpx2.TransportError:
+        return "Kan SearXNG niet bereiken. Draait de container?"
+    if response.status_code != 200:
+        return f"SearXNG gaf een fout (HTTP {response.status_code})."
+    return None
+
+
 # ---------- de bron ----------
 
 
@@ -280,6 +297,23 @@ class LinkedInXraySource(Source):
         if self.configured_providers(settings):
             return None
         return "Er is geen zoekmachine ingesteld (SEARXNG_URL ontbreekt). Vraag de beheerder."
+
+    async def down_reason(self, context: SearchContext) -> str | None:
+        """Ingesteld, de zoekmachine is niet dicht na een blokkade, en de eigen SearXNG antwoordt.
+
+        Brave en Serper vragen we niets: elk verzoek kost tegoed. Of DuckDuckGo en Bing werken, merken we pas bij een
+        zoekopdracht; geven ze allebei niets, dan gaat de bron dicht en is hij hier ook 'down'.
+        """
+        settings = context.settings
+        if reason := self.unavailable_reason(settings):
+            return reason
+        # Met 'automatisch' (zo zoekt scherm 3) gebruikt de bron altijd de eerste zoekmachine die is ingesteld.
+        provider = self.configured_providers(settings)[0]
+        if reason := closed_reason(context.limiters.get(provider), PROVIDER_NAMES[provider]):
+            return reason
+        if provider == "searxng":
+            return await _searxng_down_reason(context)
+        return None
 
     def options_for_vacancy(self, job_title: str, region: str) -> LinkedInXrayOptions:
         # Zoals kandidaten_bulk.py: de functie als zoekterm. Nederland = nl.linkedin.com, EU = alle landen.

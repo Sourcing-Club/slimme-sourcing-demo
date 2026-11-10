@@ -1,4 +1,5 @@
-"""De hele flow tegen een echte PostgreSQL: zoekopdracht starten, status opvragen, kandidaten en besluiten.
+"""De hele flow tegen een echte PostgreSQL: zoekopdracht starten, status opvragen, kandidaten, besluiten, export en
+beheer (scherm 8).
 
 De bronnen praten met een nep-netwerk dat de verzonnen voorbeeldantwoorden uit tests/fixtures/ geeft, en de limiet
 gebruikt nep-tijd. Er gaat dus niets naar internet.
@@ -6,8 +7,11 @@ gebruikt nep-tijd. Er gaat dus niets naar internet.
 
 import asyncio
 import copy
+import csv
+import io
 import json
 import logging
+import re
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -21,7 +25,7 @@ from app.core.logging import JsonFormatter
 from app.core.security import hash_password
 from app.db import models
 from app.main import create_app
-from app.services.candidates import iso_week
+from app.services.candidates import iso_week, recent_weeks
 from app.services.rate_limit import RateLimiters
 from app.services.searches import INTERRUPTED
 from tests.helpers import FakeTime, fixture_json
@@ -31,8 +35,10 @@ pytestmark = pytest.mark.db
 PASSWORD = "test-wachtwoord"
 RECRUITER = "recruiter@example.org"
 OTHER = "ander@example.org"
+ADMIN = "beheerder@example.org"
 # Verzonnen vacature. De functietitel staat op de eerste regel.
 VACANCY = "Vacature: Inspecteur natuur (36 uur) - Provincie Voorbeeld\n\nWij zoeken een inspecteur natuur (verzonnen)."
+TITLE = "Inspecteur natuur (36 uur) - Provincie Voorbeeld"
 
 
 class FakeNetwork:
@@ -64,9 +70,9 @@ class FakeNetwork:
 def db_url(migrated_database_url: str) -> str:
     engine = create_engine(migrated_database_url)
     with engine.begin() as connection:
-        for email in (RECRUITER, OTHER):
+        for email, role in ((RECRUITER, "recruiter"), (OTHER, "recruiter"), (ADMIN, "admin")):
             connection.execute(
-                insert(models.User).values(email=email, password_hash=hash_password(PASSWORD), role="recruiter")
+                insert(models.User).values(email=email, password_hash=hash_password(PASSWORD), role=role)
             )
     engine.dispose()
     return migrated_database_url
@@ -97,6 +103,14 @@ def client(make_settings, db_url: str, network: FakeNetwork) -> Iterator[TestCli
     test_client = _client(make_settings, db_url, network)
     yield test_client
     test_client.__exit__(None, None, None)
+
+
+@pytest.fixture
+def admin(make_settings, db_url: str, network: FakeNetwork) -> Iterator[TestClient]:
+    """Ingelogd als beheerder (scherm 8)."""
+    admin_client = _client(make_settings, db_url, network, login_as=ADMIN)
+    yield admin_client
+    admin_client.__exit__(None, None, None)
 
 
 def _start(client: TestClient, methods: tuple[str, ...] = ("linkedin-xray",), region: str = "nl") -> str:
@@ -445,3 +459,156 @@ def test_search_that_was_running_during_a_restart_is_failed(make_settings, db_ur
         "candidateCount": 0,
         "message": INTERRUPTED,
     }
+
+
+# ---------- export (scherm 7) ----------
+
+
+def _approve(client: TestClient, search_id: str, *positions: int) -> list[str]:
+    candidates = client.get(f"/api/v1/searches/{search_id}/candidates").json()
+    ids = [candidates[position]["id"] for position in positions]
+    for candidate_id in ids:
+        assert client.patch(f"/api/v1/candidates/{candidate_id}", json={"decision": "approved"}).status_code == 200
+    return ids
+
+
+def test_export_has_only_the_approved_candidates_and_is_logged(client: TestClient, admin: TestClient) -> None:
+    search_id = _start(client)
+    _wait(client)
+    approved = _approve(client, search_id, 0, 2)
+
+    response = client.get(f"/api/v1/searches/{search_id}/export")
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    export = response.json()
+    assert (export["searchId"], export["vacancyTitle"]) == (search_id, TITLE)
+    assert [candidate["id"] for candidate in export["candidates"]] == approved
+    first = export["candidates"][0]
+    # Precies de velden van ExportCandidate in de frontend: geen profieltekst, details of mailtekst.
+    assert set(first) == {
+        "id",
+        "name",
+        "headline",
+        "country",
+        "score",
+        "explanation",
+        "requirements",
+        "sources",
+        "decision",
+    }
+    assert (first["name"], first["decision"], first["score"], first["requirements"]) == (
+        "Testpersoon Een",
+        "approved",
+        None,
+        [],
+    )
+
+    [entry] = admin.get("/api/v1/admin/exports").json()
+    assert datetime.fromisoformat(entry["exportedAt"]) == datetime.fromisoformat(export["generatedAt"])
+    assert {key: entry[key] for key in ("userEmail", "searchId", "vacancyTitle", "candidateCount", "format")} == {
+        "userEmail": RECRUITER,
+        "searchId": search_id,
+        "vacancyTitle": TITLE,
+        "candidateCount": 2,
+        "format": "json",
+    }
+
+
+def test_csv_export_opens_well_in_excel_and_is_logged(client: TestClient, admin: TestClient) -> None:
+    search_id = _start(client)
+    _wait(client)
+    _approve(client, search_id, 1)
+
+    response = client.get(f"/api/v1/searches/{search_id}/export.csv")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "text/csv; charset=utf-8"
+    assert response.headers["cache-control"] == "no-store"
+    assert re.fullmatch(
+        r'attachment; filename="kandidaten-inspecteur-natuur-36-uur-provincie-\d{4}-\d{2}-\d{2}\.csv"',
+        response.headers["content-disposition"],
+    )
+    assert response.content.startswith(b"\xef\xbb\xbf")
+    header, row = csv.reader(io.StringIO(response.content.decode("utf-8-sig")), delimiter=";")
+    values = dict(zip(header, row, strict=True))
+    assert (values["naam"], values["bronnen"]) == ("Voorbeeld Twee", "LinkedIn (via zoekmachine)")
+    assert values["profiel"].startswith("https://nl.linkedin.com/in/")
+    assert values["zoekopdrachten"].startswith('"Inspecteur natuur" ')
+
+    [entry] = admin.get("/api/v1/admin/exports").json()
+    assert (entry["format"], entry["candidateCount"]) == ("csv", 1)
+
+
+def test_export_of_a_running_or_someone_elses_search_is_refused(
+    client: TestClient, admin: TestClient, network: FakeNetwork
+) -> None:
+    network.release = asyncio.Event()
+    search_id = _start(client)
+
+    running = client.get(f"/api/v1/searches/{search_id}/export")
+    assert running.status_code == 409
+    assert running.json()["title"] == "De zoekopdracht loopt nog"
+    client.portal.call(network.release.set)
+    _wait(client)
+
+    # Ook de beheerder kan de kandidaten van een ander niet exporteren.
+    assert [admin.get(f"/api/v1/searches/{search_id}/{path}").status_code for path in ("export", "export.csv")] == [
+        404,
+        404,
+    ]
+    assert admin.get("/api/v1/admin/exports").json() == []
+
+
+# ---------- beheer (scherm 8) ----------
+
+
+def test_failing_source_is_in_the_error_log_with_the_correlation_id(
+    client: TestClient, admin: TestClient, network: FakeNetwork
+) -> None:
+    network.searxng_down = True
+    started = client.post(
+        "/api/v1/searches", data={"vacancyText": VACANCY, "region": "nl", "methodIds": ["linkedin-xray"]}
+    )
+    _wait(client)
+
+    [error] = admin.get("/api/v1/admin/errors").json()
+
+    assert error["message"] == "LinkedIn (via zoekmachine): Kan SearXNG niet bereiken. Draait de container?"
+    assert error["source"] == "linkedin-xray"
+    # De zoekopdracht liep op de achtergrond, met het correlationId van het verzoek dat hem startte.
+    assert error["correlationId"] == started.headers["x-correlation-id"]
+
+
+def test_unexpected_error_is_in_the_error_log_without_its_text(client: TestClient, admin: TestClient) -> None:
+    async def crash() -> None:
+        raise RuntimeError("Fout bij het profiel van Testpersoon Een")
+
+    client.app.add_api_route("/api/v1/test/crash", crash)
+    response = client.get("/api/v1/test/crash")
+
+    assert response.status_code == 500
+    [error] = admin.get("/api/v1/admin/errors").json()
+    assert error["message"] == "Onverwachte fout bij GET /api/v1/test/crash (RuntimeError)."
+    assert (error["correlationId"], error["source"]) == (response.headers["x-correlation-id"], None)
+
+
+def test_model_quality_has_eight_weeks_with_the_decisions_of_this_week(client: TestClient, admin: TestClient) -> None:
+    search_id = _start(client)
+    _wait(client)
+    first, second, _ = (c["id"] for c in client.get(f"/api/v1/searches/{search_id}/candidates").json())
+    client.patch(f"/api/v1/candidates/{first}", json={"decision": "approved"})
+    client.patch(f"/api/v1/candidates/{second}", json={"decision": "rejected"})
+
+    weeks = admin.get("/api/v1/admin/model-quality").json()
+
+    now = datetime.now(UTC)
+    assert [week["week"] for week in weeks] == recent_weeks(now)
+    assert weeks[-1] == {
+        "week": iso_week(now),
+        "reviewedCount": 2,
+        "approvedCount": 1,
+        "averageScore": None,
+        "modelVersion": None,
+    }
+    assert [week["reviewedCount"] for week in weeks[:-1]] == [0] * 7

@@ -150,3 +150,46 @@ class DecisionStat(Base):
     week: Mapped[str] = mapped_column(String(8), primary_key=True)
     reviewed_count: Mapped[int] = mapped_column(Integer, default=0)
     approved_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ErrorLogEntry(Base):
+    """Fout voor de beheerder (scherm 8, GET /admin/errors). Bewaard tot RETENTION_LOG_DAYS.
+
+    Alleen een korte Nederlandse melding die de backend zelf maakt (nooit de tekst van een exception), zonder
+    persoonsgegevens. Met het correlationId vindt de beheerder dezelfde fout terug in de JSON-log.
+    """
+
+    __tablename__ = "error_log"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    # Soort fout, zoals 'event' in de JSON-log (bijv. 'source.failed').
+    event: Mapped[str] = mapped_column(String(50))
+    # De zoekmethode, als de fout bij een bron hoort.
+    source_id: Mapped[str | None] = mapped_column(String(40))
+    message: Mapped[str] = mapped_column(String(500))
+    correlation_id: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class ExportLogEntry(Base):
+    """Wie wanneer welke kandidatenlijst exporteerde (AVG: verantwoordingsplicht; GET /admin/exports).
+
+    Zonder kandidaatgegevens. Het log blijft langer bewaard dan de zoekopdracht (RETENTION_LOG_DAYS), dus geen
+    verwijzingen maar kopieën: ook na het opruimen van de zoekopdracht of het account blijft leesbaar wie wat deed.
+    """
+
+    __tablename__ = "export_log"
+    __table_args__ = (CheckConstraint("format IN ('json', 'csv')", name="format"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    exported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    # De medewerker die exporteerde, niet de kandidaat.
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    user_email: Mapped[str] = mapped_column(String(254))
+    search_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    vacancy_title: Mapped[str] = mapped_column(String(200))
+    # 'json' (scherm 7: de frontend maakt er een Word-bestand van) of 'csv'.
+    format: Mapped[str] = mapped_column(String(4))
+    candidate_count: Mapped[int] = mapped_column(Integer)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

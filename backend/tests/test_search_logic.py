@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.candidates import CandidateUpdate
-from app.services.candidates import iso_week
+from app.services.candidates import iso_week, recent_weeks
 from app.services.merge import country_of, headline, merge_results, source_label
 from app.services.vacancy import search_term, vacancy_title
 from app.sources.base import Profile, SourceResult
@@ -120,6 +120,27 @@ def test_country_headline_and_source_label() -> None:
 )
 def test_decisions_are_counted_per_iso_week_in_dutch_time(moment: datetime, week: str) -> None:
     assert iso_week(moment) == week
+
+
+def test_model_quality_shows_the_last_eight_weeks_oldest_first_across_the_new_year() -> None:
+    # Woensdag 6 januari 2027. 2026 heeft een week 53.
+    assert recent_weeks(datetime(2027, 1, 6, 12, 0, tzinfo=UTC)) == [
+        "2026-W47",
+        "2026-W48",
+        "2026-W49",
+        "2026-W50",
+        "2026-W51",
+        "2026-W52",
+        "2026-W53",
+        "2027-W01",
+    ]
+
+
+def test_summer_time_does_not_skip_a_week() -> None:
+    # Maandag 12 april 2027, 00:30 zomertijd (in UTC nog zondag). Acht weken terug was het wintertijd.
+    weeks = recent_weeks(datetime(2027, 4, 11, 22, 30, tzinfo=UTC))
+
+    assert weeks == [f"2027-W{week:02d}" for week in range(8, 16)]
 
 
 @pytest.mark.parametrize("values", [{}, {"decision": "misschien"}, {"decision": "open"}, {"onbekend": 1}])

@@ -100,5 +100,8 @@ def migrated_database_url(database_url: str) -> str:
         connection.execute(text("DELETE FROM users"))
         connection.execute(text("DELETE FROM source_cache"))
         connection.execute(text("DELETE FROM decision_stats"))
+        # Het fouten- en exportlog verwijzen niet naar gebruikers (ze blijven langer bewaard).
+        connection.execute(text("DELETE FROM error_log"))
+        connection.execute(text("DELETE FROM export_log"))
     engine.dispose()
     return url.render_as_string(hide_password=False)
