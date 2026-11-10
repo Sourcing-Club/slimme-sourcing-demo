@@ -73,7 +73,9 @@ eigen endpoint, types, query-key en MSW-handler erbij, met de routes uit de Open
 aannames (zie PR #197).
 
 De browser praat altijd met dezelfde origin (`/api/v1`). Zo werkt de sessiecookie (HTTPOnly) zonder CORS.
-Hoe `/api/v1` bij de echte backend uitkomt (reverse proxy of rewrite), wordt besloten bij de uitrol (#184).
+`proxy.ts` stuurt `/api/v1` door naar `BACKEND_URL`. Die wordt bij elk verzoek gelezen, niet bij `next build`: zo werkt één
+Docker-image in Docker Compose (`http://backend:8000`) en op een platform. Bij `npm run dev` zonder `BACKEND_URL` is het
+`http://localhost:8000`. Ontbreekt `BACKEND_URL` buiten `npm run dev`, dan geeft `/api/v1` een 503 (en een regel in de serverlog).
 
 ## Inloggen (#156)
 

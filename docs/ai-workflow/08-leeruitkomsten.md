@@ -33,7 +33,7 @@ Indicatoren die niet in deze workflow zitten (bijv. AD, PJM, POS) staan onderaan
 | DVO 2–3 teststrategie, security/performance | Testen + review-checklist | Lighthouse, WCAG, security-check | #172, #174 |
 | DVO 4 proces verbeteren | **AGENTS.md en prompts bijwerken na fouten** | PR's op workflow + sprintreview | #175, #187 |
 | DVO 5 scrum | Cyclus per kaart op het bord | Bord + sprintreviews | #187 |
-| DVO 6 tools inrichten | Pipeline, Docker Compose (frontend) | Config + uitleg | #155, #184 |
+| DVO 6 tools inrichten | Pipeline, Docker Compose (frontend) | Config + uitleg | #155 |
 
 ## Issam – BSD, DVO, DEV
 
@@ -51,7 +51,7 @@ Indicatoren die niet in deze workflow zitten (bijv. AD, PJM, POS) staan onderaan
 | BSD 4 koppelingen en beveiliging | Kaarten inloggen (backend) en AI/bronnen | Hashing, sessie, prompt-injectietest | #156, #167 |
 | BSD 5 CI/CD en tests | Pipeline met tests als poort | Pipeline-config | #155, #171 |
 | BSD 6 monitoring | Kaart monitoring | Dashboard + health | #173 |
-| BSD 7 documentatie en overdracht | OpenAPI + beheerplan | `/docs`, overdrachtsdocument | #182, #184 |
+| BSD 7 documentatie en overdracht | OpenAPI + beheerplan | `/docs`, overdrachtsdocument | #182 |
 | DVO 1–6 | Zelfde als Levi, vanuit de backend | Zie #192 | #152, #155, #169, #172, #175, #187 |
 
 ## Buiten deze workflow

@@ -42,7 +42,7 @@ De schermen 4 tot en met 7 (Joran) hebben hun eigen endpoints; zie [Afstemming m
 
 | Onderwerp | Afspraak |
 |---|---|
-| Basis-URL | Alles onder `/api/v1`. De browser praat met dezelfde origin; de proxy naar de backend komt bij de uitrol (#184) |
+| Basis-URL | Alles onder `/api/v1`. De browser praat met dezelfde origin; `frontend/proxy.ts` stuurt het door naar de backend |
 | JSON | camelCase. Datums als ISO 8601 in UTC met `Z`, bijv. `"2026-11-04T08:10:00Z"`. Id's als string |
 | Sessie | HTTPOnly-cookie, max. 8 uur. De frontend ziet de cookie nooit |
 | Geen sessie | `401`. De frontend stuurt dan door naar `/login` |
@@ -236,7 +236,7 @@ Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laa
 
 1. Issam bouwt de endpoints volgens dit document en zet ze in de OpenAPI-spec (`/docs`, #164).
 2. Frontend: types genereren uit de spec (`openapi-typescript`) en `frontend/api/types.ts` weggooien.
-3. Starten met `npm run dev` (zonder `:mock`) achter de proxy naar `/api/v1` (#184).
+3. Starten met `npm run dev` (zonder `:mock`). `frontend/proxy.ts` stuurt `/api/v1` door naar de backend op `http://localhost:8000`.
 4. De nep-backend in `frontend/mocks/` blijft voor de tests, maar moet blijven kloppen met de spec.
 5. `dev:mock` en wat erbij hoort weghalen: zie "Tijdelijk: weg als de backend er is" in `frontend/README.md`.
 

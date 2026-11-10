@@ -1,13 +1,26 @@
-# Slimme Sourcing: de backend lokaal draaien met één commando.
+# Slimme Sourcing: de hele app lokaal draaien met één commando.
 #   cp .env.example .env          (vul POSTGRES_PASSWORD en SEARXNG_SECRET in)
 #   docker compose up -d --build
+#   open http://localhost:3000
 #
 # Poorten staan alleen op 127.0.0.1 open, niet op het netwerk. Open de database en SearXNG nooit naar buiten.
-# Nog niet in deze opzet: frontend en uitrol (#184), Prometheus en Grafana (#173).
+# Nog niet in deze opzet: Prometheus en Grafana (#173).
 
 name: slimme-sourcing
 
 services:
+  # De browser praat alleen met de frontend. Die stuurt /api/v1 door naar de backend (frontend/proxy.ts).
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
   backend:
     build: ./backend
     environment:
