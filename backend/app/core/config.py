@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     source_cooldown_minutes: int = Field(default=15, ge=1, le=24 * 60)
     # Zo lang mag één bron over een zoekopdracht doen. Een hele zoekopdracht hoort binnen 5 minuten klaar te zijn.
     source_timeout_seconds: int = Field(default=240, ge=10, le=600)
+    # Zoveel zoekopdrachten mag één gebruiker per uur starten. Met Exa aan kost elke zoekopdracht tegoed.
+    searches_per_hour: int = Field(default=20, ge=1, le=500)
 
     # Bewaartermijnen (AOE §5.2; nog af te stemmen met de privacy officer, #165). Een afgewezen kandidaat wordt
     # direct verwijderd; de rest ruimt de backend elk uur op.

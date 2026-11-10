@@ -21,7 +21,7 @@ class SourceRef(ApiModel):
 
     id: UUID
     # Het id van de zoekmethode, bijv. 'linkedin-xray' (zelfde lijst als GET /search-methods).
-    source: str
+    method_id: str
     # Wat de recruiter ziet, bijv. 'LinkedIn-profiel'.
     label: str
     # Komt van buiten: de frontend toont alleen https-links (SourceLink).

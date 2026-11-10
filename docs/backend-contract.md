@@ -258,7 +258,7 @@ Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laa
 - `POST /searches`: voorlopig alleen `vacancyText`. Met `vacancyUrl` of `vacancyFile` geeft de backend `422` met de
   uitleg "Plak voorlopig de tekst van de vacature". De functietitel komt uit de eerste regel van de vacature.
 - `SearchSummary` heeft ook `region`. In `sources` van een zoekopdracht en van een kandidaat staat het id uit
-  `GET /search-methods` (bijv. `linkedin-xray`), zoals hieronder bij "Afstemming" geadviseerd.
+  `GET /search-methods` (bijv. `linkedin-xray`) in het veld `methodId`, zoals hieronder bij "Afstemming" geadviseerd.
 - Een kandidaat heeft ook `location` en `details` (label en waarde, bijv. "Opleiding").
 
 - Sessiecookie `sourcing_session`: `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, max. 8 uur (ook bij gebruik).
@@ -296,10 +296,18 @@ Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laa
 - **9. `/admin/errors`:** een bron die faalt (bijv. "LinkedIn (via zoekmachine): Kan SearXNG niet bereiken. Draait
   de container?") en elke onverwachte fout ("Onverwachte fout bij GET /api/v1/... (KeyError)."). Niet uit de logging
   zelf, maar uit een eigen tabel met dezelfde `correlationId`: bij een `500` het id uit de problem+json, bij een bron
-  het id van `POST /searches`. Extra veld `source`: het id van de zoekmethode, of `null`.
+  het id van `POST /searches`. Extra veld `methodId`: het id van de zoekmethode, of `null`.
 - **10. `/admin/exports`:** vastgelegd bij elke geslaagde export. Extra veld `format`: `"json"` of `"csv"`.
 - **Export (scherm 7, Joran):** `GET /searches/{id}/export` geeft `ExportData` met alleen de goedgekeurde kandidaten
   en precies de velden van `ExportCandidate`. `409` ("De zoekopdracht loopt nog") zolang hij loopt. Extra:
   `GET /searches/{id}/export.csv` (`;`, UTF-8 met BOM, formules onschadelijk gemaakt), ook in het exportlog.
 - **Open vraag 2:** het fouten- en exportlog blijven `RETENTION_LOG_DAYS` dagen staan, standaard 180. Dat is een
   aanname tot de privacy officer een termijn geeft (#165).
+
+**Na de review van Joran op #241 (10-11-2026):**
+
+- **Veldnamen zoals in de frontend:** `SourceProgress` is nu `{methodId, name, status, candidateCount, message?}`
+  en `SourceRef` is `{id, methodId, label, url}`: `methodId` zoals `methodIds` bij `POST /searches`, en `name` is de
+  naam van de zoekmethode. Zonder melding ontbreekt `message` (in de frontend optioneel).
+- `POST /searches` geeft `429` (met `Retry-After`) boven `SEARCHES_PER_HOUR` zoekopdrachten per gebruiker per uur
+  (standaard 20), en `413` als het verzoek groter is dan 6 MB.

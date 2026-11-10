@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.db import models
 from app.services.retention import cleanup
+from app.services.searches import STALLED, fail_stalled
 
 pytestmark = [pytest.mark.db, pytest.mark.anyio]
 
@@ -133,3 +134,49 @@ async def test_cleanup_removes_only_what_is_past_its_retention(migrated_database
     assert _ids(db_url, models.ErrorLogEntry.id) == {fresh_error}
     # Het exportlog blijft staan als de zoekopdracht al weg is (verantwoordingsplicht).
     assert _ids(db_url, models.ExportLogEntry.id) == {fresh_export}
+
+
+def _running_search(user_id: uuid.UUID, search_id: uuid.UUID, created_at: datetime):
+    return insert(models.Search).values(
+        id=search_id,
+        user_id=user_id,
+        vacancy_title="Verzonnen vacature",
+        region="nl",
+        status="running",
+        candidate_count=0,
+        created_at=created_at,
+        expires_at=created_at + timedelta(days=30),
+    )
+
+
+def _rows(db_url: str, statement) -> dict:
+    engine = create_engine(db_url)
+    with engine.connect() as connection:
+        rows = dict(connection.execute(statement).all())
+    engine.dispose()
+    return rows
+
+
+async def test_search_that_keeps_running_is_failed_after_half_an_hour(migrated_database_url: str) -> None:
+    db_url = migrated_database_url
+    user_id, stalled, fresh = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    _insert(
+        db_url,
+        insert(models.User).values(id=user_id, email="recruiter@example.org", password_hash="x", role="recruiter"),
+        # Bijv. de database was weg toen de zoekopdracht klaar was: hij bleef op 'running' staan.
+        _running_search(user_id, stalled, NOW - timedelta(minutes=31)),
+        _running_search(user_id, fresh, NOW - timedelta(minutes=5)),
+        insert(models.SearchSource).values(search_id=stalled, source_id="linkedin-xray", status="running"),
+        insert(models.SearchSource).values(search_id=fresh, source_id="linkedin-xray", status="running"),
+    )
+    engine = create_async_engine(db_url)
+    try:
+        assert await fail_stalled(async_sessionmaker(engine, expire_on_commit=False), now=NOW) == 1
+    finally:
+        await engine.dispose()
+
+    assert _rows(db_url, select(models.Search.id, models.Search.status)) == {stalled: "failed", fresh: "running"}
+    assert _rows(db_url, select(models.SearchSource.search_id, models.SearchSource.message)) == {
+        stalled: STALLED,
+        fresh: None,
+    }

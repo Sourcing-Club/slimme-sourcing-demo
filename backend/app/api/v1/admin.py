@@ -51,7 +51,7 @@ async def list_errors(db: DbSession) -> list[ErrorLogEntry]:
             occurred_at=row.occurred_at,
             message=row.message,
             correlation_id=row.correlation_id,
-            source=row.source_id,
+            method_id=row.source_id,
         )
         for row in rows
     ]

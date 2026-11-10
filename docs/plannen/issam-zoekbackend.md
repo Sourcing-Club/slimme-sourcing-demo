@@ -122,6 +122,9 @@ scrapen (de Google-engine staat in SearXNG uit), CAPTCHA's of bot-detectie omzei
 - [ ] Instellingen per bron op scherm 3: afstemmen met Levi
 - [ ] Toets privacy officer (#165) voor LinkedIn X-ray, Exa, Serper, Brave en GitHub
 - [ ] Bewaartermijn van het fouten- en exportlog (nu 180 dagen, `RETENTION_LOG_DAYS`): privacy officer (#165)
+- [ ] Afwijzen en de cache: een afgewezen kandidaat is direct weg, maar het bronantwoord met zijn profiel blijft tot
+      `CACHE_TTL_DAYS` (7) in de cache en komt bij dezelfde zoekterm terug. Mag dat, of korter (0 = uit)? (#165,
+      review van Joran op #241)
 - [ ] AVG-grondslag: functionaris gegevensbescherming
 - [ ] Hosting en CD; waar draait de nachtelijke rooktest (SearXNG draait lokaal)
 - [ ] LinkedIn X-ray via SearXNG (getest 06-11-2026): Bing negeert `site:` en DuckDuckGo gaf een CAPTCHA, dus 0
