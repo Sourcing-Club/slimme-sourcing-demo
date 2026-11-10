@@ -8,9 +8,8 @@ Er staan nu:
 - stap 1: het skelet (`/health`, foutafhandeling, logging, PostgreSQL, Docker Compose en de pipeline);
 - stap 2 en 3: de bronnen LinkedIn X-ray en Exa, met gedeelde limiet, cache en `GET /api/v1/search-methods`;
 - stap 4: inloggen en rechten (`/api/v1/auth/...`, rollen recruiter en beheerder, `GET /api/v1/health`);
-- stap 5 (deel 1): zoekopdrachten starten en volgen, kandidaten, besluiten en opruimen.
-
-Export, exportlog, foutenlog en de beheer-endpoints komen in deel 2 van stap 5 (zie `docs/backend-contract.md`).
+- stap 5: zoekopdrachten starten en volgen, kandidaten, besluiten, opruimen, export (JSON en CSV) en de
+  beheer-endpoints voor scherm 8 (besluiten per week, foutenlog, exportlog, status per zoekmethode).
 
 ## Starten met Docker Compose
 
@@ -83,7 +82,7 @@ TEST_DATABASE_URL=postgresql+psycopg://sourcing:<wachtwoord>@localhost:5432/sour
 | `app/db/` | Databaseverbinding, modellen en Alembic-migraties |
 | `app/schemas/` | Wat de API in- en uitgaat (Pydantic, JSON in camelCase) |
 | `app/sources/` | De bronnen: één bestand per bron, met dezelfde interface (`base.py`) |
-| `app/services/` | Gedeelde limiet per dienst, HTTP-client, cache en het uitvoeren van één bron |
+| `app/services/` | Gedeelde limiet per dienst, HTTP-client, cache, zoekopdrachten uitvoeren, samenvoegen, export, foutenlog, status per bron en opruimen |
 | `tests/` | pytest, alleen met verzonnen gegevens; voorbeeldantwoorden van diensten in `tests/fixtures/` |
 
 ## Inloggen en rechten (#156)
@@ -135,13 +134,51 @@ Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van scherm 4–
 - **Besluiten tellen:** het eerste besluit over een kandidaat telt mee per ISO-week in Nederlandse tijd (tabel
   `decision_stats`, alleen aantallen) voor `GET /admin/model-quality`.
 - **Opruimen:** elk uur zoekopdrachten na `RETENTION_SEARCH_DAYS` (30), kandidaten na `RETENTION_CANDIDATE_DAYS` (28),
-  verlopen cache en sessies. Zoekopdrachten die liepen tijdens een herstart, staan na het opstarten op `failed`.
+  verlopen cache en sessies, en het fouten- en exportlog na `RETENTION_LOG_DAYS` (180, een aanname tot de privacy
+  officer een termijn geeft, #165). Zoekopdrachten die liepen tijdens een herstart, staan na het opstarten op `failed`.
+
+## Export (scherm 7, #163)
+
+| Endpoint | Wat |
+|---|---|
+| `GET /api/v1/searches/{id}/export` | JSON zoals `ExportData` van de frontend: alleen de goedgekeurde kandidaten, met precies de velden van `ExportCandidate`. De frontend maakt er het Word-bestand van |
+| `GET /api/v1/searches/{id}/export.csv` | Dezelfde kandidaten als CSV met `;` en UTF-8 met BOM (opent goed in Excel), met de kolommen van `kandidaten_bulk.py` plus `land` en `overig` |
+
+- `409` zolang de zoekopdracht loopt; een zoekopdracht van een ander geeft `404`.
+- **Exportlog:** elke export staat in de tabel `export_log`: wie (id en e-mailadres van de medewerker), welke
+  zoekopdracht (id en titel), hoe laat, welk formaat en hoeveel kandidaten. Geen kandidaatgegevens. Lukt het
+  vastleggen niet, dan is er ook geen export. Het log blijft staan als de zoekopdracht al is opgeruimd.
+- **CSV-injectie:** een cel die met `=`, `+`, `-`, `@`, tab of CR begint, krijgt een `'` ervoor. Zo voert een
+  spreadsheet tekst van internet (bijv. een profieltitel) nooit uit als formule.
+- `Cache-Control: no-store`: de browser bewaart de export niet in zijn cache.
+
+## Beheer (scherm 8)
+
+Volgens `docs/backend-contract.md` (endpoint 6–10). De endpoints onder `/api/v1/admin` zijn alleen voor de beheerder
+(`403` voor een recruiter).
+
+| Endpoint | Wat |
+|---|---|
+| `GET /api/v1/search-methods` | Per zoekmethode ook `state` (`up`/`down`) en `stateReason`. Voor iedereen die is ingelogd (scherm 3 en 8) |
+| `GET /api/v1/admin/model-quality` | De laatste 8 ISO-weken, oudste eerst, ook weken zonder besluiten. `averageScore` en `modelVersion` zijn `null` (geen AI) |
+| `GET /api/v1/admin/errors` | De laatste 20 fouten, nieuwste eerst, met `correlationId` (en `source` als de fout bij een zoekmethode hoort) |
+| `GET /api/v1/admin/exports` | De laatste 50 exports, nieuwste eerst (en `format`: `json` of `csv`) |
+
+- **`state`:** `down` als de bron niet is ingesteld, na een blokkade nog dicht is, of als de eigen SearXNG niet
+  antwoordt op `/healthz`. Betaalde diensten (Exa, Brave, Serper) vragen we niets, want dat kost tegoed. De backend
+  onthoudt de status 30 seconden. Of DuckDuckGo en Bing werken, merkt hij pas bij een zoekopdracht. Verandert de
+  status, dan staat dat in de log (`source.state_changed`).
+- **Foutenlog** (tabel `error_log`): een bron die faalt (niet bereikbaar, te laat, tegoed op, geblokkeerd) en elke
+  onverwachte fout (`500`). Alleen een korte melding die de backend zelf maakt, nooit de tekst van een exception.
+  Het `correlationId` is hetzelfde als in de JSON-log: bij een zoekopdracht het id van `POST /searches`, bij een
+  `500` het id uit de foutmelding. Een waarschuwing (één zoekmachine werkte niet, wel resultaten) staat er niet in.
 
 ## Bronnen
 
 Elke bron is een klasse in `app/sources/` met een optiemodel (dezelfde opties en standaardwaarden als het
-script waar hij op is gebaseerd). `GET /api/v1/search-methods` geeft per bron die opties en of de bron
-beschikbaar is; scherm 3 kan daar zelf formuliervelden van maken.
+script waar hij op is gebaseerd). `GET /api/v1/search-methods` geeft per bron die opties, of de bron is ingesteld
+(`available`) en of hij nu werkt (`state`, via `down_reason()` van de bron); scherm 3 kan van de opties zelf
+formuliervelden maken.
 
 | Bron | Gebaseerd op | Status |
 |---|---|---|

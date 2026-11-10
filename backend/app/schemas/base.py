@@ -1,7 +1,12 @@
 """Basis voor alle modellen die de API in- of uitgaan: JSON in camelCase (AGENTS.md §5)."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
+
+# Werkt een onderdeel of zoekmethode nu? Zoals `HealthState` in de frontend (scherm 8).
+HealthState = Literal["up", "down"]
 
 
 class ApiModel(BaseModel):

@@ -20,6 +20,7 @@ from app.core.config import Settings
 from app.core.text import minutes_text
 from app.db import models
 from app.services.cache import SourceCache
+from app.services.error_log import ErrorLog
 from app.services.merge import MergedProfile, country_of, merge_results
 from app.services.source_runner import run_source
 from app.sources.base import SearchContext, Source, SourceError, SourceOptions, SourceResult
@@ -63,6 +64,7 @@ class SearchRuntime:
     context: SearchContext
     cache: SourceCache | None
     jobs: SearchJobs
+    error_log: ErrorLog
 
 
 @dataclass(frozen=True)
@@ -117,8 +119,11 @@ async def execute_search(runtime: SearchRuntime, search_id: uuid.UUID, plans: li
         outcomes = await asyncio.gather(*(_run_plan(runtime, search_id, plan) for plan in plans))
         found = [(plan.source.id, result) for plan, result in zip(plans, outcomes, strict=True) if result is not None]
         status, count = await _store_candidates(runtime, search_id, merge_results(found), succeeded=bool(found))
-    except Exception:
+    except Exception as exc:
         logger.exception("Zoekopdracht mislukt", extra={"fields": {"event": "search.unhandled_error"}})
+        await runtime.error_log.record(
+            "search.unhandled_error", f"Zoekopdracht mislukt door een onverwachte fout ({type(exc).__name__})."
+        )
         status, count = await _mark_failed(runtime, search_id), 0
     logger.info(
         "Zoekopdracht klaar",
@@ -135,9 +140,15 @@ async def execute_search(runtime: SearchRuntime, search_id: uuid.UUID, plans: li
 
 
 async def _run_plan(runtime: SearchRuntime, search_id: uuid.UUID, plan: SourcePlan) -> SourceResult | None:
-    """Eén bron, met time-out. De status van die bron staat meteen in de database (zichtbaar op scherm 4)."""
+    """Eén bron, met time-out. De status van die bron staat meteen in de database (zichtbaar op scherm 4).
+
+    Faalt de bron, dan komt dat ook in het foutenlog van scherm 8. Een waarschuwing (bijv. één zoekmachine werkte
+    niet, maar er zijn wel resultaten) niet: die ziet de recruiter bij de zoekopdracht.
+    """
     timeout = runtime.settings.source_timeout_seconds
     result: SourceResult | None = None
+    # (soort fout, melding voor de beheerder) als de bron faalt.
+    failure: tuple[str, str] | None = None
     try:
         result = await asyncio.wait_for(
             run_source(plan.source, plan.options, runtime.context, runtime.cache), timeout=timeout
@@ -145,11 +156,14 @@ async def _run_plan(runtime: SearchRuntime, search_id: uuid.UUID, plan: SourcePl
         message = " ".join(result.warnings) or None
     except SourceError as exc:
         message = exc.message
+        failure = ("source.failed", exc.message)
     except TimeoutError:
         message = f"{plan.source.name} reageerde niet binnen {minutes_text(timeout)}."
+        failure = ("source.timeout", f"Geen antwoord binnen {minutes_text(timeout)}.")
         logger.warning("Bron te laat", extra={"fields": {"event": "source.timeout", "source": plan.source.id}})
-    except Exception:
+    except Exception as exc:
         message = UNEXPECTED
+        failure = ("source.unhandled_error", f"Onverwachte fout ({type(exc).__name__}).")
         logger.exception("Onverwachte fout bij een bron", extra={"fields": {"event": "source.unhandled_error"}})
 
     async with runtime.session_factory() as db:
@@ -162,7 +176,10 @@ async def _run_plan(runtime: SearchRuntime, search_id: uuid.UUID, plan: SourcePl
             row.cost_usd = result.cost_usd if result else None
             row.from_cache = result.from_cache if result else False
             row.finished_at = datetime.now(UTC)
-            await db.commit()
+        if failure is not None:
+            event, detail = failure
+            db.add(runtime.error_log.entry(event, f"{plan.source.name}: {detail}", source_id=plan.source.id))
+        await db.commit()
     return result
 
 

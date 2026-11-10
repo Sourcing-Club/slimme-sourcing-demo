@@ -13,7 +13,7 @@ from app.core.errors import AppError, InvalidParam
 from app.db import models
 from app.schemas.candidates import Candidate
 from app.schemas.searches import CreatedSearch, Region, Search, SearchSummary, SourceProgress
-from app.services.candidates import to_schema
+from app.services.candidates import load_candidates, to_schema
 from app.services.searches import SearchRuntime, SourcePlan, start_search
 from app.services.vacancy import search_term, vacancy_title
 from app.sources import enabled_sources
@@ -136,15 +136,4 @@ async def get_search(search_id: UUID, response: Response, user: CurrentUser, db:
 async def list_candidates(search_id: UUID, user: CurrentUser, db: DbSession) -> list[Candidate]:
     """Alle kandidaten die nog niet zijn afgewezen, in de volgorde waarin de bronnen ze vonden (scherm 5)."""
     search = await own_search(db, search_id, user)
-    candidates = (
-        await db.scalars(
-            select(models.Candidate).where(models.Candidate.search_id == search.id).order_by(models.Candidate.position)
-        )
-    ).all()
-    rows = await db.scalars(
-        select(models.CandidateSource).where(models.CandidateSource.candidate_id.in_([c.id for c in candidates]))
-    )
-    sources: dict[UUID, list[models.CandidateSource]] = {}
-    for row in rows:
-        sources.setdefault(row.candidate_id, []).append(row)
-    return [to_schema(candidate, sources.get(candidate.id, [])) for candidate in candidates]
+    return [to_schema(candidate, sources) for candidate, sources in await load_candidates(db, search.id)]

@@ -12,13 +12,12 @@ from fastapi import APIRouter, Request, Response
 from app import __version__
 from app.api.routing import api_router
 from app.db.session import check_database
-from app.schemas.base import ApiModel
+from app.schemas.base import ApiModel, HealthState
 
 router = APIRouter(tags=["beheer"])
 v1_router = api_router("/health", tag="beheer", access="admin")
 
 CheckStatus = Literal["ok", "down"]
-HealthState = Literal["up", "down"]
 
 
 class Liveness(ApiModel):

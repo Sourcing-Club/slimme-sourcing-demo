@@ -22,10 +22,11 @@ from app.sources.base import (
     SourceOptions,
     SourceResult,
     TermList,
+    closed_reason,
     ensure_open,
     request_json,
 )
-from app.sources.profiles import clean_url, plain_text, split_title, url_key
+from app.sources.profiles import EARLIER_ROLES, EDUCATION, clean_url, plain_text, split_title, url_key
 
 logger = logging.getLogger(__name__)
 
@@ -150,7 +151,7 @@ def to_profile(item: dict[str, Any]) -> Profile:
 
     details = {
         label: value
-        for label, value in (("Sinds", since), ("Opleiding", education), ("Eerdere functies", " | ".join(earlier[:4])))
+        for label, value in (("Sinds", since), (EDUCATION, education), (EARLIER_ROLES, " | ".join(earlier[:4])))
         if value
     }
     return Profile(
@@ -177,6 +178,10 @@ class ExaSource(Source):
         if settings.exa_key is None:
             return "Er is geen sleutel voor Exa ingesteld (EXA_KEY ontbreekt). Vraag de beheerder."
         return None
+
+    async def down_reason(self, context: SearchContext) -> str | None:
+        # Elk verzoek naar Exa kost tegoed. Daarom alleen: ingesteld, en niet dicht na een blokkade.
+        return self.unavailable_reason(context.settings) or closed_reason(context.limiters.get("exa"), "Exa")
 
     def options_for_vacancy(self, job_title: str, region: str) -> ExaOptions:
         # Zoals kandidaten_bulk.py: "{functie} die werkt in Nederland". Voor de EU zonder landfilter.

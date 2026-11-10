@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from app.schemas.base import ApiModel
+from app.schemas.base import ApiModel, HealthState
 from app.sources.base import SourceOptions
 
 
@@ -28,13 +28,18 @@ class SearchMethodOption(ApiModel):
 
 
 class SearchMethod(ApiModel):
-    """Dezelfde velden als `SearchMethod` in de frontend (id, name, description), plus beschikbaarheid en opties."""
+    """Dezelfde velden als `SearchMethod` in de frontend (id, name, description, state), plus instellingen en opties."""
 
     id: str
     name: str
     description: str | None = None
+    # Werkt de bron nu? 'down' als hij niet is ingesteld, dicht is na een blokkade of niet antwoordt (30 s cache).
+    state: HealthState
+    # Waarom 'down', bijv. 'Kan SearXNG niet bereiken'. Voor scherm 8.
+    state_reason: str | None = None
+    # Is de bron ingesteld? Alleen dan kan hij in POST /searches.
     available: bool
-    # Waarom de bron nu niet kan zoeken, bijv. 'sleutel ontbreekt'.
+    # Waarom de bron niet is ingesteld, bijv. 'sleutel ontbreekt'.
     unavailable_reason: str | None = None
     options: list[SearchMethodOption]
 
