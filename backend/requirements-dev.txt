@@ -1,7 +1,5 @@
 # Extra pakketten voor ontwikkelen en de pipeline (niet in het Docker-image).
 -r requirements.txt
 pytest==9.2.0
-# httpx2 is de opvolger van httpx; de TestClient van Starlette vraagt erom.
-httpx2==2.16.0
 ruff==0.17.3
 pip-audit==2.10.1

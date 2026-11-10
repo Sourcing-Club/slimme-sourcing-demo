@@ -4,6 +4,7 @@ Starten vanuit backend/:  uvicorn app.main:create_app --factory --reload
 De instellingen komen uit .env (zie backend/README.md).
 """
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -16,6 +17,9 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.db.session import build_engine
+from app.sources import unknown_source_ids
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -28,6 +32,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
+    for source_id in unknown_source_ids(settings):
+        logger.warning(
+            "Onbekende bron in ENABLED_SOURCES",
+            extra={"fields": {"event": "config.unknown_source", "source": source_id}},
+        )
 
     app = FastAPI(
         title="Slimme Sourcing API",
