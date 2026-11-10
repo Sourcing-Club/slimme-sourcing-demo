@@ -208,3 +208,17 @@ export type CandidateUpdate = {
   decision?: Exclude<Decision, "open">;
   mailDraft?: string;
 };
+
+/** Eén kandidaat in de export (scherm 7). De backend stuurt alleen goedgekeurde kandidaten. */
+export type ExportCandidate = Pick<
+  Candidate,
+  "id" | "name" | "headline" | "country" | "score" | "explanation" | "requirements" | "sources" | "decision"
+>;
+
+/** Antwoord van GET /searches/{id}/export: alleen data. De frontend maakt het Word-bestand (teambesluit 27-10-2026). */
+export type ExportData = {
+  searchId: string;
+  vacancyTitle: string;
+  generatedAt: string; // ISO 8601
+  candidates: ExportCandidate[];
+};
