@@ -125,3 +125,69 @@ export type ExportLogEntry = {
   /** Aantal (goedgekeurde) kandidaten in de export. */
   candidateCount: number;
 };
+
+// ── Scherm 4 t/m 7 (Joran: #159, #160, #161, #163). Elk scherm zet hier zijn eigen types bij. ──
+// ⚠️ AANNAME, net als de rest van dit bestand: afstemmen met Issam (#164) en vastleggen in docs/backend-contract.md.
+
+/** Besluit van de recruiter. De app neemt dit besluit nooit zelf (AGENTS.md §3). */
+export type Decision = "open" | "approved" | "rejected";
+
+/** Hoe goed een kandidaat aan een harde eis voldoet. */
+export type RequirementStatus = "met" | "partial" | "unknown" | "not_met";
+
+/** Een bron bij een kandidaat: het profiel of de publicatie waar een bewering vandaan komt. */
+export type SourceRef = {
+  id: string;
+  /** Het `id` van de zoekmethode uit GET /search-methods. */
+  methodId: string;
+  /** Wat de recruiter ziet, bijv. "ORCID-profiel". */
+  label: string;
+  /** Komt van buiten: altijd via SourceLink (lib/safe-url) tonen. */
+  url: string;
+};
+
+export type Requirement = {
+  id: string;
+  /** De eis uit de vacature, bijv. "Minstens 3 jaar ervaring met inspecties". */
+  label: string;
+  status: RequirementStatus;
+  /** Uitleg van het taalmodel: altijd met AI-label tonen. */
+  explanation: string;
+  /** Verwijst naar een SourceRef.id: elke bewering heeft een bron. */
+  sourceId: string | null;
+};
+
+/**
+ * Een voorgestelde kandidaat (scherm 5 en 6).
+ * De AI-velden (`score`, `explanation`, `summary`, `requirements`, `mailDraft`) mogen `null` zijn: in het plan van de
+ * zoekbackend (docs/plannen/issam-zoekbackend.md, besluit 1) vult de backend ze pas als de AI-dienst er is (#167).
+ */
+export type Candidate = {
+  id: string;
+  searchId: string;
+  /** Naam zoals op het openbare profiel. In testdata altijd verzonnen. */
+  name: string;
+  headline: string;
+  country: string;
+  /** Matchscore 0–100, door AI gemaakt. */
+  score: number | null;
+  decision: Decision;
+  /** Waarom voorgesteld, door AI gemaakt. */
+  explanation: string | null;
+  /** Samenvatting van het profiel, door AI gemaakt. */
+  summary: string | null;
+  /** Profieltekst van de bron, ongewijzigd. Kan van alles bevatten: altijd SafeText. */
+  profileText: string;
+  requirements: Requirement[] | null;
+  sources: SourceRef[];
+  /** Mailvoorstel. Eerst door AI gemaakt; de recruiter kan het aanpassen. */
+  mailDraft: string | null;
+  mailDraftEditedByUser: boolean;
+  // Bewust geen e-mailadres: niet nodig voor de PoC (featurekaart 6, dataminimalisatie).
+};
+
+/** Body van PATCH /candidates/{id}: een besluit, een aangepaste mail, of allebei. */
+export type CandidateUpdate = {
+  decision?: Exclude<Decision, "open">;
+  mailDraft?: string;
+};

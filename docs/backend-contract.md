@@ -36,7 +36,7 @@ weten: dan passen we eerst dit document aan en daarna de code.
 | 9 | `GET /admin/errors` | 8 Beheer | beheerder | **nieuw** |
 | 10 | `GET /admin/exports` | 8 Beheer | beheerder | **nieuw** |
 
-De schermen 4 tot en met 7 (Joran) hebben hun eigen endpoints; zie [Afstemming met andere branches](#afstemming-met-andere-branches).
+De schermen 4 tot en met 7 (Joran) hebben hun eigen endpoints; zie [Endpoints van scherm 4 t/m 7](#endpoints-van-scherm-4-tm-7-joran).
 
 ## Afspraken voor alle endpoints
 
@@ -223,12 +223,78 @@ Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laa
 - Het Word-bestand maakt de browser (teambesluit 27-10-2026). De backend ziet dus dat de gegevens zijn opgehaald, niet
   of het bestand is gedownload. Voor de AVG is "opgehaald" genoeg, want dan heeft de medewerker de gegevens.
 
+## Endpoints van scherm 4 t/m 7 (Joran)
+
+**Van:** Joran · **Stand:** 10-11-2026. Ook dit is een **aanname** tot de backend er is. Elk scherm zet hier zijn endpoints bij.
+
+| # | Endpoint | Scherm | Wie mag het |
+|---|---|---|---|
+| 11 | `GET /searches/{id}/candidates` | 5 Beoordelen | ingelogd (eigen zoekopdracht) |
+| 12 | `PATCH /candidates/{id}` | 5 Beoordelen, 6 Kandidaat | ingelogd (eigen zoekopdracht) |
+
+### 11. `GET /searches/{id}/candidates`
+
+De kandidaten van één zoekopdracht. Afgewezen kandidaten zitten er niet in: die zijn verwijderd.
+
+```json
+[
+  {
+    "id": "kand-sterk",
+    "searchId": "zoek-001",
+    "name": "Lotte Voorbeeld",
+    "headline": "Levensmiddelentechnoloog, voedselveiligheid",
+    "country": "België",
+    "score": 91,
+    "decision": "open",
+    "explanation": "Voldoet aan alle harde eisen …",
+    "summary": "Levensmiddelentechnoloog met ervaring in hygiëne-inspecties …",
+    "profileText": "Levensmiddelentechnoloog sinds 2018 …",
+    "requirements": [
+      { "id": "eis-ervaring", "label": "Minstens 3 jaar ervaring met inspecties", "status": "met", "explanation": "6 jaar ervaring volgens het profiel.", "sourceId": "bron-sterk-2" }
+    ],
+    "sources": [{ "id": "bron-sterk-2", "methodId": "github", "label": "GitHub-profiel", "url": "https://github.example/lotte-voorbeeld" }],
+    "mailDraft": "Beste kandidaat, …",
+    "mailDraftEditedByUser": false
+  }
+]
+```
+
+- `decision`: `"open"` of `"approved"`. (`"rejected"` komt alleen terug als antwoord op endpoint 12.)
+- `score` (0–100), `explanation`, `summary`, `requirements` en `mailDraft` komen van de AI en mogen **`null`** zijn zolang
+  de AI-dienst er niet is (plan zoekbackend, besluit 1). De frontend toont dan "nog geen matchscore/uitleg" en zet zulke
+  kandidaten achteraan.
+- `requirements[].status`: `"met"`, `"partial"`, `"unknown"` of `"not_met"`. `sourceId` wijst naar een `id` in `sources`, of is `null`.
+- `sources[].methodId` is het `id` van de zoekmethode uit endpoint 6 (advies Levi). `url` alleen `https:`; al het andere
+  toont de frontend als "bron niet te openen".
+- **Geen e-mailadres** van de kandidaat (dataminimalisatie).
+- `404` als de zoekopdracht niet bestaat of niet van deze gebruiker is.
+
+### 12. `PATCH /candidates/{id}`
+
+Body: een besluit, een aangepaste mail, of allebei. Andere velden: `422`.
+
+```json
+{ "decision": "approved" }
+```
+
+```json
+{ "mailDraft": "Aangepaste tekst van de recruiter" }
+```
+
+- `decision`: alleen `"approved"` of `"rejected"`. De app stuurt dit alleen na een klik van de recruiter (mens beslist).
+- `mailDraft`: max. 5000 tekens. De backend zet dan `mailDraftEditedByUser` op `true`.
+- `200` met de hele kandidaat (zelfde vorm als bij 11).
+- Bij `"rejected"` verwijdert de backend de kandidaat direct (AOE §5.3). De frontend haalt hem meteen uit de lijst en zet
+  hem terug als de backend een fout geeft.
+- `404` als de kandidaat niet (meer) bestaat, `409` als iemand anders hem net heeft beoordeeld.
+- Hier telt de backend ook de besluiten voor endpoint 8.
+
 ## Afstemming met andere branches
 
 | Branch | Wat | Afspraak |
 |---|---|---|
-| `feat/160-beoordelen` (Joran) | `decision: "approved" \| "rejected"` en `score` 0–100 bij een kandidaat | Endpoint 8 telt precies deze besluiten en deze score |
-| `feat/160-beoordelen` (Joran) | `SourceName = "orcid" \| "linkedin"` staat vast in zijn types | **Advies:** gebruik daar het `id` uit endpoint 6. Dan is er één lijst met bronnen, en een nieuwe bron werkt overal |
+| `feat/160-scherm-5-beoordelen` (Joran) | `decision: "approved" \| "rejected"` en `score` 0–100 bij een kandidaat | Endpoint 8 telt precies deze besluiten en deze score |
+| `feat/160-scherm-5-beoordelen` (Joran) | Bron bij een kandidaat | Overgenomen (10-11-2026): `sources[].methodId` is het `id` uit endpoint 6 |
 | Scherm 7 (Joran, #163) | `GET /searches/{id}/export` | Bij deze aanroep legt de backend endpoint 10 vast |
 | `docs/ai-workflow/01-projectcontext.md` §5 | Korte lijst met endpoints | Verwijst naar dit document voor de details |
 

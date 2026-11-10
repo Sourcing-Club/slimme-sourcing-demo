@@ -2,6 +2,22 @@
 
 Bewijs voor: FAD 6, AIC 6. Format: [07-ai-gebruikslog.md](../ai-workflow/07-ai-gebruikslog.md). Nieuwste bovenaan.
 
+### 2026-11-10 · #160 Scherm 5 kandidaten beoordelen · stap 3 (bouwen, opnieuw op de datalaag van Levi)
+- **Fase:** code + test
+- **Indicator:** FAD 2, FAD 3, FAD 6 (bewijs voor FAD 4)
+- **Tool + model:** Claude (agent met toegang tot de repo) · Fable 5.2 · sessie: https://claude.ai/code/session_019EKcu49wqpPJSrUB2WSb4t
+- **Context meegegeven:** AGENTS.md, 01-projectcontext, kaart scherm-5, plan `docs/plannen/joran-scherm-4-7.md`, `docs/backend-contract.md`, plan zoekbackend van Issam, mijn oude branch `feat/160-beoordelen` (PR #223, niet gemerged)
+- **Prompt:** "Rond al mijn missende taken voor deze sprint af, zet de repo lokaal goed en rond niets van een ander af."
+- **Output:** branch `feat/160-scherm-5-beoordelen` vanaf `prototype/iteration-2`. Scherm 5 uit PR #223 opnieuw gebouwd op de huidige datalaag: types, endpoints en query-keys voor kandidaten erbij in `api/`, 9 verzonnen kandidaten en 2 handlers in `mocks/`, `features/review/` (lijst, kaart, eisen, beslisknoppen, mailvoorstel, `useDecision`), 45 tests.
+- **Overgenomen:** _invullen_
+- **Aangepast:** _invullen (wat en waarom)_
+- **Afgewezen:** _invullen_
+- **Fouten van de AI:** de AI schreef eerst een test die alleen de testdata controleerde ("mail noemt de bron") en niets van de code; de AI haalde die zelf weer weg. De AI zette ook eerst alle types voor scherm 4 t/m 7 in één keer in `api/types.ts` en bracht dat daarna terug tot wat scherm 5 gebruikt. _Aanvullen na eigen review._
+- **Keuzes van de AI die ik moet nakijken:** (1) AI-velden van een kandidaat mogen `null` zijn, omdat de zoekbackend ze voorlopig leeg laat (plan Issam, besluit 1); (2) bron bij een kandidaat verwijst naar het `id` van de zoekmethode (advies Levi in het contract); (3) de matchscore krijgt ook een AI-label; (4) afwijzen is 1 klik en niet terug te draaien (de backend verwijdert de kandidaat).
+- **Gecontroleerd met:** typecheck, lint, 208 tests en build groen (door de AI gedraaid). 9 keer de code expres kapotgemaakt (terugdraaien bij een fout, afgewezen kandidaat weg, verkeerd besluit, AI-labels weg, bronlink zonder controle, sortering, filter): elke breuk liet tests falen. _Nog zelf doen: code regel voor regel lezen, zelf kapotmaken, in de browser bekijken (toetsenbord, 320 px), review door een teamgenoot._
+- **Tijd:** _invullen_
+- **Les:** _invullen_
+
 ### 2026-10-27 · #154 Datalaag (stap 1 van het plan scherm 4–7)
 - **Fase:** code + test
 - **Indicator:** FAD 2, FAD 3 (koppeling backend + state), FAD 5 (tests), FAD 6
