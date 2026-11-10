@@ -1,6 +1,8 @@
 # Plan Joran · scherm 4 t/m 7
 
 Stap 2 van de werkwijze (prompt P1): eerst het plan, nog geen schermcode. **Goedgekeurd door Joran op 27-10-2026** (volgorde zoals in §6).
+
+> **Stand 10-11-2026:** gebouwd op vier branches bovenop elkaar: `feat/160-scherm-5-beoordelen` → `feat/161-scherm-6-kandidaat` → `feat/159-scherm-4-status` → `feat/163-word-export`. De datalaag (§1) is die van Levi; elk scherm zette zijn eigen types, endpoints en nepdata erbij. Afwijkingen van dit plan staan per scherm in `docs/ai-log/joran.md`.
 Bron: featurekaarten `scherm-4-status`, `scherm-5-beoordelen`, `scherm-6-kandidaat`, `scherm-7-export`, en het besluit van 27-10-2026 (scherm 4 naar Joran, Word-bestand in de frontend).
 
 ## 0. Wat er al ligt (PR #195)

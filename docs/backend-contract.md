@@ -233,6 +233,7 @@ Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laa
 | 12 | `PATCH /candidates/{id}` | 5 Beoordelen, 6 Kandidaat | ingelogd (eigen zoekopdracht) |
 | 13 | `GET /candidates/{id}` | 6 Kandidaat | ingelogd (eigen zoekopdracht) |
 | 14 | `GET /searches/{id}` | 4 Status | ingelogd (eigen zoekopdracht) |
+| 15 | `GET /searches/{id}/export` | 7 Word-export | ingelogd (eigen zoekopdracht) |
 
 ### 11. `GET /searches/{id}/candidates`
 
@@ -326,13 +327,48 @@ Eén zoekopdracht: dezelfde velden als bij 4, plus de voortgang per zoekmethode.
 - De knop "Kandidaten beoordelen" komt als `status` `"done"` is en `candidateCount` groter dan 0.
 - `404` als de zoekopdracht niet bestaat, is verwijderd (na 30 dagen) of niet van deze gebruiker is.
 
+### 15. `GET /searches/{id}/export`
+
+De goedgekeurde kandidaten van één zoekopdracht, als JSON. De browser maakt er het Word-bestand van (teambesluit
+27-10-2026); de backend maakt en bewaart geen bestand.
+
+```json
+{
+  "searchId": "zoek-001",
+  "vacancyTitle": "Inspecteur voedselveiligheid",
+  "generatedAt": "2026-11-10T09:30:00Z",
+  "candidates": [
+    {
+      "id": "kand-sterk",
+      "name": "Lotte Voorbeeld",
+      "headline": "Levensmiddelentechnoloog, voedselveiligheid",
+      "country": "België",
+      "score": 91,
+      "decision": "approved",
+      "explanation": "Voldoet aan alle harde eisen …",
+      "requirements": [],
+      "sources": []
+    }
+  ]
+}
+```
+
+- **Alleen kandidaten met `decision: "approved"`.** De frontend filtert nog een keer en meldt het aan de recruiter als er
+  toch een andere kandidaat in zit, maar de backend is leidend (pytest: een afgewezen of openstaande kandidaat komt nooit
+  in dit antwoord).
+- De frontend roept dit **alleen aan als de recruiter op "Word-bestand downloaden" klikt**. Het overzicht op scherm 7
+  komt uit endpoint 11. Zo is elke aanroep ook echt een export, en klopt het exportlog van endpoint 10.
+- `requirements` en `sources` hebben dezelfde vorm als bij 11; de AI-velden mogen ook hier `null` zijn.
+- Geen e-mailadres. Niets van dit antwoord in de logs.
+- `404` als de zoekopdracht niet bestaat of niet van deze gebruiker is. Een lege lijst (`candidates: []`) is `200`.
+
 ## Afstemming met andere branches
 
 | Branch | Wat | Afspraak |
 |---|---|---|
 | `feat/160-scherm-5-beoordelen` (Joran) | `decision: "approved" \| "rejected"` en `score` 0–100 bij een kandidaat | Endpoint 8 telt precies deze besluiten en deze score |
 | `feat/160-scherm-5-beoordelen` (Joran) | Bron bij een kandidaat | Overgenomen (10-11-2026): `sources[].methodId` is het `id` uit endpoint 6 |
-| Scherm 7 (Joran, #163) | `GET /searches/{id}/export` | Bij deze aanroep legt de backend endpoint 10 vast |
+| Scherm 7 (Joran, #163) | `GET /searches/{id}/export` | Bij deze aanroep legt de backend endpoint 10 vast. De frontend roept het alleen aan bij de klik op downloaden (endpoint 15) |
 | `docs/ai-workflow/01-projectcontext.md` §5 | Korte lijst met endpoints | Verwijst naar dit document voor de details |
 
 ## Van nep-backend naar echte backend

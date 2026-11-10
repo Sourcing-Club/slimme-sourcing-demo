@@ -2,6 +2,25 @@
 
 Bewijs voor: FAD 6, AIC 6. Format: [07-ai-gebruikslog.md](../ai-workflow/07-ai-gebruikslog.md). Nieuwste bovenaan.
 
+### 2026-11-10 · #163 Scherm 7 Word-export (frontend-deel) · stap 3 (bouwen)
+- **Fase:** code + test
+- **Indicator:** FAD 2, FAD 3, FAD 6 (bewijs voor FAD 4)
+- **Tool + model:** Claude (agent met toegang tot de repo) · Fable 5.2 · sessie: https://claude.ai/code/session_019EKcu49wqpPJSrUB2WSb4t
+- **Context meegegeven:** AGENTS.md, 01-projectcontext, kaart scherm-7, plan `docs/plannen/joran-scherm-4-7.md` §5, `docs/backend-contract.md` (endpoint 10 van Levi), code van scherm 5
+- **Prompt:** zelfde sessie als #160 ("rond al mijn missende taken voor deze sprint af")
+- **Output:** branch `feat/163-word-export` (bovenop `feat/159-scherm-4-status`). `getExportData` + types, handler in de nep-backend, `features/export/` (`export-content.ts` = wat erin komt, `build-word-document.ts` = Word-bestand, `download.ts`, `ExportOverview.tsx`), de pagina, link vanaf scherm 5, 46 tests. Alleen mijn deel: het data-endpoint in de echte backend is van Issam.
+- **Bibliotheek:** `docx` 9.15.3 (npm). Gecontroleerd door de AI: bestaat, MIT-licentie, laatste versie van 6-11-2026, werkt in de browser zonder externe dienst, 2 afhankelijkheden (`fflate`, `nanoid`). Groot (± 20 MB uitgepakt), daarom pas geladen bij de klik op downloaden. **Er is geen tweede bibliotheek vergeleken: de vergelijking uit het plan (P2) en de keuze moet ik nog zelf doen en hier opschrijven.** `fflate` staat als dev-afhankelijkheid erbij om in de tests het .docx-bestand uit te pakken.
+- **Overgenomen:** _invullen_
+- **Aangepast:** _invullen (wat en waarom)_
+- **Afgewezen:** _invullen_
+- **Fouten van de AI:** de AI zette eerst letterlijke onzichtbare tekens (U+FFFE, U+FFFF) in de broncode in plaats van `￾`; de AI vond dat zelf bij het expres kapotmaken en herstelde het. _Aanvullen na eigen review._
+- **Keuzes van de AI die ik moet nakijken:** (1) het overzicht komt uit de kandidatenlijst en `GET /export` wordt pas bij de klik aangeroepen, omdat de backend elke aanroep als export vastlegt (endpoint 10); (2) **de keuze "namen en links meenemen" staat erin, standaard uit, maar de vraag of dat mag (Theo / privacy officer) is nog open**: mag het niet, dan moet het vinkje eruit; (3) geanonimiseerd = naam vervangen door "[naam]" (ook in AI-tekst) en geen links; functie en land staan er nog wel in en kunnen samen iemand herkenbaar maken; (4) links staan als tekst in het bestand, niet klikbaar; (5) bestandsnaam = vacature + datum.
+- **Browsercontrole door de AI (geldt voor scherm 4 t/m 7):** de hele route doorlopen in headless Chrome met de nep-backend (`dev:mock`): inloggen → status → beoordelen (goedkeuren, afwijzen) → details → export → download. axe (WCAG 2.2 AA) gaf 1 fout op scherm 6 (bronlinks te klein om aan te tikken, `target-size`); hersteld, daarna 0 fouten op alle vier de schermen. Geen horizontale scroll op 320 px. Het gedownloade .docx is met LibreOffice geopend en gelezen. Dit vervangt mijn eigen controle niet.
+- **Niet gedaan:** downloaden in Edge proberen en het bestand in Word zelf openen (acceptatiecriterium); handmatig met het toetsenbord en een schermlezer door de schermen. AOE H7 en issue #163 bijwerken met het besluit van 27-10.
+- **Gecontroleerd met:** typecheck, lint, 291 tests en build groen (door de AI gedraaid); het gemaakte .docx wordt in de tests uitgepakt en als XML gelezen. 13 keer de code expres kapotgemaakt (niet-goedgekeurde kandidaat erin, naam in geanonimiseerd bestand, links in geanonimiseerd bestand, onveilige link, AI-markering weg, stuurtekens, standaard met namen, leeg bestand, bestandsnaam): elke breuk liet tests falen. _Nog zelf doen: zie "Niet gedaan", en de code regel voor regel lezen._
+- **Tijd:** _invullen_
+- **Les:** _invullen_
+
 ### 2026-11-10 · #159 Scherm 4 status en resultaten · stap 3 (bouwen)
 - **Fase:** code + test
 - **Indicator:** FAD 2, FAD 3, FAD 6

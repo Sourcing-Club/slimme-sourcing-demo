@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import type { Candidate, CandidateUpdate, CreatedSearch, LoginRequest, Search, User } from "@/api/types";
+import type { Candidate, CandidateUpdate, CreatedSearch, ExportData, LoginRequest, Search, User } from "@/api/types";
 import {
   TEST_PASSWORD,
   runningSearchSteps,
@@ -152,5 +152,23 @@ export const handlers = [
     // Afgewezen kandidaten worden direct verwijderd (AOE §5.3). Het antwoord is de kandidaat zoals hij was.
     if (candidate.decision === "rejected") state.candidates.splice(index, 1);
     return HttpResponse.json(candidate);
+  }),
+
+  // Word-export (#163): alleen goedgekeurde kandidaten, als JSON. De echte backend legt deze aanroep vast (endpoint 10).
+  http.get(`${API}/searches/:searchId/export`, ({ params }) => {
+    const search = testSearches.find((s) => s.id === params.searchId);
+    if (!search) return problem(404, "Zoekopdracht niet gevonden");
+
+    const data: ExportData = {
+      searchId: search.id,
+      vacancyTitle: search.vacancyTitle,
+      generatedAt: new Date().toISOString(),
+      candidates: state.candidates
+        .filter((candidate) => candidate.searchId === search.id && candidate.decision === "approved")
+        .map(({ id, name, headline, country, score, explanation, requirements, sources, decision }) => ({
+          id, name, headline, country, score, explanation, requirements, sources, decision,
+        })),
+    };
+    return HttpResponse.json(data);
   }),
 ];
