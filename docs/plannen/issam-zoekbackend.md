@@ -43,6 +43,7 @@ De `title` van een fout is Nederlands (B1) en gaat letterlijk naar de gebruiker.
 | `PATCH /api/v1/candidates/{id}` | 5 | 5 | Besluit of mail. Een afgewezen kandidaat wordt direct verwijderd |
 | `GET /api/v1/searches/{id}/export` | 7 | 5 | JSON met alleen goedgekeurde kandidaten (het Word-bestand maakt de frontend) |
 | `GET /api/v1/searches/{id}/export.csv` | – | 5 | Nieuw: `;`, UTF-8 met BOM (opent goed in Excel), alleen goedgekeurde kandidaten, formules onschadelijk gemaakt |
+| `GET /api/v1/admin/model-quality`, `/admin/errors`, `/admin/exports` | 8 | 5 | Alleen beheerder: besluiten per week, foutenlog en exportlog (contract endpoint 8–10) |
 | `GET /api/v1/admin/sources` | 8 | 7 | Nieuw, alleen beheerder: laatste succes, foutpercentage, kosten deze maand, tegoed |
 
 Afwijking van de ERD (AOE §5.3): een kandidaat kan uit meerdere bronnen komen (nodig voor ontdubbelen), dus kandidaat ↔
@@ -104,9 +105,11 @@ getest: hij staat uit tot #165, en een test kost tegoed.
 
 **Stand 10-11-2026:** de frontend van scherm 1, 2, 3 en 8 is klaar; het contract staat in `docs/backend-contract.md`.
 Stap 4 (inloggen en rechten, plus `GET /api/v1/health` voor de beheerder) is gebouwd, en deel 1 van stap 5:
-zoekopdrachten starten en volgen, kandidaten, besluiten (met tellen per week) en opruimen. Deel 2: export (JSON en
-CSV), exportlog, foutenlog, de beheer-endpoints en `state` bij `GET /search-methods`. Live via SearXNG gaven
+zoekopdrachten starten en volgen, kandidaten, besluiten (met tellen per week) en opruimen. Live via SearXNG gaven
 DuckDuckGo en Bing op 10-11 allebei niets (blokkade); de backend zette de bron toen netjes 15 minuten dicht.
+Daarna deel 2 van stap 5: export (JSON en CSV) met exportlog, foutenlog, de beheer-endpoints en `state` bij
+`GET /search-methods` (met de echte SearXNG getest: `/healthz` werkt). Het fouten- en exportlog blijven standaard
+180 dagen staan (`RETENTION_LOG_DAYS`); die termijn is een aanname.
 
 ## 5. Niet bouwen
 
@@ -118,6 +121,7 @@ scrapen (de Google-engine staat in SearXNG uit), CAPTCHA's of bot-detectie omzei
 - [ ] Scoring-velden leeg laten: akkoord van Joran (besluit 1)
 - [ ] Instellingen per bron op scherm 3: afstemmen met Levi
 - [ ] Toets privacy officer (#165) voor LinkedIn X-ray, Exa, Serper, Brave en GitHub
+- [ ] Bewaartermijn van het fouten- en exportlog (nu 180 dagen, `RETENTION_LOG_DAYS`): privacy officer (#165)
 - [ ] AVG-grondslag: functionaris gegevensbescherming
 - [ ] Hosting en CD; waar draait de nachtelijke rooktest (SearXNG draait lokaal)
 - [ ] LinkedIn X-ray via SearXNG (getest 06-11-2026): Bing negeert `site:` en DuckDuckGo gaf een CAPTCHA, dus 0

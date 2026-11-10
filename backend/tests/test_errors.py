@@ -109,3 +109,33 @@ def test_unexpected_error_hides_details_and_logs_without_message(
     assert line["correlationId"] == body["correlationId"]
     assert line["stack"]
     assert FICTIONAL_NAME not in json.dumps(line)
+
+
+class _FakeErrorLog:
+    def __init__(self) -> None:
+        self.records: list[tuple[str, str]] = []
+
+    async def record(self, event: str, message: str, *, source_id: str | None = None) -> None:
+        self.records.append((event, message))
+
+
+def test_unexpected_error_goes_to_the_error_log_with_route_but_without_its_text(test_client: TestClient) -> None:
+    error_log = _FakeErrorLog()
+    test_client.app.state.error_log = error_log
+
+    assert test_client.get("/api/v1/test/crash").status_code == 500
+
+    # Voor scherm 8: de route en het soort fout, nooit de tekst (daar stond een naam in).
+    assert error_log.records == [
+        ("http.unhandled_error", "Onverwachte fout bij GET /api/v1/test/crash (RuntimeError).")
+    ]
+
+
+def test_expected_errors_do_not_go_to_the_error_log(test_client: TestClient) -> None:
+    error_log = _FakeErrorLog()
+    test_client.app.state.error_log = error_log
+
+    test_client.get("/api/v1/test/conflict")
+    test_client.get("/api/v1/bestaat-niet")
+
+    assert error_log.records == []

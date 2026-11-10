@@ -2,6 +2,7 @@
 
 import logging
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
@@ -10,8 +11,13 @@ from app.main import create_app
 from tests.helpers import fake_user
 
 
-def _get_methods(make_settings, **overrides) -> list[dict]:
-    app = create_app(make_settings(**overrides))
+def _searxng_up(request: httpx2.Request) -> httpx2.Response:
+    """Nep-SearXNG die op /healthz antwoordt. Er gaat niets naar internet."""
+    return httpx2.Response(200 if request.url.path == "/healthz" else 404, text="OK")
+
+
+def _get_methods(make_settings, handler=_searxng_up, **overrides) -> list[dict]:
+    app = create_app(make_settings(**overrides), transport=httpx2.MockTransport(handler))
     app.dependency_overrides[current_user] = lambda: fake_user("recruiter")
     with TestClient(app) as client:
         response = client.get("/api/v1/search-methods")
@@ -39,6 +45,29 @@ def test_linkedin_xray_with_searxng_is_available(make_settings) -> None:
 
     assert method["available"] is True
     assert method["unavailableReason"] is None
+
+
+def test_state_is_up_when_searxng_answers(make_settings) -> None:
+    [method] = _get_methods(make_settings, searxng_url="http://searxng.test:8080")
+
+    assert (method["state"], method["stateReason"]) == ("up", None)
+
+
+def test_state_is_down_with_a_reason_when_searxng_is_unreachable(make_settings) -> None:
+    def unreachable(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("verbinding geweigerd", request=request)
+
+    [method] = _get_methods(make_settings, handler=unreachable, searxng_url="http://searxng.test:8080")
+
+    # Ingesteld (dus te kiezen), maar werkt nu niet.
+    assert (method["available"], method["state"]) == (True, "down")
+    assert method["stateReason"] == "Kan SearXNG niet bereiken. Draait de container?"
+
+
+def test_state_is_down_when_not_configured(make_settings) -> None:
+    [method] = _get_methods(make_settings)
+
+    assert (method["state"], method["stateReason"]) == ("down", method["unavailableReason"])
 
 
 def test_options_of_the_script_are_described_for_the_form(make_settings) -> None:
@@ -101,4 +130,4 @@ def test_exa_is_only_listed_when_enabled_and_needs_a_key(make_settings) -> None:
 def test_exa_with_key_is_available(make_settings) -> None:
     methods = _get_methods(make_settings, enabled_sources=["exa"], exa_key="nep-sleutel-voor-tests")
 
-    assert [(method["id"], method["available"]) for method in methods] == [("exa", True)]
+    assert [(method["id"], method["available"], method["state"]) for method in methods] == [("exa", True, "up")]

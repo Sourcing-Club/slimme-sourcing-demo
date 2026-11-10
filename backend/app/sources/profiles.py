@@ -3,6 +3,10 @@
 import re
 from urllib.parse import unquote, urlsplit
 
+# Labels in `details` die meer bronnen gebruiken. De CSV-export geeft ze een eigen kolom (services/export.py).
+EDUCATION = "Opleiding"
+EARLIER_ROLES = "Eerdere functies"
+
 _LINKEDIN_SUFFIX = re.compile(r"\s*[|·]\s*LinkedIn.*$", re.IGNORECASE)
 _TRAILING_ELLIPSIS = re.compile(r"\s*(?:\.\.\.|…)$")
 _TITLE_SEPARATOR = re.compile(r"\s+[-–—]\s+")
