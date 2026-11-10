@@ -6,16 +6,14 @@ en vragen de resultaten op bij de eigen SearXNG (DuckDuckGo en Bing), Brave of S
 De backend bezoekt LinkedIn zelf NOOIT: we lezen alleen titel, link en fragment uit de zoekresultaten.
 """
 
-import math
 import re
-from typing import Annotated, Any, Literal
-from urllib.parse import quote_plus, unquote, urlsplit
+from typing import Any, Literal
+from urllib.parse import quote_plus
 
 import httpx2
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, model_validator
 
 from app.core.config import Settings
-from app.services.http import send_with_retry
 from app.services.rate_limit import ServiceLimiter
 from app.sources.base import (
     Profile,
@@ -25,7 +23,12 @@ from app.sources.base import (
     SourceErrorKind,
     SourceOptions,
     SourceResult,
+    TermList,
+    ensure_open,
+    minutes_text,
+    request_json,
 )
+from app.sources.profiles import clean_url, plain_text, profile_key, split_title, strip_tags
 
 Country = Literal[
     "nl", "be", "de", "fr", "uk", "es", "it", "pl", "pt", "ie", "dk", "se", "no", "fi", "at", "ch", "us", "ca", "all"
@@ -72,6 +75,7 @@ PROVIDER_NAMES: dict[str, str] = {"searxng": "SearXNG", "brave": "Brave", "serpe
 PROVIDER_SETTINGS: dict[str, str] = {"searxng": "SEARXNG_URL", "brave": "BRAVE_API_KEY", "serper": "SERPER_API_KEY"}
 ENGINE_NAMES: dict[str, str] = {"duckduckgo": "DuckDuckGo", "bing": "Bing", "mojeek": "Mojeek", "google": "Google"}
 
+SEARXNG_NO_JSON = "SearXNG geeft geen JSON. Zet 'json' bij search.formats in searxng/settings.yml."
 BRAVE_URL = "https://api.search.brave.com/res/v1/web/search"
 SERPER_URL = "https://google.serper.dev/search"
 # Taal per land voor SearXNG, zoals in linkedin_zoeken.py; anders 'all'.
@@ -85,9 +89,6 @@ SEARXNG_LANGUAGES: dict[str, str] = {
 }
 # Zoekmachines geven per zoekopdracht maar een beperkt aantal pagina's (Brave: offset 0-9).
 MAX_PAGES = 10
-
-SearchTerm = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-TermList = Annotated[list[SearchTerm], Field(max_length=10)]
 
 
 class LinkedInXrayOptions(SourceOptions):
@@ -196,57 +197,22 @@ def manual_search_links(options: LinkedInXrayOptions) -> dict[str, str]:
 
 # ---------- resultaten verwerken (ontleed in linkedin_zoeken.py) ----------
 
-_LINKEDIN_SUFFIX = re.compile(r"\s*[|·]\s*LinkedIn.*$", re.IGNORECASE)
-_TRAILING_ELLIPSIS = re.compile(r"\s*(?:\.\.\.|…)$")
-_TITLE_SEPARATOR = re.compile(r"\s+[-–—]\s+")
 _LOCATION = re.compile(r"(?:Locatie|Location|Standort|Lieu)\s*:\s*([^·|\n]+?)(?:\s*·|\s*\||\n|$)")
-_HTML_TAG = re.compile(r"<[^>]+>")
-_WHITESPACE = re.compile(r"\s+")
-
-
-def profile_key(url: str) -> str | None:
-    """Sleutel om hetzelfde profiel te herkennen, los van subdomein (nl., www.) en hoofdletters.
-
-    Zoals kandidaten_bulk.py: de 'slug' na /in/. None als het geen persoonlijk profiel is (bedrijfspagina,
-    vacature, bericht) of geen LinkedIn-link.
-    """
-    parts = urlsplit(url or "")
-    host = (parts.hostname or "").lower()
-    if parts.scheme not in ("http", "https") or not (host == "linkedin.com" or host.endswith(".linkedin.com")):
-        return None
-    segments = [unquote(segment) for segment in parts.path.split("/") if segment]
-    if len(segments) < 2 or segments[0].lower() not in ("in", "pub"):
-        return None
-    kind = segments[0].lower()
-    identifier = segments[1] if kind == "in" else "/".join(segments[1:])
-    return f"linkedin:{kind}/{identifier.casefold()}"
 
 
 def parse_result(title: str, url: str, snippet: str) -> Profile:
     """'Jan Jansen - Inspecteur - NVWA | LinkedIn' -> naam, functie en bedrijf; de locatie uit het fragment."""
-    text = _LINKEDIN_SUFFIX.sub("", _plain(title)).strip()
-    text = _TRAILING_ELLIPSIS.sub("", text)
-    parts = [part.strip() for part in _TITLE_SEPARATOR.split(text) if part.strip()]
+    name, job_title, company = split_title(title)
     # Locatie staat vaak in het fragment: 'Locatie: Utrecht · 500+ connecties'.
-    location = _LOCATION.search(_HTML_TAG.sub("", snippet or ""))
+    location = _LOCATION.search(strip_tags(snippet))
     return Profile(
-        profile_url=_clean_url(url),
-        name=parts[0] if parts else "",
-        job_title=parts[1] if len(parts) > 1 else "",
-        company=" - ".join(parts[2:]),
+        profile_url=clean_url(url),
+        name=name,
+        job_title=job_title,
+        company=company,
         location=location.group(1).strip() if location else "",
-        snippet=_plain(snippet),
+        snippet=plain_text(snippet),
     )
-
-
-def _plain(text: str) -> str:
-    return _WHITESPACE.sub(" ", _HTML_TAG.sub("", text or "")).strip()
-
-
-def _clean_url(url: str) -> str:
-    """Zonder querystring, anker en '/' aan het eind, en altijd https (de frontend toont alleen https-links)."""
-    url = (url or "").split("#")[0].split("?")[0].rstrip("/")
-    return "https://" + url.removeprefix("http://") if url.startswith("http://") else url
 
 
 Hit = tuple[str, str, str]  # titel, link, fragment
@@ -290,11 +256,6 @@ def engine_warning(engine: str, reason: object) -> str:
     return f"Zoekmachine {name} werkte niet (fout bij de zoekmachine)."
 
 
-def _minutes(seconds: float) -> str:
-    minutes = max(1, math.ceil(seconds / 60))
-    return "1 minuut" if minutes == 1 else f"{minutes} minuten"
-
-
 # ---------- de bron ----------
 
 
@@ -327,13 +288,7 @@ class LinkedInXraySource(Source):
     async def search(self, options: LinkedInXrayOptions, context: SearchContext) -> SourceResult:
         provider = self._provider(options, context.settings)
         limiter = context.limiters.get(provider)
-        if (wait := limiter.blocked_for()) > 0:
-            raise SourceError(
-                SourceErrorKind.RATE_LIMITED,
-                f"{PROVIDER_NAMES[provider]} is tijdelijk dicht na een blokkade. "
-                f"Probeer het over {_minutes(wait)} opnieuw.",
-                retry_after=wait,
-            )
+        ensure_open(limiter, PROVIDER_NAMES[provider])
 
         query = build_query(options, for_api=True)
         if provider == "searxng":
@@ -408,7 +363,7 @@ class LinkedInXraySource(Source):
             raise SourceError(
                 SourceErrorKind.RATE_LIMITED,
                 f"{names} gaven geen resultaten (mogelijk tijdelijk geblokkeerd). "
-                f"De bron staat {_minutes(settings.source_cooldown_minutes * 60)} uit.",
+                f"De bron staat {minutes_text(settings.source_cooldown_minutes * 60)} uit.",
             )
         return hits, warnings
 
@@ -458,42 +413,16 @@ class LinkedInXraySource(Source):
     async def _get_json(
         self, request: httpx2.Request, provider: Provider, context: SearchContext, limiter: ServiceLimiter
     ) -> dict[str, Any]:
-        """Verstuurt het verzoek en maakt van elke fout een nette Nederlandse melding."""
-        label = PROVIDER_NAMES[provider]
-        try:
-            response = await send_with_retry(context.http, limiter, request)
-        except httpx2.TimeoutException:
-            raise SourceError(SourceErrorKind.UNREACHABLE, f"{label} reageerde niet op tijd.") from None
-        except httpx2.TransportError:
-            hint = " Draait de container?" if provider == "searxng" else ""
-            raise SourceError(SourceErrorKind.UNREACHABLE, f"Kan {label} niet bereiken.{hint}") from None
-
-        status = response.status_code
-        if status == 429:
-            cooldown = context.settings.source_cooldown_minutes * 60
-            limiter.block(cooldown)
-            raise SourceError(
-                SourceErrorKind.RATE_LIMITED,
-                f"{label} meldt te veel zoekopdrachten. De bron staat {_minutes(cooldown)} uit.",
-                retry_after=cooldown,
+        """Verstuurt het verzoek; de foutmeldingen staan in request_json (app/sources/base.py)."""
+        if provider == "searxng":
+            return await request_json(
+                request,
+                context,
+                limiter,
+                label="SearXNG",
+                unreachable_hint=" Draait de container?",
+                messages={403: (SourceErrorKind.BAD_RESPONSE, SEARXNG_NO_JSON)},
             )
-        if provider == "searxng" and status == 403:
-            raise SourceError(
-                SourceErrorKind.BAD_RESPONSE,
-                "SearXNG geeft geen JSON. Zet 'json' bij search.formats in searxng/settings.yml.",
-            )
-        if status in (401, 403):
-            raise SourceError(
-                SourceErrorKind.AUTH_FAILED, f"{label} weigert de sleutel. Controleer {PROVIDER_SETTINGS[provider]}."
-            )
-        if status == 402:
-            raise SourceError(SourceErrorKind.QUOTA_EXHAUSTED, f"Het tegoed bij {label} is op.")
-        if status >= 400:
-            raise SourceError(SourceErrorKind.BAD_RESPONSE, f"{label} gaf een fout (HTTP {status}).")
-        try:
-            data = response.json()
-        except ValueError:
-            data = None
-        if not isinstance(data, dict):
-            raise SourceError(SourceErrorKind.BAD_RESPONSE, f"{label} gaf een onverwacht antwoord.")
-        return data
+        return await request_json(
+            request, context, limiter, label=PROVIDER_NAMES[provider], key_setting=PROVIDER_SETTINGS[provider]
+        )

@@ -17,8 +17,9 @@ class SearchMethodOption(ApiModel):
     # Naam van de optie in de JSON van een zoekopdracht (camelCase).
     key: str
     label: str
-    # text-list = lijst met termen, choice = keuzelijst, number = getal.
-    type: Literal["text-list", "choice", "number"]
+    # text = tekstveld, text-list = lijst met termen, choice = keuzelijst, number = getal, boolean = vinkje.
+    type: Literal["text", "text-list", "choice", "number", "boolean"]
+    required: bool = False
     help: str | None = None
     default: Any = None
     choices: list[OptionChoice] | None = None
@@ -40,17 +41,18 @@ class SearchMethod(ApiModel):
 
 def describe_options(model: type[SourceOptions]) -> list[SearchMethodOption]:
     """Zet het optiemodel van een bron om naar formuliervelden, met de Nederlandse titels uit het model."""
+    schema = model.model_json_schema(by_alias=True)
+    required = set(schema.get("required", []))
+    simple_types = {"string": "text", "array": "text-list", "integer": "number", "boolean": "boolean"}
     options: list[SearchMethodOption] = []
-    for key, prop in model.model_json_schema(by_alias=True).get("properties", {}).items():
+    for key, prop in schema.get("properties", {}).items():
         choices = None
         if "enum" in prop:
             option_type = "choice"
             labels = prop.get("choiceLabels", {})
             choices = [OptionChoice(value=value, label=labels.get(value, value)) for value in prop["enum"]]
-        elif prop.get("type") == "array":
-            option_type = "text-list"
-        elif prop.get("type") == "integer":
-            option_type = "number"
+        elif prop.get("type") in simple_types:
+            option_type = simple_types[prop["type"]]
         else:
             continue  # (nog) geen formulierveld voor dit soort optie
         options.append(
@@ -58,6 +60,7 @@ def describe_options(model: type[SourceOptions]) -> list[SearchMethodOption]:
                 key=key,
                 label=prop.get("title", key),
                 type=option_type,
+                required=key in required,
                 help=prop.get("description"),
                 default=prop.get("default"),
                 choices=choices,

@@ -8,7 +8,7 @@ Echte omgevingsvariabelen gaan altijd voor.
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, ValidationError, field_validator
+from pydantic import AliasChoices, Field, SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
@@ -30,6 +30,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         env_ignore_empty=True,  # een lege waarde in .env telt als "niet ingevuld"
         extra="ignore",
+        validate_by_name=True,  # in code en tests mag de veldnaam, ook als de omgevingsvariabele anders heet
     )
 
     # Database: een volledige DATABASE_URL, of de losse POSTGRES_*-waarden (dezelfde als in Docker Compose).
@@ -52,6 +53,10 @@ class Settings(BaseSettings):
     searxng_engines: str = "duckduckgo,bing"
     brave_api_key: SecretStr | None = None
     serper_api_key: SecretStr | None = None
+
+    # Exa (AI-zoekmachine, Amerikaanse dienst): staat pas aan als 'exa' in ENABLED_SOURCES staat (#165).
+    # EXA_KEY of EXA_API_KEY, net als in exa_zoeken.py.
+    exa_key: SecretStr | None = Field(default=None, validation_alias=AliasChoices("EXA_KEY", "EXA_API_KEY"))
 
     # Cache van bronantwoorden in dagen (0 = uit). Er staan persoonsgegevens in, dus nooit langer dan de
     # bewaartermijn van kandidaten (28 dagen).
