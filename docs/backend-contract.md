@@ -231,6 +231,7 @@ Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laa
 |---|---|---|---|
 | 11 | `GET /searches/{id}/candidates` | 5 Beoordelen | ingelogd (eigen zoekopdracht) |
 | 12 | `PATCH /candidates/{id}` | 5 Beoordelen, 6 Kandidaat | ingelogd (eigen zoekopdracht) |
+| 13 | `GET /candidates/{id}` | 6 Kandidaat | ingelogd (eigen zoekopdracht) |
 
 ### 11. `GET /searches/{id}/candidates`
 
@@ -288,6 +289,13 @@ Body: een besluit, een aangepaste mail, of allebei. Andere velden: `422`.
   hem terug als de backend een fout geeft.
 - `404` als de kandidaat niet (meer) bestaat, `409` als iemand anders hem net heeft beoordeeld.
 - Hier telt de backend ook de besluiten voor endpoint 8.
+
+### 13. `GET /candidates/{id}`
+
+Eén kandidaat, in dezelfde vorm als bij 11.
+
+- `404` als de kandidaat niet bestaat, al is afgewezen (dus verwijderd) of niet bij een zoekopdracht van deze gebruiker
+  hoort. De frontend toont dan "Deze kandidaat is er niet (meer)".
 
 ## Afstemming met andere branches
 
