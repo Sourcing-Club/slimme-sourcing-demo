@@ -14,12 +14,16 @@ BACKOFF_SECONDS = (2.0, 4.0, 8.0, 16.0)
 MAX_RETRY_AFTER_SECONDS = 60.0
 
 
-def build_http_client() -> httpx2.AsyncClient:
-    """De client voor alle bronnen. Geen redirects volgen: een bron hoort direct te antwoorden."""
+def build_http_client(transport: httpx2.AsyncBaseTransport | None = None) -> httpx2.AsyncClient:
+    """De client voor alle bronnen. Geen redirects volgen: een bron hoort direct te antwoorden.
+
+    `transport` is alleen voor tests (een nep-netwerk met verzonnen antwoorden).
+    """
     return httpx2.AsyncClient(
         timeout=httpx2.Timeout(30.0, connect=5.0),
         headers={"User-Agent": USER_AGENT},
         follow_redirects=False,
+        transport=transport,
     )
 
 

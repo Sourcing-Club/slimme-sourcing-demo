@@ -178,6 +178,11 @@ class ExaSource(Source):
             return "Er is geen sleutel voor Exa ingesteld (EXA_KEY ontbreekt). Vraag de beheerder."
         return None
 
+    def options_for_vacancy(self, job_title: str, region: str) -> ExaOptions:
+        # Zoals kandidaten_bulk.py: "{functie} die werkt in Nederland". Voor de EU zonder landfilter.
+        place = "Nederland" if region == "nl" else "Europa"
+        return ExaOptions(query=f"{job_title} die werkt in {place}", country="NL" if region == "nl" else "all")
+
     async def search(self, options: ExaOptions, context: SearchContext) -> SourceResult:
         if context.settings.exa_key is None:
             raise SourceError(SourceErrorKind.NOT_CONFIGURED, self.unavailable_reason(context.settings) or "")

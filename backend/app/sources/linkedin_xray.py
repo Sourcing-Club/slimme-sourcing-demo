@@ -281,6 +281,10 @@ class LinkedInXraySource(Source):
             return None
         return "Er is geen zoekmachine ingesteld (SEARXNG_URL ontbreekt). Vraag de beheerder."
 
+    def options_for_vacancy(self, job_title: str, region: str) -> LinkedInXrayOptions:
+        # Zoals kandidaten_bulk.py: de functie als zoekterm. Nederland = nl.linkedin.com, EU = alle landen.
+        return LinkedInXrayOptions(job_titles=[job_title], country="nl" if region == "nl" else "all")
+
     def cache_scope(self, options: LinkedInXrayOptions, settings: Settings) -> str:
         provider = self._provider(options, settings)
         return f"searxng:{settings.searxng_engines}" if provider == "searxng" else provider

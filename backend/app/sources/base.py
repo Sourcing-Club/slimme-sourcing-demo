@@ -100,6 +100,11 @@ class Source(ABC):
         """None als de bron kan zoeken; anders een korte Nederlandse uitleg (bijv. 'sleutel ontbreekt')."""
 
     @abstractmethod
+    def options_for_vacancy(self, job_title: str, region: str) -> SourceOptions:
+        """Opties voor een zoekopdracht van scherm 3: een functietitel (uit de vacature) en de regio ('nl' of 'eu').
+        Elke bron vertaalt dat naar zijn eigen opties, zoals kandidaten_bulk.py dat per bron deed."""
+
+    @abstractmethod
     async def search(self, options: Any, context: SearchContext) -> SourceResult:
         """Zoekt met de gegeven opties. Gooit `SourceError` met een nette melding als het niet lukt."""
 
