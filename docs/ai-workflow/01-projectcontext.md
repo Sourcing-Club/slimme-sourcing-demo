@@ -126,3 +126,6 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 - [ ] **Exact taalmodel** voor Ollama kiezen in de eerste bouwweek (#167).
 - [ ] **Scherm 7** = export? Check met AOE Bijlage A.
 - [ ] **Export = frontend** (besluit 27-10-2026). Nog doen: nieuwe rij in AOE H7 (wijkt af van v1.6) en issue #163 bijwerken.
+- [ ] **Scoring in de zoekbackend** (voorstel Issam, 06-11-2026): de backend zoekt en verzamelt, maar geeft geen geschiktheidsscore. De AI-velden van een kandidaat (`score`, `explanation`, `summary`, `requirements`, `mailDraft`) blijven leeg. Afstemmen met Joran (scherm 5) en AOE §4.1. Zie [plan zoekbackend](../plannen/issam-zoekbackend.md).
+- [ ] **Extra bronnen** naast ORCID en LinkedIn: Exa, Serper en Brave (Amerikaanse diensten; Exa is een AI-zoekmachine) en GitHub. Elke bron is apart aan of uit te zetten; Exa, Serper en Brave staan standaard uit tot de privacy officer akkoord geeft (#165).
+- [ ] **AVG-grondslag** voor het verwerken van openbare profielen: afstemmen met de functionaris gegevensbescherming.
