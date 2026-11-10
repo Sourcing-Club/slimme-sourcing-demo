@@ -26,8 +26,8 @@ class ErrorLogEntry(ApiModel):
     message: str
     # Hetzelfde id als in de JSON-log (en in de problem+json-fout, als de gebruiker er een kreeg).
     correlation_id: str
-    # Extra: het id van de zoekmethode, als de fout bij een bron hoort.
-    source: str | None = None
+    # Extra: het id van de zoekmethode, als de fout bij een bron hoort (zoals `methodId` elders).
+    method_id: str | None = None
 
 
 class ExportLogEntry(ApiModel):

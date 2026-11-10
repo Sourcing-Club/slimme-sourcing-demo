@@ -29,6 +29,9 @@ def test_openapi_spec_uses_camel_case_and_problem_json(client: TestClient) -> No
     }
     # Dezelfde namen als de types in de frontend (docs/backend-contract.md).
     assert set(schemas["User"]["properties"]) == {"id", "email", "role"}
+    assert set(schemas["SourceProgress"]["properties"]) == {"methodId", "name", "status", "candidateCount", "message"}
+    assert "message" not in schemas["SourceProgress"]["required"]
+    assert set(schemas["SourceRef"]["properties"]) == {"id", "methodId", "label", "url"}
     assert set(schemas["LoginRequest"]["properties"]) == {"email", "password"}
     assert {"type", "title", "status", "detail", "correlationId", "invalidParams"} <= set(
         schemas["ProblemDetails"]["properties"]

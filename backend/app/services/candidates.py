@@ -47,7 +47,7 @@ def to_schema(
         profile_text=candidate.profile_text,
         details=candidate.details or {},
         sources=[
-            SourceRef(id=source.id, source=source.source_id, label=source_label(source.url), url=source.url)
+            SourceRef(id=source.id, method_id=source.source_id, label=source_label(source.url), url=source.url)
             for source in sources
         ],
         mail_draft=candidate.mail_draft,

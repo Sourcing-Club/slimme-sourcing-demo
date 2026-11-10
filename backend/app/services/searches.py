@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
@@ -29,6 +29,10 @@ logger = logging.getLogger(__name__)
 
 INTERRUPTED = "Onderbroken: de backend is opnieuw gestart. Start de zoekopdracht opnieuw."
 UNEXPECTED = "Er ging iets mis bij deze zoekmethode."
+STALLED = "Onderbroken door een storing. Start de zoekopdracht opnieuw."
+# Een zoekopdracht is na hooguit SOURCE_TIMEOUT_SECONDS (max. 10 minuten) klaar. Staat hij na een half uur nog op
+# 'running', dan is hij blijven hangen, bijv. omdat de database weg was toen hij klaar was.
+STALLED_AFTER = timedelta(minutes=30)
 
 
 class SearchJobs:
@@ -222,19 +226,49 @@ async def _store_candidates(
 
 
 async def _mark_failed(runtime: SearchRuntime, search_id: uuid.UUID) -> str:
-    async with runtime.session_factory() as db:
+    try:
+        async with runtime.session_factory() as db:
+            await db.execute(
+                update(models.SearchSource)
+                .where(models.SearchSource.search_id == search_id, models.SearchSource.status == "running")
+                .values(status="failed", message=UNEXPECTED, finished_at=datetime.now(UTC))
+            )
+            await db.execute(
+                update(models.Search)
+                .where(models.Search.id == search_id)
+                .values(status="failed", finished_at=datetime.now(UTC))
+            )
+            await db.commit()
+    except Exception as exc:
+        # Bijv. de database is weg. Dan blijft de zoekopdracht op 'running' tot het opruimen (fail_stalled).
+        logger.error(
+            "Zoekopdracht op 'failed' zetten lukte niet",
+            extra={"fields": {"event": "search.mark_failed_failed", "errorType": type(exc).__name__}},
+        )
+    return "failed"
+
+
+async def fail_stalled(session_factory: async_sessionmaker[AsyncSession], now: datetime | None = None) -> int:
+    """Zet zoekopdrachten die na STALLED_AFTER nog op 'running' staan op 'failed'. Draait bij het opruimen."""
+    now = now or datetime.now(UTC)
+    stalled = (models.Search.status == "running", models.Search.created_at < now - STALLED_AFTER)
+    async with session_factory() as db:
         await db.execute(
             update(models.SearchSource)
-            .where(models.SearchSource.search_id == search_id, models.SearchSource.status == "running")
-            .values(status="failed", message=UNEXPECTED, finished_at=datetime.now(UTC))
+            .where(
+                models.SearchSource.status == "running",
+                models.SearchSource.search_id.in_(select(models.Search.id).where(*stalled)),
+            )
+            .values(status="failed", message=STALLED, finished_at=now)
         )
-        await db.execute(
-            update(models.Search)
-            .where(models.Search.id == search_id)
-            .values(status="failed", finished_at=datetime.now(UTC))
-        )
+        result = await db.execute(update(models.Search).where(*stalled).values(status="failed", finished_at=now))
         await db.commit()
-    return "failed"
+    if result.rowcount:
+        logger.warning(
+            "Hangende zoekopdrachten op 'failed' gezet",
+            extra={"fields": {"event": "search.stalled", "count": result.rowcount}},
+        )
+    return result.rowcount
 
 
 async def recover_interrupted(session_factory: async_sessionmaker[AsyncSession]) -> int:
