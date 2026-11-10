@@ -1,22 +1,24 @@
 """Zoekopdrachten (#164): overzicht, starten, status en kandidaten (docs/backend-contract.md 4 en 5, scherm 4 en 5)."""
 
 import logging
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import File, Form, Request, Response, UploadFile
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, DbSession
 from app.api.routing import api_router
 from app.core.errors import AppError, InvalidParam
+from app.core.text import minutes_text
 from app.db import models
 from app.schemas.candidates import Candidate
 from app.schemas.searches import CreatedSearch, Region, Search, SearchSummary, SourceProgress
 from app.services.candidates import load_candidates, to_schema
 from app.services.searches import SearchRuntime, SourcePlan, start_search
 from app.services.vacancy import search_term, vacancy_title
-from app.sources import enabled_sources
+from app.sources import ALL_SOURCES, enabled_sources
 
 logger = logging.getLogger(__name__)
 
@@ -72,8 +74,35 @@ async def create_search(
 
     plans = _plans(request, method_ids, term, region)
     runtime: SearchRuntime = request.app.state.search_runtime
+    await _check_search_limit(db, user, runtime.settings.searches_per_hour)
     search = await start_search(runtime, db, user, title, region, plans)
     return CreatedSearch(id=search.id)
+
+
+async def _check_search_limit(db: DbSession, user: models.User, per_hour: int) -> None:
+    """Max. `per_hour` zoekopdrachten per gebruiker per uur (SEARCHES_PER_HOUR). Met Exa aan kost elke zoekopdracht
+    tegoed, en de cache helpt alleen bij precies dezelfde zoekterm. Daarboven: 429 met Retry-After."""
+    now = datetime.now(UTC)
+    count, oldest = (
+        await db.execute(
+            select(func.count(), func.min(models.Search.created_at)).where(
+                models.Search.user_id == user.id, models.Search.created_at > now - timedelta(hours=1)
+            )
+        )
+    ).one()
+    if count < per_hour:
+        return
+    wait = max(60, int((oldest + timedelta(hours=1) - now).total_seconds()))
+    logger.warning(
+        "Grens op zoekopdrachten bereikt",
+        extra={"fields": {"event": "search.limit_reached", "userId": str(user.id), "limit": per_hour}},
+    )
+    raise AppError(
+        429,
+        title=f"Te veel zoekopdrachten. Probeer het over {minutes_text(wait)} opnieuw.",
+        detail=f"Je kunt max. {per_hour} zoekopdrachten per uur starten.",
+        headers={"Retry-After": str(wait)},
+    )
 
 
 def _plans(request: Request, method_ids: list[str], term: str, region: str) -> list[SourcePlan]:
@@ -121,11 +150,16 @@ async def get_search(search_id: UUID, response: Response, user: CurrentUser, db:
     )
     if search.status == "running":
         response.status_code = 202
+    names = {source.id: source.name for source in ALL_SOURCES}
     return Search(
         **SearchSummary.model_validate(search, from_attributes=True).model_dump(),
         sources=[
             SourceProgress(
-                source=row.source_id, status=row.status, candidate_count=row.candidate_count, message=row.message
+                method_id=row.source_id,
+                name=names.get(row.source_id, row.source_id),
+                status=row.status,
+                candidate_count=row.candidate_count,
+                message=row.message,
             )
             for row in sources
         ],

@@ -15,6 +15,7 @@ from fastapi import FastAPI
 
 from app import __version__
 from app.api import health, v1
+from app.core.body_limit import BodySizeLimitMiddleware
 from app.core.config import Settings, get_settings
 from app.core.csrf import OriginCheckMiddleware
 from app.core.errors import register_exception_handlers
@@ -103,8 +104,9 @@ def create_app(
     app.state.http_transport = transport
 
     register_exception_handlers(app)
-    # De laatst toegevoegde middleware draait als eerste: eerst het correlationId, dan de CSRF-controle
-    # (zodat ook een geweigerd verzoek een correlationId en een logregel krijgt).
+    # De laatst toegevoegde middleware draait als eerste: eerst het correlationId, dan de CSRF-controle en dan de
+    # grens op de grootte (zodat ook een geweigerd verzoek een correlationId en een logregel krijgt).
+    app.add_middleware(BodySizeLimitMiddleware)
     app.add_middleware(OriginCheckMiddleware, allowed_origins=settings.allowed_origins)
     app.add_middleware(RequestContextMiddleware)
     app.include_router(health.router)

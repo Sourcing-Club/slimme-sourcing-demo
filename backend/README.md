@@ -111,13 +111,13 @@ Volgens `docs/backend-contract.md` (endpoint 1–3) en de featurekaart van scher
 
 ## Zoekopdrachten en kandidaten (#164)
 
-Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van scherm 4–6 (branch `feat/160-beoordelen`).
+Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van Joran voor scherm 4–6 (`frontend/api/types.ts`).
 
 | Endpoint | Wat |
 |---|---|
 | `GET /api/v1/searches` | De eigen zoekopdrachten, nieuwste eerst |
-| `POST /api/v1/searches` | Formulier (multipart): `vacancyText`, `region` (`nl`/`eu`), `methodIds` (één of meer). `202` met `{id}`; de zoekopdracht loopt op de achtergrond |
-| `GET /api/v1/searches/{id}` | Status, met per zoekmethode `status`, `candidateCount` en een Nederlandse `message`. `202` zolang hij loopt, daarna `200` |
+| `POST /api/v1/searches` | Formulier (multipart): `vacancyText`, `region` (`nl`/`eu`), `methodIds` (één of meer). `202` met `{id}`; de zoekopdracht loopt op de achtergrond. `429` boven `SEARCHES_PER_HOUR` |
+| `GET /api/v1/searches/{id}` | Status, met per zoekmethode `methodId`, `name`, `status`, `candidateCount` en (bij een fout of waarschuwing) een Nederlandse `message`. `202` zolang hij loopt, daarna `200` |
 | `GET /api/v1/searches/{id}/candidates` | De kandidaten die nog niet zijn afgewezen |
 | `GET /api/v1/candidates/{id}` | Eén kandidaat |
 | `PATCH /api/v1/candidates/{id}` | `{decision?: "approved" \| "rejected", mailDraft?}`. Afwijzen verwijdert de kandidaat direct |
@@ -131,11 +131,20 @@ Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van scherm 4–
 - **Geen AI-score:** `score`, `explanation`, `summary` en `mailDraft` zijn `null`, `requirements` is `[]`.
   Extra velden: `location` en `details` (bijv. opleiding uit Exa).
 - **Toegang:** een zoekopdracht of kandidaat van een ander geeft `404`.
+- **Grenzen:** max. `SEARCHES_PER_HOUR` (20) zoekopdrachten per gebruiker per uur; daarboven `429` met
+  `Retry-After` (met Exa aan kost elke zoekopdracht tegoed). Een verzoek mag max. 6 MB zijn (een vacaturebestand
+  max. 5 MB); daarboven `413`, ook zonder `Content-Length`.
 - **Besluiten tellen:** het eerste besluit over een kandidaat telt mee per ISO-week in Nederlandse tijd (tabel
-  `decision_stats`, alleen aantallen) voor `GET /admin/model-quality`.
+  `decision_stats`, alleen aantallen) voor `GET /admin/model-quality`. Twee besluiten tegelijk over dezelfde
+  kandidaat tellen één keer: de kandidaat is vergrendeld tot de commit (`SELECT ... FOR UPDATE`).
+- **Afwijzen en de cache:** een afgewezen kandidaat is direct weg uit de database, maar het antwoord van de bron
+  waarin hij stond, blijft tot `CACHE_TTL_DAYS` (7) in de cache. Bij een nieuwe zoekopdracht met dezelfde zoekterm
+  komt het profiel dus terug. Vraag voor de privacy officer (#165); `CACHE_TTL_DAYS=0` zet de cache uit.
 - **Opruimen:** elk uur zoekopdrachten na `RETENTION_SEARCH_DAYS` (30), kandidaten na `RETENTION_CANDIDATE_DAYS` (28),
   verlopen cache en sessies, en het fouten- en exportlog na `RETENTION_LOG_DAYS` (180, een aanname tot de privacy
   officer een termijn geeft, #165). Zoekopdrachten die liepen tijdens een herstart, staan na het opstarten op `failed`.
+  Staat een zoekopdracht na 30 minuten nog op `running` (bijv. de database was weg toen hij klaar was), dan zet het
+  opruimen hem op `failed`.
 
 ## Export (scherm 7, #163)
 
@@ -161,7 +170,7 @@ Volgens `docs/backend-contract.md` (endpoint 6–10). De endpoints onder `/api/v
 |---|---|
 | `GET /api/v1/search-methods` | Per zoekmethode ook `state` (`up`/`down`) en `stateReason`. Voor iedereen die is ingelogd (scherm 3 en 8) |
 | `GET /api/v1/admin/model-quality` | De laatste 8 ISO-weken, oudste eerst, ook weken zonder besluiten. `averageScore` en `modelVersion` zijn `null` (geen AI) |
-| `GET /api/v1/admin/errors` | De laatste 20 fouten, nieuwste eerst, met `correlationId` (en `source` als de fout bij een zoekmethode hoort) |
+| `GET /api/v1/admin/errors` | De laatste 20 fouten, nieuwste eerst, met `correlationId` (en `methodId` als de fout bij een zoekmethode hoort) |
 | `GET /api/v1/admin/exports` | De laatste 50 exports, nieuwste eerst (en `format`: `json` of `csv`) |
 
 - **`state`:** `down` als de bron niet is ingesteld, na een blokkade nog dicht is, of als de eigen SearXNG niet

@@ -1,5 +1,7 @@
 """Logica van zoekopdrachten zonder database: vacature naar zoekterm, samenvoegen, week tellen en invoer."""
 
+import logging
+import uuid
 from datetime import UTC, datetime
 
 import pytest
@@ -7,11 +9,14 @@ from pydantic import ValidationError
 
 from app.schemas.candidates import CandidateUpdate
 from app.services.candidates import iso_week, recent_weeks
+from app.services.error_log import ErrorLog
 from app.services.merge import country_of, headline, merge_results, source_label
+from app.services.searches import SearchJobs, SearchRuntime, execute_search
 from app.services.vacancy import search_term, vacancy_title
 from app.sources.base import Profile, SourceResult
 from app.sources.exa import ExaSource
 from app.sources.linkedin_xray import LinkedInXraySource, build_query
+from tests.helpers import source_settings
 
 # ---------- vacature naar zoekterm ----------
 
@@ -151,3 +156,29 @@ def test_candidate_update_needs_a_valid_decision_or_mail(values: dict) -> None:
 
 def test_candidate_update_accepts_a_mail_without_decision() -> None:
     assert CandidateUpdate.model_validate({"mailDraft": "Beste kandidaat, ..."}).decision is None
+
+
+# ---------- storing ----------
+
+
+def _database_gone():
+    raise OSError("database weg")
+
+
+@pytest.mark.anyio
+async def test_search_ends_cleanly_when_the_database_is_gone(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    runtime = SearchRuntime(
+        settings=source_settings(),
+        session_factory=_database_gone,
+        context=None,
+        cache=None,
+        jobs=SearchJobs(),
+        error_log=ErrorLog(_database_gone, retention_days=180),
+    )
+
+    # Geen uitzondering naar buiten: de zoekopdracht blijft op 'running' tot het opruimen (fail_stalled).
+    await execute_search(runtime, uuid.uuid4(), plans=[])
+
+    events = [getattr(record, "fields", {}).get("event") for record in caplog.records]
+    assert {"search.unhandled_error", "search.mark_failed_failed", "search.finished"} <= set(events)

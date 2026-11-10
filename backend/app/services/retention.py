@@ -2,7 +2,7 @@
 
 Elk uur: zoekopdrachten na RETENTION_SEARCH_DAYS (met hun kandidaten), kandidaten na RETENTION_CANDIDATE_DAYS,
 verlopen cache en verlopen sessies, en het fouten- en exportlog na RETENTION_LOG_DAYS. In de log alleen aantallen.
-Afgewezen kandidaten zijn al weg bij het besluit.
+Afgewezen kandidaten zijn al weg bij het besluit. Daarna: zoekopdrachten die blijven hangen op 'failed' zetten.
 """
 
 import asyncio
@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.logging import correlation_id_var
 from app.db import models
 from app.services.error_log import ErrorLog
+from app.services.searches import fail_stalled
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +61,7 @@ async def retention_loop(session_factory: async_sessionmaker[AsyncSession], erro
         correlation_id_var.set(str(uuid.uuid4()))
         try:
             await cleanup(session_factory)
+            await fail_stalled(session_factory)
         except Exception as exc:
             logger.warning(
                 "Opruimen lukte niet", extra={"fields": {"event": "retention.failed", "errorType": type(exc).__name__}}
