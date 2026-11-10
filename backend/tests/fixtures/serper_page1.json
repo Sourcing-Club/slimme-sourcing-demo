@@ -1,0 +1,20 @@
+{
+  "searchParameters": {
+    "q": "\"handhaver natuur\" -intitle:\"profiles\" -inurl:\"dir/\" site:nl.linkedin.com/in",
+    "gl": "nl",
+    "hl": "nl",
+    "num": 10,
+    "page": 1,
+    "type": "search",
+    "engine": "google"
+  },
+  "organic": [
+    {
+      "title": "Voorbeeld Vijf - Handhaver natuur - Fictief Natuurbeheer | LinkedIn",
+      "link": "https://nl.linkedin.com/in/fictief-testprofiel-5",
+      "snippet": "Locatie: Zwolle · Handhaver natuur bij een verzonnen organisatie.",
+      "position": 1
+    }
+  ],
+  "credits": 1
+}

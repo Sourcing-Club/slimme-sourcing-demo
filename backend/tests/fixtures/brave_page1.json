@@ -1,0 +1,22 @@
+{
+  "type": "search",
+  "query": {
+    "original": "\"dierenarts\" -intitle:\"profiles\" -inurl:\"dir/\" site:uk.linkedin.com/in",
+    "more_results_available": false
+  },
+  "web": {
+    "type": "search",
+    "results": [
+      {
+        "title": "Testpersoon Vier - Dierenarts - Fictieve Kliniek | LinkedIn",
+        "url": "https://uk.linkedin.com/in/fictief-testprofiel-4",
+        "description": "Location: <strong>London</strong> · Dierenarts bij een verzonnen kliniek."
+      },
+      {
+        "title": "Dierenarts vacatures (fictief)",
+        "url": "https://www.linkedin.com/jobs/dierenarts-vacatures",
+        "description": "Verzonnen vacatures."
+      }
+    ]
+  }
+}

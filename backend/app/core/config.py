@@ -6,10 +6,10 @@ Echte omgevingsvariabelen gaan altijd voor.
 """
 
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, ValidationError, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import AliasChoices, Field, SecretStr, ValidationError, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 
@@ -30,6 +30,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         env_ignore_empty=True,  # een lege waarde in .env telt als "niet ingevuld"
         extra="ignore",
+        validate_by_name=True,  # in code en tests mag de veldnaam, ook als de omgevingsvariabele anders heet
     )
 
     # Database: een volledige DATABASE_URL, of de losse POSTGRES_*-waarden (dezelfde als in Docker Compose).
@@ -42,10 +43,39 @@ class Settings(BaseSettings):
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
+    # Bronnen die aan staan, met komma's (bijv. ENABLED_SOURCES=linkedin-xray,orcid). Zie app/sources/.
+    enabled_sources: Annotated[list[str], NoDecode] = ["linkedin-xray"]
+
+    # LinkedIn X-ray: zoekmachines in volgorde van voorkeur. Brave en Serper (Amerikaanse diensten) pas
+    # toevoegen na akkoord van de privacy officer (#165).
+    xray_providers: Annotated[list[Literal["searxng", "brave", "serper"]], NoDecode] = ["searxng"]
+    searxng_url: str | None = None
+    searxng_engines: str = "duckduckgo,bing"
+    brave_api_key: SecretStr | None = None
+    serper_api_key: SecretStr | None = None
+
+    # Exa (AI-zoekmachine, Amerikaanse dienst): staat pas aan als 'exa' in ENABLED_SOURCES staat (#165).
+    # EXA_KEY of EXA_API_KEY, net als in exa_zoeken.py.
+    exa_key: SecretStr | None = Field(default=None, validation_alias=AliasChoices("EXA_KEY", "EXA_API_KEY"))
+
+    # Cache van bronantwoorden in dagen (0 = uit). Er staan persoonsgegevens in, dus nooit langer dan de
+    # bewaartermijn van kandidaten (28 dagen).
+    cache_ttl_days: int = Field(default=7, ge=0, le=28)
+    # Na een blokkade (bijv. te veel verzoeken) blijft een zoekdienst zo lang dicht.
+    source_cooldown_minutes: int = Field(default=15, ge=1, le=24 * 60)
+
     @field_validator("log_level", mode="before")
     @classmethod
     def _log_level_upper(cls, value: object) -> object:
         return value.upper() if isinstance(value, str) else value
+
+    @field_validator("enabled_sources", "xray_providers", mode="before")
+    @classmethod
+    def _comma_separated(cls, value: object) -> object:
+        # In .env staat een lijst als tekst met komma's: 'searxng,brave'.
+        if isinstance(value, str):
+            return [part.strip().lower() for part in value.split(",") if part.strip()]
+        return value
 
     def database_url_object(self) -> URL:
         """De database-URL voor SQLAlchemy. Het wachtwoord komt zo niet in logs of foutmeldingen."""

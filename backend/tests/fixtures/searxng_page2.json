@@ -1,0 +1,29 @@
+{
+  "query": "\"inspecteur natuur\" -intitle:\"profiles\" -inurl:\"dir/\" site:nl.linkedin.com/in",
+  "number_of_results": 0,
+  "results": [
+    {
+      "url": "https://nl.linkedin.com/in/fictief-testprofiel-1",
+      "title": "Testpersoon Een - Inspecteur natuur - Provincie Voorbeeld | LinkedIn",
+      "content": "Locatie: Utrecht · 300+ connecties op LinkedIn.",
+      "engine": "duckduckgo",
+      "engines": ["duckduckgo"],
+      "score": 1.5,
+      "category": "general"
+    },
+    {
+      "url": "https://nl.linkedin.com/in/fictief-testprofiel-3",
+      "title": "Fictief Drie - Toezichthouder - Gemeente Voorbeeld ...",
+      "content": "Location: Den Haag | 500+ connecties. Toezichthouder bij een verzonnen gemeente.",
+      "engine": "duckduckgo",
+      "engines": ["duckduckgo"],
+      "score": 1.2,
+      "category": "general"
+    }
+  ],
+  "answers": [],
+  "corrections": [],
+  "infoboxes": [],
+  "suggestions": [],
+  "unresponsive_engines": [["bing", "Suspended: too many requests"]]
+}
