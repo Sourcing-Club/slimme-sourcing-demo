@@ -10,6 +10,9 @@ npm run dev        # http://localhost:3000
 npm run typecheck  # TypeScript-controle
 npm run lint       # ESLint
 npm test           # Vitest (unit- en componenttests)
+npm run test:coverage  # Vitest met testdekking (faalt onder 70% op de kernlogica)
+npm run test:e2e   # Playwright: Chrome, Edge en mobiel 320 px (tegen de nep-backend)
+npm run test:integration  # Playwright tegen de echte backend (eerst Docker Compose starten, zie Tests)
 npm run dev:mock   # TIJDELIJK, zonder backend: MSW antwoordt met fictieve data (open via http://localhost:3000)
 ```
 
@@ -155,6 +158,7 @@ Altijd verzonnen; links alleen op het gereserveerde domein `.example`. Zet er oo
 | `"msw"`-blok | `package.json` (`workerDirectory`) | Weghalen |
 | Testaccounts | `mocks/data.ts` | Naar de seeder van de backend. In `mocks/` blijven ze voor Vitest |
 | Tijdelijke types | `api/types.ts` | Vervangen door types uit de OpenAPI-spec (#164) |
+| E2e-tests | `playwright.config.ts` (`NEXT_PUBLIC_API_MOCKING`), `tests/e2e/` | Gebruiken de nep-backend in de browser. Eerst laten draaien tegen de backend met seeder (zoals `tests/integration/`), dan pas MSW in de browser weghalen |
 
 **Blijft wel:** `mocks/server.ts`, `mocks/handlers.ts` en `mocks/data.ts` voor Vitest (testplan #152). Het pakket `msw`
 blijft dus ook (als devDependency).
@@ -165,3 +169,24 @@ Vitest + Testing Library in jsdom (`vitest.config.mts`). Een test staat naast he
 NL Design System-pakketten laden CSS; daarom staan ze in `server.deps.inline` in de config.
 De nep-backend (MSW) draait in elke test (`vitest.setup.ts`); een verzoek zonder handler laat de test falen.
 Componenten met data render je met `renderWithQuery` uit `test/render.tsx`.
+
+**Testdekking:** `npm run test:coverage` meet de kernlogica (`api/`, `auth/`, `components/`, `features/`, `lib/`).
+Onder 70% faalt de pipeline (testplan). Het rapport staat daarna in `coverage/index.html`.
+
+**E2e (Playwright, `tests/e2e/`):** de kernflow in de echte Chrome en Edge, en als telefoon op 320 px breed
+(`playwright.config.ts`). Playwright maakt zelf een build met de nep-backend in de browser en start die op poort 3100.
+Na `page.goto` ben je in de nep-backend weer uitgelogd; log in met `login()` uit `tests/e2e/helpers.ts` en klik verder.
+Lokaal moet Chrome of Edge geïnstalleerd zijn; draai één browser met `npm run test:e2e -- --project=chrome`.
+
+**Integratietests (Playwright, `tests/integration/`):** de echte frontend, backend en database samen. Ze testen wat de
+nep-backend niet kan: de HttpOnly-sessiecookie, 401 en 403 van de backend, de CSRF-controle (`ALLOWED_ORIGINS`) en of de
+antwoorden van de backend passen bij de schermen. Op een zoekopdracht wachten tot hij klaar is doen ze niet (zoekt op internet).
+
+```bash
+docker compose up -d --build --wait                                  # vanuit de root van de repo
+docker compose exec backend python -m app.cli seed-test-users        # testaccounts, wachtwoord uit SEED_PASSWORD in .env
+npm run test:integration                                             # vanuit frontend/, tegen http://localhost:3000
+```
+
+Het wachtwoord komt uit `SEED_PASSWORD` in de `.env` in de root. De frontend moet draaien op een adres uit
+`ALLOWED_ORIGINS`, anders weigert de backend het inloggen (403). In de pipeline doet `.github/workflows/integration.yml` dit.

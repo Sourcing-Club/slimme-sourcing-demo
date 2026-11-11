@@ -91,4 +91,24 @@ describe("LoginForm", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Te vaak geprobeerd");
   });
+
+  // Testplan R6: bij elke fout ziet de gebruiker een melding, met een foutcode voor de beheerder.
+  it("toont bij een fout van de server de melding met foutcode en blijft op de inlogpagina", async () => {
+    server.use(
+      http.post("*/api/v1/auth/login", () =>
+        HttpResponse.json(
+          { title: "Er ging iets mis op de server", status: 500, correlationId: "test-500" },
+          { status: 500, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+    renderWithQuery(<LoginForm />);
+    await fillIn(recruiter.email, TEST_PASSWORD);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Er ging iets mis op de server");
+    expect(alert).toHaveTextContent("Foutcode: test-500");
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(useUserStore.getState().user).toBeNull();
+  });
 });
