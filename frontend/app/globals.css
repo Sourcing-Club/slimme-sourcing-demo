@@ -99,6 +99,9 @@ body {
 .table-scroll {
   overflow-x: auto;
   margin-block-end: var(--rhc-space-max-md, 1rem);
+  /* Verborgen tekst voor een schermlezer (rhc-visually-hidden) staat absoluut. Zonder `relative` hier valt die
+     buiten dit scrollvak en schuift op 320 px toch de hele pagina opzij (gevonden met de e2e-test, #171). */
+  position: relative;
 }
 
 /* Melding "lijst kon niet worden bijgewerkt" met de knop eronder, boven de tabel. */

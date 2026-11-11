@@ -67,8 +67,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Tests
-        run: npm run test
+      # Faalt ook als de testdekking op de kernlogica onder 70% komt (testplan, vitest.config.mts).
+      - name: Tests met testdekking
+        run: npm run test:coverage
 
       # Testplan R4: 0 high/critical kwetsbaarheden in npm-pakketten.
       - name: Kwetsbaarheden (npm audit)
@@ -80,3 +81,41 @@ jobs:
       # Het image dat Docker Compose (en later het platform) draait.
       - name: Docker-build
         run: docker build --tag slimme-sourcing-frontend:ci .
+
+  # Stap 3: e2e-tests in Chrome, Edge en als telefoon op 320 px (testplan R8). Naast stap 2, zodat de pipeline kort blijft.
+  e2e:
+    name: E2e (Chrome, Edge, mobiel 320 px)
+    needs: filter
+    if: needs.filter.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Pakketten installeren
+        run: npm ci
+
+      # Chrome en Edge staan al op de runner van GitHub; Playwright start die (playwright.config.ts, `channel`).
+      - name: E2e-tests (Playwright)
+        run: npm run test:e2e
+
+      # Bij een fout: het rapport met trace, om te zien wat er in de browser gebeurde.
+      - name: Rapport bewaren
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7
