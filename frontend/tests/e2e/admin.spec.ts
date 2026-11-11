@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { testErrorLog } from "@/mocks/data";
 import { admin, expectNoHorizontalScroll, login } from "./helpers";
 
 // Scherm 8 (featurekaart scherm-8-beheer).
@@ -17,7 +18,7 @@ test.describe("Beheer", () => {
       await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
     }
     // De fouten tonen een foutcode (correlationId), geen persoonsgegevens.
-    await expect(page.getByText("3f9a-7b21-2c2")).toBeVisible();
+    await expect(page.getByText(testErrorLog[0].correlationId)).toBeVisible();
     await expectNoHorizontalScroll(page);
   });
 

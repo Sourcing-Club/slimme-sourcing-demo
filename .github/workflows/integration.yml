@@ -40,7 +40,7 @@ jobs:
     needs: filter
     if: needs.filter.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Uitrollen mag max. 15 minuten kosten.
+    # Integratietests mogen max. 15 minuten duren.
     timeout-minutes: 15
 
     steps:

@@ -16,13 +16,14 @@ test.describe("Inloggen en rechten", () => {
   test("bewaart de sessie in een HttpOnly-cookie die herladen overleeft; uitloggen maakt hem ongeldig", async ({
     page,
     context,
+    request,
   }) => {
     await login(page);
 
     const session = (await context.cookies()).find((cookie) => cookie.name === "sourcing_session");
     expect(session).toMatchObject({ httpOnly: true, sameSite: "Lax" });
     // R3: JavaScript (en dus een XSS-aanval) kan de sessie niet lezen.
-    expect(await page.evaluate(() => document.cookie)).not.toContain(session?.value);
+    expect(await page.evaluate(() => document.cookie)).not.toContain(session!.value);
     expect(await page.evaluate(() => localStorage.length)).toBe(0);
 
     await page.reload();
@@ -32,6 +33,10 @@ test.describe("Inloggen en rechten", () => {
     await expect(page).toHaveURL(/\/login$/);
     await page.goto("/searches");
     await expect(page).toHaveURL(/\/login$/);
+
+    // De browser wist de cookie zelf. Of de backend de sessie echt beëindigt, zie je pas met de oude cookie.
+    const after = await request.get("/api/v1/searches", { headers: { Cookie: `sourcing_session=${session!.value}` } });
+    expect(after.status()).toBe(401);
   });
 
   test("geeft zonder sessie 401 als problem+json met foutcode", async ({ request }) => {

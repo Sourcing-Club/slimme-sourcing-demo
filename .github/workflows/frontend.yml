@@ -67,7 +67,8 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      # Faalt ook als de testdekking op de kernlogica onder 70% komt (testplan, vitest.config.mts).
+      # Faalt ook onder 70% testdekking op de kernlogica. Het testplan noemt dat een richtwaarde; wij maken er een
+      # harde grens van (vitest.config.mts).
       - name: Tests met testdekking
         run: npm run test:coverage
 
@@ -82,7 +83,7 @@ jobs:
       - name: Docker-build
         run: docker build --tag slimme-sourcing-frontend:ci .
 
-  # Stap 3: e2e-tests in Chrome, Edge en als telefoon op 320 px (testplan R8). Naast stap 2, zodat de pipeline kort blijft.
+  # Stap 3: e2e-tests in Chrome, Edge en als telefoon op 320 px (testplan R8). Draait tegelijk met stap 2, zodat de pipeline kort blijft.
   e2e:
     name: E2e (Chrome, Edge, mobiel 320 px)
     needs: filter
