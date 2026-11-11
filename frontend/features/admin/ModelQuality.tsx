@@ -96,7 +96,8 @@ function QualityTable({ id, weeks }: { id: string; weeks: ModelQualityWeek[] }) 
                   {week.averageScore === null ? "–" : `${Math.round(week.averageScore)}%`}
                 </TableCell>
                 <TableCell role="cell" data-label="Model">
-                  <code>{week.modelVersion}</code>
+                  {/* Zolang de backend geen AI-model gebruikt, is er geen modelversie. */}
+                  {week.modelVersion === null ? "–" : <code>{week.modelVersion}</code>}
                 </TableCell>
               </TableRow>
             );

@@ -6,14 +6,14 @@ Next.js (App Router) + TypeScript met het NL Design System (Rijkshuisstijl Commu
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
-npm run typecheck  # TypeScript-controle
-npm run lint       # ESLint
-npm test           # Vitest (unit- en componenttests)
-npm run test:coverage  # Vitest met testdekking (faalt onder 70% op de kernlogica)
-npm run test:e2e   # Playwright: Chrome, Edge en mobiel 320 px (tegen de nep-backend)
+npm run dev               # http://localhost:3000
+npm run typecheck         # TypeScript-controle
+npm run lint              # ESLint
+npm test                  # Vitest (unit- en componenttests)
+npm run test:coverage     # Vitest met testdekking (harde grens: 70% op de kernlogica, zie Tests)
+npm run test:e2e          # Playwright: Chrome, Edge en mobiel 320 px (tegen de nep-backend)
 npm run test:integration  # Playwright tegen de echte backend (eerst Docker Compose starten, zie Tests)
-npm run dev:mock   # TIJDELIJK, zonder backend: MSW antwoordt met fictieve data (open via http://localhost:3000)
+npm run dev:mock          # Zonder backend of Docker: MSW antwoordt met fictieve data (open via http://localhost:3000)
 ```
 
 ## Mappen (AOE §4.4)
@@ -25,7 +25,7 @@ npm run dev:mock   # TIJDELIJK, zonder backend: MSW antwoordt met fictieve data 
 | `api/` | Communicatie met de backend (`/api/v1`): client, endpoints, types, query-keys |
 | `auth/` | Inloggen en routes afschermen |
 | `features/` | Onderdelen van één scherm, per scherm een map (bijv. `features/search-overview/` voor scherm 2, `features/new-search/` voor scherm 3, `features/admin/` voor scherm 8) |
-| `mocks/` | Nep-backend (MSW) met **alleen verzonnen** gegevens, voor tests en (tijdelijk) `dev:mock` |
+| `mocks/` | Nep-backend (MSW) met **alleen verzonnen** gegevens, voor Vitest, de e2e-tests en `dev:mock` |
 | `test/` | Hulpjes voor tests (`renderWithQuery`) |
 
 ## Schermen
@@ -67,13 +67,12 @@ Let op bij `TableHeaderCell`: die zet `scope` niet op de `<th>`. Een rijkop (`sc
 |---|---|---|
 | TanStack Query | `app/providers.tsx`, `api/query-client.ts` | Eén QueryClient per tab. Opnieuw proberen alleen bij geen verbinding of 5xx; een besluit (mutation) nooit automatisch opnieuw |
 | API-client | `api/client.ts` | `apiFetch` naar `/api/v1`, cookie mee. Fout → `ApiError` met titel, detail en `correlationId` (problem+json). `toErrorMessageProps` → `<ErrorMessage>` |
-| Endpoints | `api/endpoints.ts` | Eén functie per endpoint. Nu inloggen (`login`, `logout`, `getCurrentUser`), het overzicht (`getSearches`), nieuwe zoekopdracht (`getSearchMethods`, `createSearch`) en beheer (`getHealth`, `getModelQuality`, `getErrorLog`, `getExportLog`). **Wat de backend precies moet leveren: [docs/backend-contract.md](../docs/backend-contract.md)** |
-| Types | `api/types.ts` | ⚠️ **Aanname** tot de OpenAPI-spec van de backend er is (#164). Daarna genereren en dit bestand weg |
+| Endpoints | `api/endpoints.ts` | Eén functie per endpoint, per scherm bij elkaar. **Uitleg en voorbeeld-JSON per endpoint: [docs/backend-contract.md](../docs/backend-contract.md)** |
+| Types | `api/types.ts` | Met de hand, volgen `backend/app/schemas`. Verandert de backend een vorm: dit bestand, `mocks/` en het contract samen aanpassen |
 | Query-keys | `api/query-keys.ts` | Alle keys op één plek |
 
-Er staat alleen wat een scherm al gebruikt. Een nieuw scherm (4 t/m 7: zoekopdrachten, kandidaten, export) zet zijn
-eigen endpoint, types, query-key en MSW-handler erbij, met de routes uit de OpenAPI-spec (#164). Niet vooruit bouwen op
-aannames (zie PR #197).
+Er staat alleen wat een scherm al gebruikt. Een nieuw endpoint zet zijn eigen functie, types, query-key en MSW-handler
+erbij, met de route en vorm uit de backend (OpenAPI-spec op `/docs`). Niet vooruit bouwen op aannames (zie PR #197).
 
 De browser praat altijd met dezelfde origin (`/api/v1`). Zo werkt de sessiecookie (HTTPOnly) zonder CORS.
 `proxy.ts` stuurt `/api/v1` door naar `BACKEND_URL`. Die wordt bij elk verzoek gelezen, niet bij `next build`: zo werkt één
@@ -90,11 +89,11 @@ Docker-image in Docker Compose (`http://backend:8000`) en op een platform. Bij `
 | Sessie verlopen | `api/query-client.ts` | Elke 401 vergeet de gebruiker; `AuthGuard` stuurt dan door naar `/login` |
 | Uitloggen | `auth/UserMenu.tsx` | In de kop. Wist ook alle opgehaalde gegevens uit het geheugen |
 
-De endpoints `POST /auth/login`, `POST /auth/logout` en `GET /auth/me` zijn een **aanname** tot de backend er is (Issam).
 `AuthGuard` is gemak voor de gebruiker; de echte beveiliging is de backend (401 zonder geldige sessie).
 
-Testaccounts in `dev:mock` en tests (verzonnen): `recruiter@example.org` en `beheerder@example.org`, wachtwoord in
-`mocks/data.ts`. Na herladen ben je in `dev:mock` weer uitgelogd (de nep-backend onthoudt niets).
+Testaccounts (verzonnen): `recruiter@example.org` en `beheerder@example.org`. In `dev:mock` en de tests staat het
+wachtwoord in `mocks/data.ts`; na herladen ben je in `dev:mock` weer uitgelogd (de nep-backend onthoudt niets). Met de
+echte backend maak je ze aan met de seeder, met het wachtwoord uit `SEED_PASSWORD` (zie Integratietests hieronder).
 
 ## Overzicht zoekopdrachten (#157)
 
@@ -103,9 +102,6 @@ Testaccounts in `dev:mock` en tests (verzonnen): `recruiter@example.org` en `beh
 | Scherm | `app/searches/page.tsx`, `features/search-overview/SearchOverview.tsx` | Tabel met de eigen zoekopdrachten: vacature (link naar scherm 4), status, kandidaten, datum en hoe lang nog bewaard. Knop naar scherm 3 |
 | Data | `getSearches` in `api/endpoints.ts` | `GET /searches` met `useQuery`. De backend geeft alleen de zoekopdrachten van de ingelogde gebruiker. Zolang er een zoekopdracht bezig is, elke 3 s opnieuw (polling, AOE §5.2). Mislukt dat, dan blijft de lijst staan met een melding en de knop "Opnieuw proberen"; de polling stopt tot dan |
 | Datum en bewaren | `features/search-overview/format.ts` | Datum als dd-mm-jjjj (Nederlandse tijd). "Nog X dagen" uit `expiresAt` van de backend (max. 30 dagen) |
-
-De vorm van het antwoord (een lijst met `id`, `vacancyTitle`, `status`, `candidateCount`, `createdAt`, `expiresAt`) is
-een **aanname** tot de OpenAPI-spec er is (#164, Issam).
 
 ## Nieuwe zoekopdracht (#158)
 
@@ -116,8 +112,8 @@ een **aanname** tot de OpenAPI-spec er is (#164, Issam).
 | Starten | `createSearch` in `api/endpoints.ts` | `POST /searches` als multipart/form-data (er kan een bestand in zitten). Antwoord `202` + id → overzicht (scherm 2) wordt opnieuw geladen, door naar scherm 4 |
 | Zoekmethoden | `getSearchMethods` in `api/endpoints.ts` | `GET /search-methods`. De backend bepaalt welke er zijn (bijv. ORCID, GitHub, een AI-zoekmethode), de frontend toont ze als vinkjes |
 
-De routes en veldnamen (`vacancyText`, `vacancyUrl`, `vacancyFile`, `region`, `methodIds`) zijn een **aanname** tot de
-OpenAPI-spec er is (#164, Issam).
+De backend leest voorlopig alleen de geplakte tekst (`vacancyText`). Met een link of bestand geeft hij `422` met de
+uitleg "Plak voorlopig de tekst van de vacature" (docs/backend-contract.md, antwoord van Issam).
 
 ## Beheer (#162)
 
@@ -134,34 +130,31 @@ OpenAPI-spec er is (#164, Issam).
 | Meer of minder | `features/admin/ShowMoreButton.tsx` | Eén knop voor de drie blokken hierboven: "Toon meer" / "Toon minder", bewust zonder aantal. Voor een schermlezer staat er onzichtbaar bij waarvan ("Toon meer fouten"). Met `aria-expanded` en `aria-controls` naar de tabel. Alleen te zien als er meer is |
 | Rekenen en datums | `features/admin/format.ts` | Percentage (afgerond), "wk 45", datum en tijd in Nederlandse tijd, "binnen de laatste X dagen" |
 
-Alle blokken halen bij elk bezoek opnieuw op (`staleTime: 0`) en hebben een laad-, leeg- en foutstatus. Routes en
-vormen zijn een **aanname** tot de backend er is: zie [docs/backend-contract.md](../docs/backend-contract.md).
+Alle blokken halen bij elk bezoek opnieuw op (`staleTime: 0`) en hebben een laad-, leeg- en foutstatus.
+Zolang de backend geen AI-model gebruikt, zijn `averageScore` en `modelVersion` `null` (het scherm toont "–") en heeft
+`/health` geen check voor het AI-model. Zie [docs/backend-contract.md](../docs/backend-contract.md).
 
-### Nep-backend (`mocks/`)
+## Nep-backend (MSW)
 
-De inlog-endpoints met de twee testaccounts hierboven, 3 zoekopdrachten (klaar, bezig, fout) voor het overzicht (#157),
+Dezelfde handlers (`mocks/handlers.ts`) en verzonnen data (`mocks/data.ts`) gebruiken we op drie plekken:
+
+| Waar | Hoe | Waarom |
+|---|---|---|
+| Vitest | `mocks/server.ts`, gestart in `vitest.setup.ts` | Componenten testen zonder netwerk. Een verzoek zonder handler laat de test falen |
+| E2e-tests | `mocks/browser.ts` in een productiebuild met `NEXT_PUBLIC_API_MOCKING=enabled` (`playwright.config.ts`) | De kernflow in Chrome, Edge en op 320 px, zonder backend, database of zoekbronnen in de pipeline |
+| `npm run dev:mock` | Dezelfde browser-mock in `next dev` | Aan de frontend werken zonder Docker, en de AI-velden (score, uitleg, mailvoorstel) zien die de backend nog niet vult |
+
+De browser-mock start alleen met `NEXT_PUBLIC_API_MOCKING=enabled` (`app/providers.tsx`). `npm run dev` en het
+Docker-image praten altijd met de echte backend.
+
+**De nep-backend moet blijven kloppen met de echte.** Verandert een route of vorm in de backend (`backend/app/schemas`),
+pas dan in dezelfde PR `api/types.ts`, `mocks/` en [docs/backend-contract.md](../docs/backend-contract.md) aan. Of
+frontend en backend echt op elkaar aansluiten, testen de integratietests (`tests/integration/`).
+
+Wat erin staat: de inlog-endpoints met de twee testaccounts hierboven, 3 zoekopdrachten (klaar, bezig, fout) voor het overzicht (#157),
 de zoekmethoden (met status) en het starten van een zoekopdracht (#158), en voor beheer (#162) de status, 8 weken modeldrift (de laatste week zakt, na een nieuw model), 7 fouten en 3 exports (één ouder dan 4 weken), zodat je de knoppen "Toon meer" ziet. Nepdata voor een nieuw scherm komt mee met dat scherm.
 Altijd verzonnen; links alleen op het gereserveerde domein `.example`. Zet er ook de lastige gevallen uit
 [05-testen-met-ai.md](../docs/ai-workflow/05-testen-met-ai.md) in (XSS, prompt-injectie, onveilige links).
-
-## ⚠️ Tijdelijk: weg als de backend er is
-
-`npm run dev:mock` is een noodoplossing zolang de backend er niet is. Als de backend draait met een **seeder**
-(testaccounts gehasht in PostgreSQL, Issam #156/#164), gaat dit eruit. In de code staat bij elk stuk `⚠️ TIJDELIJK`.
-
-| Wat | Bestand | Actie |
-|---|---|---|
-| Script `dev:mock` | `package.json` | Weghalen |
-| MSW in de browser | `mocks/browser.ts`, `mocks/MockServiceWorker.tsx`, `public/mockServiceWorker.js` | Weghalen |
-| Opstarten van de mock | `app/providers.tsx` (`API_MOCKING`, `MockServiceWorker`, `mockReady`) | Weghalen; alleen `QueryClientProvider` blijft |
-| ESLint-uitzondering | `eslint.config.mjs` (`public/mockServiceWorker.js`) | Weghalen |
-| `"msw"`-blok | `package.json` (`workerDirectory`) | Weghalen |
-| Testaccounts | `mocks/data.ts` | Naar de seeder van de backend. In `mocks/` blijven ze voor Vitest |
-| Tijdelijke types | `api/types.ts` | Vervangen door types uit de OpenAPI-spec (#164) |
-| E2e-tests | `playwright.config.ts` (`NEXT_PUBLIC_API_MOCKING`), `tests/e2e/` | Gebruiken de nep-backend in de browser. Eerst laten draaien tegen de backend met seeder (zoals `tests/integration/`), dan pas MSW in de browser weghalen |
-
-**Blijft wel:** `mocks/server.ts`, `mocks/handlers.ts` en `mocks/data.ts` voor Vitest (testplan #152). Het pakket `msw`
-blijft dus ook (als devDependency).
 
 ## Tests
 
@@ -171,16 +164,20 @@ De nep-backend (MSW) draait in elke test (`vitest.setup.ts`); een verzoek zonder
 Componenten met data render je met `renderWithQuery` uit `test/render.tsx`.
 
 **Testdekking:** `npm run test:coverage` meet de kernlogica (`api/`, `auth/`, `components/`, `features/`, `lib/`).
-Onder 70% faalt de pipeline (testplan). Het rapport staat daarna in `coverage/index.html`.
+Het testplan noemt ≥ 70% een richtwaarde (optioneel voor de PoC); wij maken er een harde grens van: onder 70% faalt
+de pipeline. Het rapport staat daarna in `coverage/index.html`.
 
 **E2e (Playwright, `tests/e2e/`):** de kernflow in de echte Chrome en Edge, en als telefoon op 320 px breed
 (`playwright.config.ts`). Playwright maakt zelf een build met de nep-backend in de browser en start die op poort 3100.
 Na `page.goto` ben je in de nep-backend weer uitgelogd; log in met `login()` uit `tests/e2e/helpers.ts` en klik verder.
-Lokaal moet Chrome of Edge geïnstalleerd zijn; draai één browser met `npm run test:e2e -- --project=chrome`.
+Zonder `--project` draaien alle drie de projecten: dan moeten Chrome én Edge geïnstalleerd zijn. Heb je alleen Chrome,
+draai dan `npm run test:e2e -- --project=chrome --project=mobile-320` (de telefoon draait ook in Chrome); met alleen
+Edge `npm run test:e2e -- --project=edge`.
 
 **Integratietests (Playwright, `tests/integration/`):** de echte frontend, backend en database samen. Ze testen wat de
 nep-backend niet kan: de HttpOnly-sessiecookie, 401 en 403 van de backend, de CSRF-controle (`ALLOWED_ORIGINS`) en of de
-antwoorden van de backend passen bij de schermen. Op een zoekopdracht wachten tot hij klaar is doen ze niet (zoekt op internet).
+antwoorden van de backend passen bij de schermen. Ze wachten niet tot een zoekopdracht klaar is: de backend zoekt dan
+echt op internet (traag en elke keer anders).
 
 ```bash
 docker compose up -d --build --wait                                  # vanuit de root van de repo
@@ -189,4 +186,5 @@ npm run test:integration                                             # vanuit fr
 ```
 
 Het wachtwoord komt uit `SEED_PASSWORD` in de `.env` in de root. De frontend moet draaien op een adres uit
-`ALLOWED_ORIGINS`, anders weigert de backend het inloggen (403). In de pipeline doet `.github/workflows/integration.yml` dit.
+`ALLOWED_ORIGINS`, anders weigert de backend het inloggen (403). Draait hij niet op `http://localhost:3000`, zet dan
+`INTEGRATION_BASE_URL` op het juiste adres. In de pipeline doet `.github/workflows/integration.yml` dit.

@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 // Integratietests (testplan: integratietest): de echte frontend, backend en database samen, zoals in Docker Compose.
@@ -6,7 +7,9 @@ import { defineConfig, devices } from "@playwright/test";
 // met de backend. Verschillende browsers en 320 px testen de e2e-tests (playwright.config.ts).
 
 // Lokaal staat SEED_PASSWORD in de .env naast docker-compose.yml. In de pipeline komt hij uit de omgeving.
-if (!process.env.SEED_PASSWORD && existsSync("../.env")) process.loadEnvFile("../.env");
+// Het pad gaat vanaf dit bestand, zodat het niet uitmaakt vanuit welke map je het commando start.
+const ENV_FILE = path.join(__dirname, "../.env");
+if (!process.env.SEED_PASSWORD && existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
 export default defineConfig({
   testDir: "./tests/integration",

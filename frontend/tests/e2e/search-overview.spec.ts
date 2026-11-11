@@ -6,14 +6,14 @@ test.describe("Mijn zoekopdrachten", () => {
   test("toont de zoekopdrachten met hun status, zonder dat de pagina opzij schuift", async ({ page }) => {
     await login(page);
 
-    const table = page.getByRole("region", { name: "Mijn zoekopdrachten" });
-    await expect(table.getByRole("rowheader")).toHaveText([
+    const overview = page.getByRole("region", { name: "Mijn zoekopdrachten" });
+    await expect(overview.getByRole("rowheader")).toHaveText([
       "Inspecteur voedselveiligheid",
       "Dierenarts toezicht",
       "Data-analist",
     ]);
-    await expect(table.getByText("Klaar")).toBeVisible();
-    await expect(table.getByText("Bezig")).toBeVisible();
+    await expect(overview.getByText("Klaar")).toBeVisible();
+    await expect(overview.getByText("Bezig")).toBeVisible();
     await expect(page.getByText("Zoekopdrachten worden na 30 dagen automatisch verwijderd.")).toBeVisible();
     // Op 320 px mag alleen de tabel opzij schuiven, niet de hele pagina.
     await expectNoHorizontalScroll(page);

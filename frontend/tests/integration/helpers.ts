@@ -1,9 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import type { User } from "@/api/types";
-import { testUsers } from "@/mocks/data";
+import { loginWithPassword, recruiter } from "../shared";
 
-// Dezelfde verzonnen accounts als de seeder van de backend (backend/app/cli.py, seed-test-users).
-export const [recruiter, admin] = testUsers;
+export { admin, recruiter } from "../shared";
 
 /** Het wachtwoord van de testaccounts staat niet in de code: het komt uit SEED_PASSWORD, net als bij de seeder. */
 export function seedPassword(): string {
@@ -13,12 +12,8 @@ export function seedPassword(): string {
 }
 
 /** Inloggen via het scherm. De echte backend zet een sessiecookie, dus `page.goto` daarna kan gewoon. */
-export async function login(page: Page, user: User = recruiter) {
-  await page.goto("/login");
-  await page.getByLabel("E-mailadres").fill(user.email);
-  await page.getByLabel("Wachtwoord").fill(seedPassword());
-  await page.getByRole("button", { name: "Inloggen" }).click();
-  await expect(page).toHaveURL(/\/searches$/);
+export function login(page: Page, user: User = recruiter) {
+  return loginWithPassword(page, user, seedPassword());
 }
 
 /** Wacht tot alles geladen is en controleert dat de backend nergens een fout gaf. */
