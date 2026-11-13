@@ -82,7 +82,7 @@ TEST_DATABASE_URL=postgresql+psycopg://sourcing:<wachtwoord>@localhost:5432/sour
 | `app/db/` | Databaseverbinding, modellen en Alembic-migraties |
 | `app/schemas/` | Wat de API in- en uitgaat (Pydantic, JSON in camelCase) |
 | `app/sources/` | De bronnen: één bestand per bron, met dezelfde interface (`base.py`) |
-| `app/services/` | Gedeelde limiet per dienst, HTTP-client, cache, zoekopdrachten uitvoeren, samenvoegen, export, foutenlog, status per bron en opruimen |
+| `app/services/` | Gedeelde limiet per dienst, HTTP-client, cache, vacature lezen en analyseren, zoekopdrachten uitvoeren, samenvoegen, export, foutenlog, status per bron en opruimen |
 | `tests/` | pytest, alleen met verzonnen gegevens; voorbeeldantwoorden van diensten in `tests/fixtures/` |
 
 ## Inloggen en rechten (#156)
@@ -115,16 +115,26 @@ Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van Joran voor 
 
 | Endpoint | Wat |
 |---|---|
+| `POST /api/v1/vacancies/analyze` | Formulier (multipart): `vacancyText` of `vacancyFile`. Geeft het zoekprofiel als voorstel (functie, eisen, opleidingsniveau, certificaten); bewaart niets |
 | `GET /api/v1/searches` | De eigen zoekopdrachten, nieuwste eerst |
-| `POST /api/v1/searches` | Formulier (multipart): `vacancyText`, `region` (`nl`/`eu`), `methodIds` (één of meer). `202` met `{id}`; de zoekopdracht loopt op de achtergrond. `429` boven `SEARCHES_PER_HOUR` |
-| `GET /api/v1/searches/{id}` | Status, met per zoekmethode `methodId`, `name`, `status`, `candidateCount` en (bij een fout of waarschuwing) een Nederlandse `message`. `202` zolang hij loopt, daarna `200` |
+| `POST /api/v1/searches` | Formulier (multipart): `vacancyText` of `vacancyFile` (pdf of docx, max. 5 MB), `region` (`nl`/`eu`), `methodIds` (één of meer). `202` met `{id}`; de zoekopdracht loopt op de achtergrond. `429` boven `SEARCHES_PER_HOUR` |
+| `GET /api/v1/searches/{id}` | Status, met per zoekmethode `methodId`, `name`, `status`, `candidateCount` en (bij een fout of waarschuwing) een Nederlandse `message`, plus het zoekprofiel (`criteria`). `202` zolang hij loopt, daarna `200` |
 | `GET /api/v1/searches/{id}/candidates` | De kandidaten die nog niet zijn afgewezen |
 | `GET /api/v1/candidates/{id}` | Eén kandidaat |
 | `PATCH /api/v1/candidates/{id}` | `{decision?: "approved" \| "rejected", mailDraft?}`. Afwijzen verwijdert de kandidaat direct |
 
-- **Van vacature naar zoekterm:** de eerste regel van de vacature is de titel; zonder tekst tussen haakjes en zonder
-  wat na ` - ` of ` bij ` komt, wordt dat de functietitel waarop elke bron zoekt (`options_for_vacancy()` per bron).
-  De vacaturetekst zelf bewaren we niet. Een link of bestand kan de backend nog niet lezen (`422` met uitleg).
+- **Vacature lezen** (`services/vacancy_file.py`): geplakte tekst, of een pdf of docx van max. 5 MB, herkend aan de
+  inhoud. Max. 20 pagina's en 50.000 tekens; een zip-bom, een pdf met wachtwoord of een scan zonder tekst geeft een
+  nette melding (`413`, `415` of `422`, met `vacancyFile` in `invalidParams`). Een link kan nog niet (`422`).
+- **Van vacature naar zoekprofiel** (`services/vacancy.py`, regels, nog geen AI): de titel na `Functie:` of de eerste
+  regel die op een titel lijkt; daaruit de functie (zonder `(36 uur)` en zonder wat na ` - ` of ` bij ` komt). De eisen
+  onder kopjes als "Wat vragen wij" en "Functie-eisen", met het soort eis en of het een pré is; het opleidingsniveau
+  (ook uit "Opleidingsniveau: HBO") en certificaten zoals BOA. Werkt het best bij de opbouw van Werken voor Nederland.
+- **Per bron** (`options_for_vacancy()`): LinkedIn X-ray zoekt op de functie (en andere namen ervoor, OF); eisen
+  maken een X-ray-zoekopdracht te smal. Exa krijgt ook het niveau en de certificaten, bijv. "Inspecteur natuur die
+  werkt in Nederland, met hbo-niveau en BOA".
+- **Privacy:** de vacaturetekst en het bestand bewaren en loggen we niet (er kan een contactpersoon in staan). Het
+  zoekprofiel staat bij de zoekopdracht, zonder e-mailadressen, telefoonnummers en links.
 - **Uitvoeren:** alle gekozen bronnen tegelijk, elk met `SOURCE_TIMEOUT_SECONDS`. Een bron die faalt krijgt `failed`
   en een melding; de andere resultaten blijven. Alleen als alle bronnen falen, is de zoekopdracht `failed`.
 - **Samenvoegen** op de profiellink (bij LinkedIn de slug), nooit op naam (`services/merge.py`).

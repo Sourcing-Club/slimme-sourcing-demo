@@ -394,8 +394,8 @@ De goedgekeurde kandidaten van één zoekopdracht, als JSON. De browser maakt er
 **Gebouwd volgens dit document:** endpoint 1–5 en 7, plus voor Joran `GET /searches/{id}` (202 zolang hij loopt),
 `GET /searches/{id}/candidates`, `GET /candidates/{id}` en `PATCH /candidates/{id}`. Details in `backend/README.md`.
 
-- `POST /searches`: voorlopig alleen `vacancyText`. Met `vacancyUrl` of `vacancyFile` geeft de backend `422` met de
-  uitleg "Plak voorlopig de tekst van de vacature". De functietitel komt uit de eerste regel van de vacature.
+- `POST /searches`: `vacancyText` of `vacancyFile` (sinds 13-11-2026, zie onderaan). Met `vacancyUrl` geeft de backend
+  nog `422` met uitleg.
 - `SearchSummary` heeft ook `region`. In `sources` van een zoekopdracht en van een kandidaat staat het id uit
   `GET /search-methods` (bijv. `linkedin-xray`) in het veld `methodId`, zoals hieronder bij "Afstemming" geadviseerd.
 - Een kandidaat heeft ook `location` en `details` (label en waarde, bijv. "Opleiding").
@@ -450,3 +450,32 @@ De goedgekeurde kandidaten van één zoekopdracht, als JSON. De browser maakt er
   naam van de zoekmethode. Zonder melding ontbreekt `message` (in de frontend optioneel).
 - `POST /searches` geeft `429` (met `Retry-After`) boven `SEARCHES_PER_HOUR` zoekopdrachten per gebruiker per uur
   (standaard 20), en `413` als het verzoek groter is dan 6 MB.
+
+**Zoeken op een hele vacature, stap 1 (13-11-2026):**
+
+- `POST /searches` leest nu ook `vacancyFile`: pdf of docx, max. 5 MB, herkend aan de inhoud. Een ander soort bestand
+  geeft `415`, een te groot bestand `413`, een kapot bestand, een pdf met wachtwoord of een scan zonder tekst `422`;
+  steeds met `{ "name": "vacancyFile", "reason": "…" }` in `invalidParams`. `vacancyUrl` geeft nog `422`.
+- De backend haalt met regels (nog zonder AI) een zoekprofiel uit de vacature: de functie, de eisen (met soort en of
+  het een pré is), het opleidingsniveau en certificaten zoals BOA. Elke bron zoekt daarop.
+- **Nieuw: `POST /vacancies/analyze`** (multipart, dezelfde velden als hierboven) geeft dat profiel als voorstel,
+  voor de stap "controleert de belangrijkste eisen" van scherm 3. De backend bewaart niets.
+
+```json
+{
+  "vacancyTitle": "Inspecteur natuur (36 uur) - Provincie Voorbeeld",
+  "jobTitle": "Inspecteur natuur",
+  "alternativeTitles": [],
+  "keywords": ["BOA"],
+  "requirements": [{ "label": "Je hebt een hbo-opleiding Bos- en natuurbeheer.", "kind": "education", "mustHave": true }],
+  "educationLevel": "hbo",
+  "aiGenerated": false
+}
+```
+
+- `kind` is `education`, `experience`, `certification`, `skill` of `other`. `aiGenerated` wordt `true` als straks een
+  taalmodel het voorstel maakt (dan een AI-label op scherm 3).
+- `GET /searches/{id}` heeft extra het veld `criteria`: het profiel waarop is gezocht (zelfde vorm, zonder
+  `aiGenerated`), of `null` bij oudere zoekopdrachten.
+- **Voor Levi (stap 3):** als scherm 3 de eisen laat controleren, stuurt de frontend het gecontroleerde profiel mee
+  met `POST /searches`. Hoe precies (JSON of formuliervelden) spreken we af als die stap begint.
