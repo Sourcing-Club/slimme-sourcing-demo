@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from app.core.config import Settings
 from app.core.text import minutes_text
 from app.schemas.base import ApiModel
+from app.schemas.vacancies import VacancyProfile
 from app.services.http import send_with_retry
 from app.services.rate_limit import RateLimiters, ServiceLimiter
 
@@ -100,9 +101,9 @@ class Source(ABC):
         """None als de bron kan zoeken; anders een korte Nederlandse uitleg (bijv. 'sleutel ontbreekt')."""
 
     @abstractmethod
-    def options_for_vacancy(self, job_title: str, region: str) -> SourceOptions:
-        """Opties voor een zoekopdracht van scherm 3: een functietitel (uit de vacature) en de regio ('nl' of 'eu').
-        Elke bron vertaalt dat naar zijn eigen opties, zoals kandidaten_bulk.py dat per bron deed."""
+    def options_for_vacancy(self, vacancy: VacancyProfile, region: str) -> SourceOptions:
+        """Opties voor een zoekopdracht van scherm 3: het zoekprofiel van de vacature (functie, eisen) en de regio
+        ('nl' of 'eu'). Elke bron vertaalt dat naar zijn eigen opties, zoals kandidaten_bulk.py dat per bron deed."""
 
     @abstractmethod
     async def search(self, options: Any, context: SearchContext) -> SourceResult:
