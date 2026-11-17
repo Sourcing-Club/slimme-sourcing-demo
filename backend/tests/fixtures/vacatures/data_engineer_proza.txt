@@ -1,0 +1,10 @@
+Kom jij ons datateam versterken?
+Gemeente Fictief zoekt een data engineer (32-40 uur)
+
+Bij Gemeente Fictief bouw je aan de dataplatformen waarmee beleidsmakers betere besluiten nemen. Je ontwerpt en beheert datapijplijnen en zorgt dat data betrouwbaar en vindbaar is. Deze vacature is verzonnen, voor tests.
+
+Je past goed bij ons als je een afgeronde hbo- of wo-opleiding hebt in de richting van informatica of data science en minimaal drie jaar als data engineer hebt gewerkt. Python en SQL ken je door en door. Heb je ervaring met Azure of Databricks? Dat is mooi meegenomen. Verder werk je graag samen met analisten en beleidsmedewerkers.
+
+Wij bieden een salaris van maximaal € 6.000 bruto per maand en veel ruimte om thuis te werken.
+
+Vragen? Mail naar hr@fictief.example of bel 020-1234567 en vraag naar Voorbeeld Persoon.

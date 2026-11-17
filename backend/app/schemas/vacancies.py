@@ -1,10 +1,12 @@
 """Wat de backend uit een vacature haalt: het zoekprofiel (scherm 3).
 
 Over de vacature, niet over personen. De recruiter controleert het voorstel voordat de zoekopdracht start
-(featurekaart scherm 3); tot die stap er is, zoekt POST /searches meteen op het voorstel.
+(featurekaart scherm 3) en stuurt het daarna mee met POST /searches (`criteria`). Zonder die stap zoekt
+POST /searches op het voorstel van de vaste regels.
 """
 
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import Field, StringConstraints
 
@@ -32,7 +34,8 @@ class VacancyProfile(ApiModel):
     vacancy_title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     # De functie waarop de bronnen zoeken, bijv. 'Inspecteur natuur'.
     job_title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
-    # Andere namen voor dezelfde functie, bijv. 'Toezichthouder natuur'. Vullen de regels (nog) niet.
+    # Andere namen voor dezelfde functie, bijv. 'Toezichthouder natuur' of de Engelse titel. Die komen van het
+    # taalmodel of van de recruiter; de vaste regels vullen dit niet.
     alternative_titles: Annotated[list[Term], Field(max_length=5)] = []
     # Certificaten uit de harde eisen, bijv. 'BOA'.
     keywords: Annotated[list[Term], Field(max_length=5)] = []
@@ -40,8 +43,16 @@ class VacancyProfile(ApiModel):
     education_level: EducationLevel | None = None
 
 
-class VacancyAnalysis(VacancyProfile):
-    """Antwoord van POST /vacancies/analyze: een voorstel."""
+class VacancyAnalysis(ApiModel):
+    """Antwoord van POST /vacancies/analyses en GET /vacancies/analyses/{id}: een voorstel voor het zoekprofiel."""
 
-    # True als een taalmodel het voorstel maakte: dan een AI-label op scherm 3. Met de regels altijd False.
+    id: UUID
+    # running = het taalmodel is nog bezig; `profile` is dan het voorlopige voorstel van de vaste regels.
+    status: Literal["running", "done"]
+    profile: VacancyProfile
+    # True als een taalmodel aan het voorstel meewerkte: dan een AI-label op scherm 3.
     ai_generated: bool = False
+    # Model en promptversie, bijv. 'ministral-3:3b · vacancy_profile_v1'. Leeg zonder taalmodel.
+    model_version: str | None = None
+    # Uitleg voor de recruiter, bijv. dat het taalmodel nu geen voorstel kon maken.
+    message: str | None = None
