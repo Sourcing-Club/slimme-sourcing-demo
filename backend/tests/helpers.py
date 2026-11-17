@@ -1,5 +1,6 @@
 """Hulpjes voor tests van bronnen: nep-tijd, voorbeeldantwoorden en een context met een nep-netwerk."""
 
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -10,6 +11,7 @@ from typing import Any
 
 import httpx2
 
+from app.ai.ollama import OllamaClient
 from app.core.config import Settings
 from app.db import models
 from app.services.rate_limit import RateLimiters
@@ -126,3 +128,87 @@ def make_docx(paragraphs: list[str], table: list[list[str]] | None = None) -> by
     buffer = io.BytesIO()
     document.save(buffer)
     return buffer.getvalue()
+
+
+# ---------- taalmodel ----------
+
+OLLAMA_URL = "http://ollama.test:11434"
+TEST_MODEL = "nep-model:1b"
+
+
+def ai_settings(**overrides: Any) -> Settings:
+    """Instellingen met het taalmodel aan, los van .env en omgevingsvariabelen."""
+    values: dict[str, Any] = {
+        "database_url": None,
+        "ai_enabled": True,
+        "ollama_url": OLLAMA_URL,
+        "ollama_model": TEST_MODEL,
+    }
+    values.update(overrides)
+    return Settings(_env_file=None, **values)
+
+
+class FakeOllama:
+    """Nep-Ollama. /api/chat geeft `answer` terug als antwoord van het model; /api/tags de lijst met modellen.
+
+    Er gaat niets naar een echt model. `requests` bewaart wat de backend stuurde, zodat een test kan nakijken dat
+    er geen contactgegevens in staan.
+    """
+
+    def __init__(self, answer: Any = None, *, status: int = 200, error: Exception | None = None) -> None:
+        self.answer = answer
+        self.status = status
+        self.error = error
+        self.models = [TEST_MODEL]
+        self.done_reason = "stop"
+        self.requests: list[httpx2.Request] = []
+        # Als dit gezet is, wacht elk antwoord van het model tot de test het vrijgeeft (zo zie je 'running').
+        self.release: asyncio.Event | None = None
+
+    async def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        if self.error is not None:
+            raise self.error
+        if request.url.path == "/api/tags":
+            return httpx2.Response(200, json={"models": [{"name": name, "model": name} for name in self.models]})
+        if self.release is not None:
+            await self.release.wait()
+        if self.status != 200:
+            return httpx2.Response(self.status, json={"error": "nep-fout"})
+        content = self.answer if isinstance(self.answer, str) else json.dumps(self.answer)
+        return httpx2.Response(
+            200,
+            json={
+                "model": TEST_MODEL,
+                "message": {"role": "assistant", "content": content},
+                "done": True,
+                "done_reason": self.done_reason,
+                "prompt_eval_count": 321,
+                "eval_count": 123,
+            },
+        )
+
+    def chat_bodies(self) -> list[dict[str, Any]]:
+        """Wat de backend naar het model stuurde, per aanroep."""
+        return [json.loads(request.content) for request in self.requests if request.url.path == "/api/chat"]
+
+
+@asynccontextmanager
+async def ollama_client(
+    handler: Callable[..., Any], settings: Settings | None = None, time: FakeTime | None = None
+) -> AsyncIterator[OllamaClient]:
+    """Een client die met de nep-Ollama praat. Met `time` kost wachten geen echte tijd."""
+    time = time or FakeTime()
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(handler)) as http:
+        limiters = RateLimiters(clock=time.clock, sleep=time.sleep)
+        yield OllamaClient(settings or ai_settings(), http, limiters.get("ollama"), clock=time.clock)
+
+
+class FakeErrorLog:
+    """Vangt op wat naar het foutenlog van scherm 8 zou gaan."""
+
+    def __init__(self) -> None:
+        self.records: list[tuple[str, str]] = []
+
+    async def record(self, event: str, message: str, *, source_id: str | None = None) -> None:
+        self.records.append((event, message))

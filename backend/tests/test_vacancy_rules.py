@@ -10,7 +10,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def test_vacancy_in_the_layout_of_werken_voor_nederland() -> None:
-    profile = analyze_text((FIXTURES / "vacature_inspecteur.txt").read_text(encoding="utf-8"))
+    profile = analyze_text((FIXTURES / "vacatures" / "inspecteur_natuur.txt").read_text(encoding="utf-8"))
 
     assert (profile.vacancy_title, profile.job_title) == (
         "Inspecteur natuur (36 uur) - Provincie Voorbeeld",
@@ -29,7 +29,7 @@ def test_vacancy_in_the_layout_of_werken_voor_nederland() -> None:
 
 
 def test_contact_details_and_other_sections_stay_out_of_the_profile() -> None:
-    profile = analyze_text((FIXTURES / "vacature_inspecteur.txt").read_text(encoding="utf-8"))
+    profile = analyze_text((FIXTURES / "vacatures" / "inspecteur_natuur.txt").read_text(encoding="utf-8"))
     dumped = profile.model_dump_json()
 
     for forbidden in ("Contactpersoon", "06-12345678", "voorbeeld.example", "salaris", "Thuiswerken", "politie"):

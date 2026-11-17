@@ -1,10 +1,13 @@
 """GET /health."""
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
 from app import __version__
+from app.api.deps import current_user
 from app.main import create_app
+from tests.helpers import OLLAMA_URL, TEST_MODEL, FakeOllama, fake_user
 
 
 def test_health_is_down_when_database_is_unreachable(client: TestClient) -> None:
@@ -45,3 +48,17 @@ def test_system_health_is_always_200_with_the_state_per_part(admin_client: TestC
             {"id": "database", "name": "Database", "state": "down"},
         ]
     }
+
+
+@pytest.mark.parametrize(("models", "state"), [([TEST_MODEL], "up"), (["ander-model:1b"], "down")])
+def test_system_health_shows_the_ai_model_when_it_is_on(make_settings, models: list[str], state: str) -> None:
+    ollama = FakeOllama()
+    ollama.models = models
+    settings = make_settings(ai_enabled=True, ollama_url=OLLAMA_URL, ollama_model=TEST_MODEL)
+    app = create_app(settings, transport=httpx2.MockTransport(ollama))
+    app.dependency_overrides[current_user] = lambda: fake_user("admin")
+    with TestClient(app) as client:
+        checks = client.get("/api/v1/health").json()["checks"]
+
+    # Zonder taalmodel staat er geen check 'ai-model' (zie de test hierboven); met taalmodel wel.
+    assert checks[-1] == {"id": "ai-model", "name": "AI-model (Ollama)", "state": state}

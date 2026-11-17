@@ -6,9 +6,10 @@ De vacature komt als tekst of als bestand (services/vacancy_file.py). Zonder AI 
 - de eisen onder kopjes als 'Wat vragen wij' en 'Functie-eisen', met het soort eis en of het een pré is;
 - het opleidingsniveau (mbo, hbo, wo) en certificaten zoals BOA.
 
-Werkt het best bij de vaste opbouw van Werken voor Nederland. In stap 2 komt een lokaal taalmodel (Ollama) erbij;
-de regels blijven dan de terugval. De vacaturetekst zelf bewaren en loggen we nooit: er kan een contactpersoon in
-staan. Daarom halen we ook e-mailadressen, telefoonnummers en links uit alles wat we eruit overnemen.
+Werkt het best bij de vaste opbouw van Werken voor Nederland. Staat het taalmodel aan (app/ai/vacancy.py), dan
+verbetert dat het voorstel; de regels blijven de terugval. De vacaturetekst zelf bewaren en loggen we nooit: er kan
+een contactpersoon in staan. Daarom halen we ook e-mailadressen, telefoonnummers en links uit alles wat we eruit
+overnemen.
 """
 
 import re
@@ -20,7 +21,7 @@ MAX_REQUIREMENTS = 20
 MAX_LABEL = 300
 NO_TITLE = "Zet de functietitel bovenaan de vacature, of na 'Functie:'."
 
-Section = Literal["requirements", "nice", "other"]
+Section = Literal["requirements", "nice", "tasks", "other"]
 
 
 class VacancyTextError(ValueError):
@@ -29,24 +30,48 @@ class VacancyTextError(ValueError):
 
 # ---------- tekst opschonen ----------
 
-# Opsommingstekens aan het begin van een regel, ook zoals ze uit een pdf komen ( en ).
-_BULLET = re.compile(r"^(?:[•·▪■□○◦►‣⁃\-–—*✓✔→]+|\d{1,2}[.)]|[a-z][.)])\s+")
+# Opsommingstekens aan het begin van een regel. U+F0B7 en U+F0A7 zijn de bolletjes van Word zoals ze uit een pdf komen.
+_BULLET = re.compile(r"^(?:[•·▪■□○◦►‣⁃\uf0b7\uf0a7\-–—*✓✔→]+|\d{1,2}[.)]|[a-z][.)])\s+")
 _EMAIL = re.compile(r"\S+@\S+\.\w+")
 _PHONE = re.compile(r"(?:\+31|0031|\b0)(?:[\s-]?\d){9}\b")
 _URL = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
 
 
 def clean_lines(text: str) -> list[str]:
-    """Regels zonder opsommingstekens en dubbele spaties; lege regels vallen weg."""
-    lines = []
+    """Regels zonder opsommingstekens en dubbele spaties; lege regels vallen weg.
+
+    In een pdf breekt een zin vaak midden af. Een regel die met een kleine letter begint, hoort daarom bij de vorige
+    regel, als die geen kopje is en niet op een punt eindigt.
+    """
+    lines: list[str] = []
+    joinable = False
     for raw in text.splitlines():
-        line = _BULLET.sub("", " ".join(raw.split()))
-        if line:
+        stripped = " ".join(raw.split())
+        line = _BULLET.sub("", stripped)
+        if not line:
+            joinable = False
+            continue
+        if joinable and line == stripped and line[0].islower() and not _starts_something(line):
+            lines[-1] = _join(lines[-1], line)
+        else:
             lines.append(line)
+        joinable = not lines[-1].endswith((".", "!", "?", ":")) and not _starts_something(lines[-1])
     return lines
 
 
-def _scrub(text: str) -> str:
+def _starts_something(line: str) -> bool:
+    """Een kopje of een veld ('Standplaats', 'uren: 36'): daar plakken we geen regel aan vast."""
+    return section_of(line) is not None or bool(_FIELD.match(line))
+
+
+def _join(first: str, rest: str) -> str:
+    """'bij-' + 'behorende' wordt 'bijbehorende'; 'bos-' + 'en natuurbeheer' blijft 'bos- en natuurbeheer'."""
+    if first.endswith("-") and not rest.startswith(("en ", "of ")):
+        return first[:-1] + rest
+    return f"{first} {rest}"
+
+
+def scrub(text: str) -> str:
     """Zonder e-mailadressen, telefoonnummers en links (bijv. van een contactpersoon)."""
     for pattern in (_EMAIL, _PHONE, _URL):
         text = pattern.sub("", text)
@@ -76,7 +101,7 @@ _EDUCATION_FIELD = re.compile(r"^opleidingsniveau\s*:?\s*(?P<value>.*)$", re.IGN
 
 def vacancy_title(text: str) -> str:
     """De titel van de vacature (max. 200 tekens), of leeg als er geen tekst is."""
-    return _scrub(_find_title(clean_lines(text)))[:200].strip()
+    return scrub(_find_title(clean_lines(text)))[:200].strip()
 
 
 def _find_title(lines: list[str]) -> str:
@@ -104,7 +129,7 @@ def _looks_like_title(line: str) -> bool:
         and not _NOT_A_TITLE.match(line)
         and not _FIELD.match(line)
         and not _EDUCATION_FIELD.match(line)
-        and _section(line) is None
+        and section_of(line) is None
     )
 
 
@@ -155,7 +180,8 @@ _REQUIREMENT_HEADINGS = (
     "what we ask",
 )
 _NICE_HEADINGS = ("pluspunten", "pré", "pre", "een pré", "wenselijk", "nice to have", "bonuspunten")
-_OTHER_HEADINGS = (
+# Wat iemand in de functie doet. Geen eisen, maar wel nuttig voor het taalmodel (andere namen voor de functie).
+_TASK_HEADINGS = (
     "wat ga je doen",
     "wat ga jij doen",
     "functieomschrijving",
@@ -163,6 +189,13 @@ _OTHER_HEADINGS = (
     "over de functie",
     "de functie",
     "taken",
+    "werkzaamheden",
+    "jouw werkzaamheden",
+    "responsibilities",
+    "what you will do",
+)
+# Al het andere: wat de werkgever biedt, de organisatie, en contact en sollicitatie (daar staan namen in).
+_OTHER_HEADINGS = (
     "wat bieden wij",
     "wat bieden we",
     "wat wij bieden",
@@ -198,16 +231,16 @@ _OTHER_HEADINGS = (
     "vacaturedetails",
     "about us",
     "what we offer",
-    "responsibilities",
 )
 _HEADINGS: dict[str, Section] = {
     **{heading: "other" for heading in _OTHER_HEADINGS},
+    **{heading: "tasks" for heading in _TASK_HEADINGS},
     **{heading: "nice" for heading in _NICE_HEADINGS},
     **{heading: "requirements" for heading in _REQUIREMENT_HEADINGS},
 }
 
 
-def _section(line: str) -> Section | None:
+def section_of(line: str) -> Section | None:
     """Is de regel een kopje, en zo ja van welk soort deel?
 
     Een onbekende vraag met een vraagwoord ('Waarom de NVWA?') is ook een kopje. Een ja/nee-vraag ('Ben jij een
@@ -226,12 +259,34 @@ def _section(line: str) -> Section | None:
 
 
 _QUESTION_WORDS = frozenset({"wat", "waar", "wie", "hoe", "waarom", "wanneer", "welke"})
+# Delen met contactpersonen of de sollicitatieprocedure. Die gaan nooit naar het taalmodel (app/ai/vacancy.py).
+_CONTACT_HEADINGS = frozenset(
+    {
+        "contact",
+        "meer informatie",
+        "informatie",
+        "sollicitatie",
+        "solliciteren",
+        "sollicitatieprocedure",
+        "procedure",
+        "interesse",
+        "vragen",
+        "bijzonderheden",
+    }
+)
+
+
+def is_contact_heading(line: str) -> bool:
+    """Is de regel het kopje van een deel met contactpersonen of de sollicitatieprocedure?"""
+    key = " ".join(line.lower().rstrip("?:!. ").split())
+    return key in _CONTACT_HEADINGS or any(key.startswith(heading + " ") for heading in _CONTACT_HEADINGS)
 
 
 # Een zin begint na een punt met een hoofdletter; een puntkomma scheidt ook ('… opleiding; een master is een pré').
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý0-9])|;\s+")
 _NICE = re.compile(
-    r"\b(?:pré|pre|pluspunt|bij voorkeur|is een plus|een plus|strekt tot aanbeveling|liefst|wenselijk|nice to have)\b",
+    r"\b(?:pré|pre|pluspunt|bij voorkeur|is een plus|een plus|strekt tot aanbeveling|liefst|wenselijk|nice to have|"
+    r"is a plus|a plus|preferred|is an advantage|an advantage)\b",
     re.IGNORECASE,
 )
 _KINDS: tuple[tuple[RequirementKind, re.Pattern[str]], ...] = (
@@ -264,13 +319,13 @@ def _requirements(lines: list[str]) -> list[VacancyRequirement]:
     requirements: list[VacancyRequirement] = []
     section: Section | None = None
     for line in lines:
-        if (heading := _section(line)) is not None:
+        if (heading := section_of(line)) is not None:
             section = heading
             continue
         if section not in ("requirements", "nice") or line.endswith(":"):
             continue
         for sentence in _SENTENCE.split(line):
-            label = _label(sentence)
+            label = clean_label(sentence)
             if not label:
                 continue
             must_have = section == "requirements" and not _NICE.search(label)
@@ -280,8 +335,10 @@ def _requirements(lines: list[str]) -> list[VacancyRequirement]:
     return requirements
 
 
-def _label(text: str) -> str:
-    label = _scrub(_BULLET.sub("", text.strip()))
+def clean_label(text: str) -> str:
+    """Eén eis als nette regel: zonder opsommingsteken en contactgegevens, max. 300 tekens. Leeg als er niets
+    overblijft."""
+    label = scrub(_BULLET.sub("", text.strip()))
     if len(label) > MAX_LABEL:
         label = label[: MAX_LABEL - 1].rsplit(" ", 1)[0] + "…"
     return label if len(label) >= 3 and any(char.isalpha() for char in label) else ""
@@ -311,6 +368,11 @@ def _education_level(texts: list[str]) -> EducationLevel | None:
     return next((level for level, pattern in _LEVELS if any(pattern.search(text) for text in texts)), None)
 
 
+def level_mentioned(level: EducationLevel, text: str) -> bool:
+    """Staat dit opleidingsniveau echt in de tekst? Zo controleren we een niveau dat het taalmodel noemt."""
+    return any(pattern.search(text) for name, pattern in _LEVELS if name == level)
+
+
 def _certificates(texts: list[str]) -> list[str]:
     found = [name for name, pattern in _CERTIFICATES if any(pattern.search(text) for text in texts)]
     # 'Groene BOA' is preciezer dan 'BOA'.
@@ -333,7 +395,7 @@ def _education_fields(lines: list[str]) -> list[str]:
 def analyze_text(text: str) -> VacancyProfile:
     """Het zoekprofiel uit de tekst van een vacature. Gooit VacancyTextError als er geen functietitel in staat."""
     lines = clean_lines(text)
-    title = _scrub(_find_title(lines))[:200].strip()
+    title = scrub(_find_title(lines))[:200].strip()
     job_title = search_term(title)
     if len(job_title) < 2:
         raise VacancyTextError(NO_TITLE)
@@ -346,4 +408,36 @@ def analyze_text(text: str) -> VacancyProfile:
         keywords=_certificates([requirement.label for requirement in must_haves]),
         requirements=requirements,
         education_level=_education_level(education),
+    )
+
+
+def sanitize_profile(profile: VacancyProfile) -> VacancyProfile:
+    """Een zoekprofiel van buiten (door de recruiter gecontroleerd op scherm 3, of van het taalmodel) zonder
+    e-mailadressen, telefoonnummers en links. Lege regels en dubbelen vallen weg."""
+
+    def unique(values: list[str], *, skip: str = "") -> list[str]:
+        seen = {skip.casefold()}
+        kept = []
+        for value in map(scrub, values):
+            if value and value.casefold() not in seen:
+                seen.add(value.casefold())
+                kept.append(value)
+        return kept
+
+    requirements, labels = [], set()
+    for requirement in profile.requirements:
+        label = clean_label(requirement.label)
+        if label and label.casefold() not in labels:
+            labels.add(label.casefold())
+            requirements.append(requirement.model_copy(update={"label": label}))
+    job_title = scrub(profile.job_title)
+    if len(job_title) < 2:
+        raise VacancyTextError(NO_TITLE)
+    return VacancyProfile(
+        vacancy_title=scrub(profile.vacancy_title) or job_title,
+        job_title=job_title,
+        alternative_titles=unique(profile.alternative_titles, skip=job_title)[:5],
+        keywords=unique(profile.keywords)[:5],
+        requirements=requirements,
+        education_level=profile.education_level,
     )
