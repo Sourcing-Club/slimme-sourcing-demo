@@ -111,4 +111,24 @@ describe("LoginForm", () => {
     expect(router.replace).not.toHaveBeenCalled();
     expect(useUserStore.getState().user).toBeNull();
   });
+
+  // Issue #172: de tekst van de server komt op het scherm. Ook als daar HTML in staat, mag die niet uitvoeren.
+  it("toont HTML in een melding van de server als tekst, nooit als HTML (geen XSS)", async () => {
+    const payload = '<img src=x onerror="alert(1)">';
+    server.use(
+      http.post("*/api/v1/auth/login", () =>
+        HttpResponse.json(
+          { title: `Fout ${payload}`, detail: payload, status: 500, correlationId: payload },
+          { status: 500, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+    const { container } = renderWithQuery(<LoginForm />);
+    await fillIn(recruiter.email, TEST_PASSWORD);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(`Fout ${payload}`);
+    expect(alert).toHaveTextContent(`Foutcode: ${payload}`);
+    expect(container.querySelector("img")).toBeNull();
+  });
 });
