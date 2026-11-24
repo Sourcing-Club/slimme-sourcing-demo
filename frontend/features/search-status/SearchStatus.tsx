@@ -19,6 +19,7 @@ import { failedSources, progressText, searchMetaText } from "./status-text";
 import { useSearchStatus } from "./useSearchStatus";
 
 const BUTTON_LINK = "utrecht-button-link utrecht-button-link--html-a utrecht-button-link--primary-action";
+const TITLE = "Status en resultaten";
 
 /**
  * Blok "Kandidaten" als de zoekopdracht klaar is: hoe ver de recruiter is met beoordelen en de volgende stap.
@@ -49,7 +50,7 @@ function CandidatesSummary({ search }: { search: Search }) {
   );
 }
 
-// Scherm 4 (featurekaart scherm-4-status, plan joran-ux-kandidaatschermen): de vacature als kop, hoe ver de
+// Scherm 4 (featurekaart scherm-4-status, plan joran-ux-kandidaatschermen): bij welke vacature, hoe ver de
 // zoekopdracht is, en als hij klaar is: hoe ver de recruiter is met beoordelen en wat de volgende stap is.
 export function SearchStatus({ searchId }: { searchId: string }) {
   const searchQuery = useSearchStatus(searchId);
@@ -59,7 +60,7 @@ export function SearchStatus({ searchId }: { searchId: string }) {
     return (
       <>
         {breadcrumb}
-        <PageHeading title="Zoekopdracht" />
+        <PageHeading title={TITLE} />
         <LoadingStatus text="Status van de zoekopdracht laden…" />
       </>
     );
@@ -71,7 +72,7 @@ export function SearchStatus({ searchId }: { searchId: string }) {
     return (
       <>
         {breadcrumb}
-        <PageHeading title="Zoekopdracht" />
+        <PageHeading title={TITLE} />
         {notFound ? (
           <ErrorMessage
             title="Zoekopdracht niet gevonden"
@@ -95,8 +96,9 @@ export function SearchStatus({ searchId }: { searchId: string }) {
   return (
     <>
       {breadcrumb}
-      {/* De vacaturetitel komt uit de vacature van de recruiter; React toont hem als platte tekst. */}
-      <PageHeading context="Zoekopdracht" title={search.vacancyTitle} />
+      {/* Zelfde opbouw als scherm 5 en 7: de vacature klein boven de kop. De titel komt uit de vacature van de
+          recruiter; React toont hem als platte tekst. */}
+      <PageHeading context={`Vacature: ${search.vacancyTitle}`} title={TITLE} />
       <div className="search-status">
         <Paragraph className="search-status__meta">{searchMetaText(search)}</Paragraph>
 

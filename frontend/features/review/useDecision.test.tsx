@@ -8,7 +8,7 @@ import type { Candidate } from "@/api/types";
 import { SEARCH_ID_WITH_CANDIDATES, testCandidates } from "@/mocks/data";
 import { server } from "@/mocks/server";
 import { makeTestQueryClient } from "@/test/render";
-import { useDecision } from "./useDecision";
+import { useDecision, useDecisionStates } from "./useDecision";
 
 const SEARCH_ID = SEARCH_ID_WITH_CANDIDATES;
 // Een kandidaat die in de nep-backend bestaat: de PATCH-route zoekt op dit id.
@@ -22,10 +22,20 @@ function setup() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  const { result } = renderHook(() => useDecision(SEARCH_ID), { wrapper });
+  const { result: hooks } = renderHook(
+    () => ({ decide: useDecision(SEARCH_ID), states: useDecisionStates(SEARCH_ID) }),
+    { wrapper },
+  );
+  // `result.current` is de mutation (zoals renderHook(() => useDecision(...)) hem zou geven); `states()` de stand per kandidaat.
+  const result = {
+    get current() {
+      return hooks.current.decide;
+    },
+  };
+  const states = () => hooks.current.states;
   const list = () => queryClient.getQueryData<Candidate[]>(queryKeys.candidates(SEARCH_ID));
   const detail = () => queryClient.getQueryData<Candidate>(queryKeys.candidate(candidate.id));
-  return { result, list, detail };
+  return { result, states, list, detail, queryClient };
 }
 
 function failPatch() {
@@ -102,5 +112,67 @@ describe("useDecision", () => {
     expect(list()?.[0].mailDraft).toBe("Nieuwe tekst");
     expect(list()?.[0].decision).toBe("open");
     expect(detail()?.mailDraftEditedByUser).toBe(true); // komt uit het antwoord van de server
+  });
+
+  it("laat het overzicht en de status van de zoekopdracht opnieuw ophalen na afwijzen (het aantal kandidaten daalt)", async () => {
+    const { result, queryClient } = setup();
+    queryClient.setQueryData(queryKeys.searches, []);
+    queryClient.setQueryData(queryKeys.search(SEARCH_ID), { id: SEARCH_ID });
+
+    act(() => result.current.mutate({ candidateId: candidate.id, update: { decision: "rejected" } }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(queryClient.getQueryState(queryKeys.searches)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(queryKeys.search(SEARCH_ID))?.isInvalidated).toBe(true);
+  });
+
+  it("laat het overzicht staan na goedkeuren: het aantal kandidaten verandert dan niet", async () => {
+    const { result, queryClient } = setup();
+    queryClient.setQueryData(queryKeys.searches, []);
+
+    act(() => result.current.mutate({ candidateId: candidate.id, update: { decision: "approved" } }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(queryClient.getQueryState(queryKeys.searches)?.isInvalidated).toBe(false);
+  });
+});
+
+describe("useDecisionStates", () => {
+  it("geeft per kandidaat het laatste besluit: eerst bezig, daarna klaar", async () => {
+    let answer: () => void = () => {};
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.patch("*/api/v1/candidates/:candidateId", async () => {
+        await waiting;
+        return HttpResponse.json({ ...candidate, decision: "approved" });
+      }),
+    );
+    const { result, states } = setup();
+
+    act(() => result.current.mutate({ candidateId: candidate.id, update: { decision: "approved" } }));
+    await waitFor(() => expect(states().get(candidate.id)?.status).toBe("pending"));
+    expect(states().has(other.id)).toBe(false);
+
+    answer();
+    await waitFor(() => expect(states().get(candidate.id)?.status).toBe("success"));
+  });
+
+  it("onthoudt een mislukt besluit met de fout, zodat een kaart die terugkomt de fout kan tonen", async () => {
+    failPatch();
+    const { result, states } = setup();
+
+    act(() => result.current.mutate({ candidateId: candidate.id, update: { decision: "rejected" } }));
+
+    await waitFor(() => expect(states().get(candidate.id)?.status).toBe("error"));
+    expect(states().get(candidate.id)?.error).toMatchObject({ title: "Er ging iets mis", correlationId: "test-0001" });
+  });
+
+  it("telt een opgeslagen mail niet als besluit", async () => {
+    const { result, states } = setup();
+
+    act(() => result.current.mutate({ candidateId: candidate.id, update: { mailDraft: "Nieuwe tekst" } }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(states().has(candidate.id)).toBe(false);
   });
 });
