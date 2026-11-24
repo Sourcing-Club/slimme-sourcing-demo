@@ -36,6 +36,10 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: contentSecurityPolicy },
           // De browser raadt het bestandstype niet zelf (een tekstbestand wordt nooit als script uitgevoerd).
           { key: "X-Content-Type-Options", value: "nosniff" },
+          // HSTS: na één bezoek via HTTPS gebruikt de browser twee jaar lang alleen nog HTTPS voor deze site.
+          // HTTPS zelf regelt het platform waar de app 24/7 draait. Via http://localhost negeert de browser deze header.
+          // Niet in `next dev`, zodat een lokale HTTPS-test andere projecten op localhost niet blokkeert.
+          ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
         ],
       },
     ];

@@ -26,6 +26,7 @@ test.describe("Beveiligingsheaders", () => {
       expect(headers["content-security-policy"]).toContain("script-src 'self'");
       expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
       expect(headers["x-content-type-options"]).toBe("nosniff");
+      expect(headers["strict-transport-security"]).toContain("max-age=");
       expect(headers["x-powered-by"]).toBeUndefined();
     });
   }

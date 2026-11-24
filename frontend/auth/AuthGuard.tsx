@@ -37,5 +37,10 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   if (session.isError && !notLoggedIn) {
     return <ErrorMessage {...toErrorMessageProps(session.error, "Controleren of je bent ingelogd is mislukt")} />;
   }
-  return <LoadingStatus text="Even controleren of je bent ingelogd…" />;
+  // `auth-check`: zolang dit er staat, houdt de kop plek vrij voor het gebruikersmenu (SiteHeader, globals.css).
+  return (
+    <div className="auth-check">
+      <LoadingStatus text="Even controleren of je bent ingelogd…" />
+    </div>
+  );
 }
