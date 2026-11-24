@@ -77,16 +77,17 @@ describe("SearchStatus", () => {
     renderWithQuery(<SearchStatus searchId={SEARCH_ID} />);
     expect(screen.getByText("Status van de zoekopdracht laden…")).toBeInTheDocument();
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Inspecteur voedselveiligheid" })).toBeInTheDocument();
+    expect(await screen.findByText("Vacature: Inspecteur voedselveiligheid")).toBeInTheDocument();
     expect(sourceItems()).toEqual(["ORCID: Klaar, 2 kandidaten", "GitHub: Bezig"]);
   });
 
-  it("zet de vacature als kop, met wanneer hij startte, waar gezocht is en hoe lang hij bewaard blijft", async () => {
+  it("zet de vacature boven de kop (zoals scherm 5 en 7), met wanneer hij startte, waar gezocht is en hoe lang hij bewaard blijft", async () => {
     answerInOrder(search({ region: "eu" }));
     renderWithQuery(<SearchStatus searchId={SEARCH_ID} />);
 
-    await screen.findByRole("heading", { level: 1, name: "Inspecteur voedselveiligheid" });
-    expect(screen.getByText("Zoekopdracht")).toBeInTheDocument(); // klein boven de kop
+    expect(screen.getByRole("heading", { level: 1, name: "Status en resultaten" })).toBeInTheDocument(); // ook al tijdens laden
+    const context = await screen.findByText("Vacature: Inspecteur voedselveiligheid");
+    expect(context.compareDocumentPosition(screen.getByRole("heading", { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText(/^Gestart op 10-11-2026 · Zoekgebied: hele EU · /)).toBeInTheDocument();
   });
 

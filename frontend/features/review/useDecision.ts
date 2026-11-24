@@ -60,9 +60,12 @@ export function useDecision(searchId: string) {
       queryClient.setQueryData(queryKeys.candidate(context.candidateId), context.previousDetail);
     },
 
-    onSuccess: (candidate, { candidateId }) => {
+    onSuccess: (candidate, { candidateId, update }) => {
       // Het antwoord van de backend is leidend (bijv. `mailDraftEditedByUser`).
       queryClient.setQueryData(queryKeys.candidate(candidateId), candidate);
+      // Afwijzen verwijdert de kandidaat: de backend telt het aantal kandidaten van de zoekopdracht omlaag.
+      // Overzicht (scherm 2) en status (scherm 4) halen het opnieuw op ("searches" is het begin van beide keys).
+      if (update.decision === "rejected") void queryClient.invalidateQueries({ queryKey: queryKeys.searches });
     },
   });
 }
