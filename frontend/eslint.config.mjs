@@ -13,8 +13,8 @@ const eslintConfig = defineConfig([
   },
   // public/mockServiceWorker.js wordt gegenereerd door MSW (npx msw init), voor de nep-backend in de browser.
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "public/mockServiceWorker.js"]),
-  // Rapporten van de tests (npm run test:coverage, npm run test:e2e): gegenereerd, geen eigen code.
-  globalIgnores(["coverage/**", "playwright-report/**", "test-results/**"]),
+  // Rapporten van de tests (npm run test:coverage, npm run test:e2e, npm run test:integration): gegenereerd, geen eigen code.
+  globalIgnores(["coverage/**", "playwright-report/**", "test-results/**", "lighthouse-report/**"]),
 ]);
 
 export default eslintConfig;

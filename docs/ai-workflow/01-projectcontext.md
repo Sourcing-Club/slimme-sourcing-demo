@@ -105,10 +105,10 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 | Snelheid | Interface reageert ≤ 2 s. Zoekopdracht klaar ≤ 5 min (voorlopig) |
 | Bediening | Kandidaat goedkeuren/afwijzen in max. 2 klikken |
 | AI-label | Op 100% van de AI-tekst |
-| Toegankelijkheid | WCAG 2.2 AA, 0 axe-fouten, Lighthouse ≥ 90, volledig met toetsenbord |
+| Toegankelijkheid | WCAG 2.2 AA, 0 axe-fouten, Lighthouse ≥ 90, volledig met toetsenbord. Lighthouse meet mobiel (strengste instelling) op de productiebuild met echte backend, in de integratietest (#172) |
 | Platform | Edge, Chrome en mobiel vanaf 320 px |
 | Betrouwbaarheid | Valt een bron uit, dan blijven de andere resultaten zichtbaar met een waarschuwing |
-| Veiligheid | 401 zonder sessie. Geen XSS via gescrapete tekst of AI-tekst |
+| Veiligheid | 401 zonder sessie. Geen XSS via gescrapete tekst of AI-tekst. CSP en `nosniff` op elke pagina (`next.config.ts`); scripts met `'unsafe-inline'`, want een nonce kan niet met cacheComponents (besluit Levi, 24-11-2026, #172) |
 | Usability | ≥ 90% van de taken lukt bij eerste gebruik |
 | Uitrol | ≤ 15 minuten, zonder handwerk. Geen merge zonder review en geslaagde build |
 | Tests | ± 70% dekking op kernlogica |
@@ -121,6 +121,7 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 
 ## 10. Open punten (eerst beslissen, dan genereren)
 
+- [ ] **Beheer haalt Lighthouse-performance ≥ 90 nog niet** (mobiel ± 0,81): de vier blokken laden los en duwen elkaar weg (CLS ± 0,29). Oplossen door de blokken samen te tonen als alles geladen is; tot dan staat de performance-check van beheer uit in `tests/integration/lighthouse.spec.ts` (#172).
 - [ ] **CI-platform:** AOE noemt Azure DevOps + Azure Pipelines, maar de repo staat op GitHub. Kiezen en in AOE §4.3 zetten (#155).
 - [ ] **Welke AI-codeerassistent mag** binnen de NVWA (en met welke instellingen)? Navragen bij Theo/Rashid. Hoort ook in de reflectie (#180).
 - [ ] **Exact taalmodel** voor Ollama kiezen in de eerste bouwweek (#167).
