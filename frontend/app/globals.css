@@ -4,6 +4,13 @@ body {
   font-family: var(--rhc-text-font-family-default);
 }
 
+/* De footer begint altijd onder de rand van het scherm. Tijdens het laden ("Even controleren of je bent ingelogd…")
+   is de pagina bijna leeg: zonder dit stond de footer halverwege en sprong hij weg zodra de pagina er was
+   (layout shift, Lighthouse CLS, issue #172). */
+.utrecht-body > main {
+  min-block-size: 100dvh;
+}
+
 .page-content {
   box-sizing: border-box;
   max-inline-size: 72rem;

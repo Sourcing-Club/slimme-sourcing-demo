@@ -14,6 +14,7 @@
 /coverage
 /test-results
 /playwright-report
+/lighthouse-report
 
 # next.js
 /.next/

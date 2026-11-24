@@ -3,6 +3,7 @@ node_modules
 .next
 coverage
 playwright-report
+lighthouse-report
 test-results
 *.tsbuildinfo
 next-env.d.ts
