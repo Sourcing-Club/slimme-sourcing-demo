@@ -2,6 +2,18 @@
 
 Stap 2 van de werkwijze (prompt P1): eerst het plan, nog geen schermcode.
 
+> **Stand 24-11-2026:** goedgekeurd door Joran (scope scherm 4 t/m 7, mailvoorstel pas na goedkeuren) en gebouwd.
+> Afwijkingen van dit plan:
+> - Geen aparte melding-store (Zustand): de bevestiging staat op de plek zelf. Scherm 5: een melding op de plek van
+>   de kaart. Scherm 6: na afwijzen blijf je op de pagina met een melding en de knop "Volgende kandidaat".
+> - Gevonden en opgelost: na een mislukte afwijzing kwam de kaart terug zónder foutmelding (`useDecisionStates`).
+> - Gevonden en opgelost: eigen opmaak op alinea's (bijv. vet) werkte niet, omdat de CSS van NL Design System later
+>   laadt. Nu via de tokens `--nl-paragraph-*`.
+> - Sectiekoppen op scherm 4, 6 en 7 blijven h2, maar zien eruit als h3 (`appearanceLevel={3}`): rustiger.
+> - Scherm 4: de kop blijft "Status en resultaten" met "Vacature: …" klein erboven, net als scherm 5 en 7 (niet de
+>   vacature als kop). Consequenter, en de integratietests op branch `test/171-e2e-login-vacature-status` zoeken op die tekst.
+> - Na afwijzen haalt de app het overzicht en de status opnieuw op: de backend telt het aantal kandidaten omlaag.
+
 | | |
 |---|---|
 | **Issue** | #175 Tweede ronde verbeteren na testfeedback (Joran: verbeteringen in beoordelingsscherm en export · `FAD 2`) |
@@ -82,7 +94,7 @@ Boven de lijst:
 
 ### Scherm 4 · Zoekopdracht
 
-- Kop (h1) = de vacature; daaronder gestart op, zoekgebied en hoe lang nog bewaard
+- "Vacature: …" klein boven de kop (zoals scherm 5 en 7); daaronder gestart op, zoekgebied en hoe lang nog bewaard
 - Klaar: blok "Kandidaten" met de stand en de knoppen "Kandidaten beoordelen" (of "Verder met beoordelen") en "Exporteren"
 - Bezig: voortgang en bronnen zoals nu (polling blijft gelijk)
 

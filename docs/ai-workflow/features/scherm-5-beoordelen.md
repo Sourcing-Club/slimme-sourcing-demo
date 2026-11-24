@@ -26,6 +26,7 @@ De recruiter ziet de voorgestelde kandidaten met score en korte uitleg, en keurt
 ## Let op
 - Dit is het hart van "mens beslist" (AI-verordening). Geen knop "alles goedkeuren".
 - Filters (bijv. alleen open kandidaten) alleen in `sessionStorage`.
+- **Besluit 24-11-2026 (#175):** het mailvoorstel staat er pas na goedkeuren (uitklapblok). Zie `01-projectcontext.md` §3.
 
 ## Input voor de AI
 - `AGENTS.md`, `01-projectcontext.md`, deze kaart

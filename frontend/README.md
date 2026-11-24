@@ -21,7 +21,7 @@ npm run dev:mock   # TIJDELIJK, zonder backend: MSW antwoordt met fictieve data 
 | `components/` | Gedeelde componenten die op meerdere schermen terugkomen |
 | `api/` | Communicatie met de backend (`/api/v1`): client, endpoints, types, query-keys |
 | `auth/` | Inloggen en routes afschermen |
-| `features/` | Onderdelen van één scherm, per scherm een map (bijv. `features/search-overview/` voor scherm 2, `features/new-search/` voor scherm 3, `features/admin/` voor scherm 8) |
+| `features/` | Onderdelen van één scherm, per scherm een map (bijv. `features/search-overview/` voor scherm 2, `features/new-search/` voor scherm 3, `features/admin/` voor scherm 8). `features/search-nav/` is de navigatie binnen één zoekopdracht (scherm 4 t/m 7) |
 | `mocks/` | Nep-backend (MSW) met **alleen verzonnen** gegevens, voor tests en (tijdelijk) `dev:mock` |
 | `test/` | Hulpjes voor tests (`renderWithQuery`) |
 
@@ -47,7 +47,8 @@ we zelf samenstellen:
 | Component | Waarvoor |
 |---|---|
 | `SiteHeader`, `SiteFooter` | Kop en voet op elke pagina (in `app/layout.tsx`) |
-| `ErrorMessage` | Foutmelding, toont ook de `correlationId` uit een problem+json-fout |
+| `ErrorMessage` | Foutmelding, toont ook de `correlationId` uit een problem+json-fout. `headingLevel={3}` als de melding in een blok met een eigen h2 staat |
+| `PageHeading` | Kop (h1) van een pagina, met een kleine regel context erboven (bijv. de vacature) en iets ernaast (bijv. een status-label) |
 | `LoadingStatus` | Laadmelding die een schermlezer voorleest |
 | `AiLabel` | Label bij tekst die door AI is gemaakt. Uitleg voor schermlezers zit in het label (geen tooltip) |
 | `AiText` | AI-tekst met titel, AI-label en veilige weergave in één. **Gebruik dit voor alle AI-tekst**, dan kan het label niet ontbreken |
@@ -57,6 +58,30 @@ we zelf samenstellen:
 
 Let op bij `TableHeaderCell`: die zet `scope` niet op de `<th>`. Een rijkop (`scope="row"`) maak je met een gewone
 `<th>` en de classes `utrecht-table__header-cell utrecht-table__header--cell-row` (zie `features/search-overview/`).
+
+## Kandidaatschermen: flow en info (scherm 4 t/m 7, #175)
+
+Plan en keuzes: [docs/plannen/joran-ux-kandidaatschermen.md](../docs/plannen/joran-ux-kandidaatschermen.md).
+De recruiter loopt per vacature: zoekopdracht (4) → beoordelen (5) → kandidaat (6) → exporteren (7).
+
+| Onderdeel | Bestand | Wat |
+|---|---|---|
+| Links | `features/search-nav/links.ts` | Alle routes binnen een zoekopdracht op één plek (`searchHref`, `reviewHref`, `candidateHref`, `exportHref`) |
+| Kruimelpad | `features/search-nav/SearchBreadcrumb.tsx` | NL Design System `BreadcrumbNav` met `next/link`. Mijn zoekopdrachten › vacature › … ; de laatste stap krijgt `aria-current="page"`. De vacature komt uit `GET /searches/{id}` (zelfde query als scherm 4) |
+| Kop met vacature | `features/search-nav/SearchPageHeader.tsx` | Kruimelpad + `PageHeading` met "Vacature: …" erboven (scherm 5 en 7; scherm 4 doet hetzelfde in `SearchStatus`) |
+| Stand en volgende stap | `features/review/ReviewProgress.tsx`, `review-stats.ts` | "7 te beoordelen · 2 goedgekeurd", knop "Naar export (2)", melding als alles is beoordeeld. Op scherm 4 en 5. Afgewezen kandidaten zijn verwijderd en tellen niet mee |
+| Filter | `features/review/ReviewFilter.tsx` | Keuzerondjes Alle / Te beoordelen / Goedgekeurd met aantallen. Alleen in `sessionStorage` (`review-filter:<id>`) |
+| Kaart (scherm 5) | `features/review/CandidateCard.tsx` | Naam + status-label, functie · plaats, oordeel van de AI (score, waarom, eisen als blok met één AI-label), feiten van het profiel, knoppen, link naar scherm 6. Zonder AI-velden één zin uitleg en de profieltekst |
+| Feiten van het profiel | `features/review/ProfileFacts.tsx` | `location` en `details` (opleiding, sinds, eerdere functies) en "Gevonden via" met klikbare bronnen (`SourceLink`). Geen AI-tekst |
+| Besluit | `features/review/DecisionButtons.tsx`, `useDecision.ts` | Knoppen zonder eigen data: scherm 5 en 6 geven het besluit door. Na goedkeuren "Goedgekeurd" (focus daarheen) en "Toch afwijzen". `useDecisionStates` haalt het laatste besluit per kandidaat uit de mutation-cache, zodat een fout ook zichtbaar blijft als een afgewezen kaart terugkomt. Na afwijzen worden overzicht en status opnieuw opgehaald (het aantal kandidaten daalt) |
+| Melding na een besluit | `features/review/CandidateList.tsx` | Verdwijnt een kaart (afgewezen, of goedgekeurd bij filter "Te beoordelen"), dan staat er op die plek een melding met de focus erop |
+| Mailvoorstel | `features/review/MailDraft.tsx` (`MailDraftDisclosure`) | Pas na goedkeuren, als uitklapblok (`<details>`). Klapt open direct na goedkeuren |
+| Kandidaat (scherm 6) | `features/candidate/CandidateDetail.tsx`, `CandidatePager.tsx` | Inhoud links, "Jouw besluit" rechts (vanaf 1024 px; smaller eronder). Vorige/volgende in de volgorde van scherm 5. Na afwijzen: melding en "Volgende kandidaat" |
+| Export (scherm 7) | `features/export/ExportOverview.tsx` | Waarschuwing als er nog kandidaten open staan, "Pas je besluiten aan" onder de lijst, na downloaden terug naar Mijn zoekopdrachten |
+
+**Opmaak van alinea's:** de CSS van NL Design System laadt na `globals.css`. Een eigen class op een `Paragraph` die
+`font-weight`, `color` of `margin` zet, verliest daardoor. Zet daarom de tokens: `--nl-paragraph-font-weight`,
+`--nl-paragraph-color`, `--nl-paragraph-margin-block-start` en `-end` (zie `globals.css`).
 
 ## Data ophalen
 
@@ -136,8 +161,9 @@ vormen zijn een **aanname** tot de backend er is: zie [docs/backend-contract.md]
 
 ### Nep-backend (`mocks/`)
 
-De inlog-endpoints met de twee testaccounts hierboven, 3 zoekopdrachten (klaar, bezig, fout) voor het overzicht (#157),
-de zoekmethoden (met status) en het starten van een zoekopdracht (#158), en voor beheer (#162) de status, 8 weken modeldrift (de laatste week zakt, na een nieuw model), 7 fouten en 3 exports (één ouder dan 4 weken), zodat je de knoppen "Toon meer" ziet. Nepdata voor een nieuw scherm komt mee met dat scherm.
+De inlog-endpoints met de twee testaccounts hierboven, 3 zoekopdrachten (klaar, bezig, fout; met zoekgebied) voor het overzicht (#157),
+de zoekmethoden (met status) en het starten van een zoekopdracht (#158), en voor beheer (#162) de status, 8 weken modeldrift (de laatste week zakt, na een nieuw model), 7 fouten en 3 exports (één ouder dan 4 weken), zodat je de knoppen "Toon meer" ziet. Voor scherm 4 t/m 7: 9 verzonnen kandidaten (met plaats en gegevens zoals opleiding,
+net als de echte backend), waaronder één zonder AI-velden zoals de zoekbackend ze nu stuurt. Nepdata voor een nieuw scherm komt mee met dat scherm.
 Altijd verzonnen; links alleen op het gereserveerde domein `.example`. Zet er ook de lastige gevallen uit
 [05-testen-met-ai.md](../docs/ai-workflow/05-testen-met-ai.md) in (XSS, prompt-injectie, onveilige links).
 

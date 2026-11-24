@@ -49,6 +49,10 @@ De flow:
 
 Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijlage A.)
 
+**Besluit (Joran, 24-11-2026, #175):** het mailvoorstel staat pas in beeld als de recruiter de kandidaat heeft
+goedgekeurd (scherm 5 en 6, als uitklapblok). Je mailt alleen wie je goedkeurt, en zo blijft de lijst kort.
+Scherm 4 t/m 7 hebben een kruimelpad (Mijn zoekopdrachten › vacature › …). Plan: [joran-ux-kandidaatschermen](../plannen/joran-ux-kandidaatschermen.md).
+
 ## 4. Vaste technische keuzes
 
 | Onderwerp | Keuze | Waar vastgelegd |
