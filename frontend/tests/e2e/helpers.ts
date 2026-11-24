@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import type { User } from "@/api/types";
 import { TEST_PASSWORD } from "@/mocks/data";
@@ -19,4 +20,14 @@ export async function expectNoHorizontalScroll(page: Page) {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+}
+
+/** 0 axe-fouten op WCAG 2.2 AA (testplan R7). axe vindt niet alles: de toetsenbordtests en een handmatige check blijven nodig. */
+export async function expectNoAxeViolations(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  // Alleen id, uitleg en de elementen: dan zie je in de testuitvoer direct wat er mis is.
+  const violations = results.violations.map(({ id, help, nodes }) => ({ id, help, targets: nodes.map((n) => n.target) }));
+  expect(violations).toEqual([]);
 }
