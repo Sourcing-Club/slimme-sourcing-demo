@@ -57,6 +57,17 @@ describe("RequirementList", () => {
     expect(document.querySelector("img")).toBeNull();
   });
 
+  it("toont kort (kaart op scherm 5) per eis de status, de eis en de bron, zonder uitleg en zonder eigen AI-label", () => {
+    const { container } = render(<RequirementList compact requirements={requirements} sources={sources} />);
+
+    expect(screen.getByText("Passend diploma")).toBeInTheDocument();
+    expect(screen.getByText("Niet voldaan")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /ORCID-profiel/ })).toHaveAttribute("href", "https://orcid.example/1");
+    expect(screen.queryByText("Staat op het profiel.")).toBeNull();
+    // Het label staat één keer boven het blok (CandidateCard), niet per eis.
+    expect(container.querySelectorAll("[data-ai-label]")).toHaveLength(0);
+  });
+
   it("toont een melding als er geen eisen zijn, ook als de AI-dienst ze nog niet heeft beoordeeld (null)", () => {
     const { rerender } = render(<RequirementList requirements={[]} sources={sources} />);
     expect(screen.getByText("De eisen zijn voor deze kandidaat nog niet beoordeeld.")).toBeInTheDocument();
