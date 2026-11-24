@@ -57,6 +57,14 @@ function serverError(correlationId: string, status = 500, title = "Er ging iets 
   );
 }
 
+/** De status per bron, binnen hun eigen sectie (het kruimelpad heeft ook een lijst). */
+function sourceItems() {
+  const section = screen.getByRole("region", { name: "Status per bron" });
+  return within(section)
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+}
+
 async function advanceTime(ms: number) {
   await act(() => vi.advanceTimersByTimeAsync(ms));
 }
@@ -69,9 +77,29 @@ describe("SearchStatus", () => {
     renderWithQuery(<SearchStatus searchId={SEARCH_ID} />);
     expect(screen.getByText("Status van de zoekopdracht laden…")).toBeInTheDocument();
 
-    expect(await screen.findByText("Inspecteur voedselveiligheid")).toBeInTheDocument();
-    const items = screen.getAllByRole("listitem").map((item) => item.textContent);
-    expect(items).toEqual(["ORCID: Klaar, 2 kandidaten", "GitHub: Bezig"]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Inspecteur voedselveiligheid" })).toBeInTheDocument();
+    expect(sourceItems()).toEqual(["ORCID: Klaar, 2 kandidaten", "GitHub: Bezig"]);
+  });
+
+  it("zet de vacature als kop, met wanneer hij startte, waar gezocht is en hoe lang hij bewaard blijft", async () => {
+    answerInOrder(search({ region: "eu" }));
+    renderWithQuery(<SearchStatus searchId={SEARCH_ID} />);
+
+    await screen.findByRole("heading", { level: 1, name: "Inspecteur voedselveiligheid" });
+    expect(screen.getByText("Zoekopdracht")).toBeInTheDocument(); // klein boven de kop
+    expect(screen.getByText(/^Gestart op 10-11-2026 · Zoekgebied: hele EU · /)).toBeInTheDocument();
+  });
+
+  it("heeft een kruimelpad terug naar Mijn zoekopdrachten, met de vacature als huidige pagina", async () => {
+    answerInOrder(halfway);
+    renderWithQuery(<SearchStatus searchId={SEARCH_ID} />);
+
+    const nav = screen.getByRole("navigation", { name: "Kruimelpad" });
+    expect(within(nav).getByRole("link", { name: "Mijn zoekopdrachten" })).toHaveAttribute("href", "/searches");
+    expect(await within(nav).findByRole("link", { name: "Inspecteur voedselveiligheid" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("pollt elke 3 s zolang de zoekopdracht bezig is en stopt als hij klaar is", async () => {
@@ -171,8 +199,7 @@ describe("SearchStatus", () => {
     expect(warning).toHaveTextContent("GitHub");
     expect(warning).not.toHaveTextContent("ORCID");
 
-    const items = screen.getAllByRole("listitem").map((item) => item.textContent);
-    expect(items).toEqual(["ORCID: Klaar, 2 kandidaten", "GitHub: Fout (De bron reageerde niet op tijd.)"]);
+    expect(sourceItems()).toEqual(["ORCID: Klaar, 2 kandidaten", "GitHub: Fout (De bron reageerde niet op tijd.)"]);
     expect(screen.getByRole("link", { name: "Kandidaten beoordelen" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull(); // een waarschuwing, geen fout van de hele zoekopdracht
   });
@@ -255,9 +282,30 @@ describe("SearchStatus met de nep-backend (zoals in npm run dev:mock)", () => {
     expect(
       await screen.findByText(`De zoekopdracht is klaar. Er zijn ${testCandidates.length} kandidaten gevonden.`),
     ).toBeInTheDocument();
-    const list = screen.getByRole("list");
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(sourceItems()).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Kandidaten beoordelen" })).toBeInTheDocument();
+  });
+
+  it("toont bij een klare zoekopdracht hoe ver je bent met beoordelen (uit de lijst van scherm 5)", async () => {
+    renderWithQuery(<SearchStatus searchId="zoek-001" />);
+
+    const summary = await screen.findByRole("region", { name: "Kandidaten" });
+    expect(await within(summary).findByText(`${testCandidates.length} te beoordelen · 0 goedgekeurd`)).toBeInTheDocument();
+    expect(within(summary).getByRole("link", { name: "Kandidaten beoordelen" })).toHaveAttribute("href", "/searches/zoek-001/review");
+    expect(within(summary).queryByRole("link", { name: /Naar export/ })).toBeNull();
+  });
+
+  it("toont de knop naar de export als er al iemand is goedgekeurd", async () => {
+    server.use(
+      http.get("*/api/v1/searches/zoek-001/candidates", () =>
+        HttpResponse.json([{ ...testCandidates[0], decision: "approved" }, testCandidates[1]]),
+      ),
+    );
+    renderWithQuery(<SearchStatus searchId="zoek-001" />);
+
+    const summary = await screen.findByRole("region", { name: "Kandidaten" });
+    expect(await within(summary).findByText("1 te beoordelen · 1 goedgekeurd")).toBeInTheDocument();
+    expect(within(summary).getByRole("link", { name: "Naar export (1)" })).toHaveAttribute("href", "/searches/zoek-001/export");
   });
 
   it("zet een zoekopdracht die bezig is bij elke poll een stap verder, tot hij klaar is met één uitgevallen bron", async () => {

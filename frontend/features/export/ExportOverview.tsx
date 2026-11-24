@@ -16,11 +16,22 @@ import { queryKeys } from "@/api/query-keys";
 import { ErrorMessage } from "@/components/ErrorMessage";
 import { LoadingStatus } from "@/components/LoadingStatus";
 import { candidateDisplayName, candidateMeta, sortByScore } from "@/features/review/candidate-text";
+import { reviewCounts } from "@/features/review/review-stats";
+import { reviewHref, SEARCHES_HREF } from "@/features/search-nav/links";
 import { candidateCountText } from "@/features/search-status/status-text";
 import { downloadBlob, exportFileName } from "./download";
 import { buildExportContent } from "./export-content";
 
 type ExportResult = { candidateCount: number; skippedCount: number };
+
+const PRIMARY_BUTTON_LINK = "utrecht-button-link utrecht-button-link--html-a utrecht-button-link--primary-action";
+
+/** "Nog 1 kandidaat te beoordelen. Die komt …" of "Nog 7 kandidaten te beoordelen. Die komen …". */
+export function openCandidatesText(open: number): string {
+  return open === 1
+    ? "Nog 1 kandidaat te beoordelen. Die komt niet in het bestand."
+    : `Nog ${open} kandidaten te beoordelen. Die komen niet in het bestand.`;
+}
 
 // Scherm 7 (featurekaart scherm-7-export): controleren wie er in de export komt en dan een Word-bestand downloaden.
 // Het overzicht komt uit de lijst met kandidaten (zelfde data als scherm 5). Pas bij de klik op "downloaden" halen
@@ -29,7 +40,6 @@ export function ExportOverview({ searchId }: { searchId: string }) {
   const queryClient = useQueryClient();
   // Standaard geanonimiseerd. Namen meenemen is een bewuste keuze van de recruiter.
   const [includeNames, setIncludeNames] = useState(false);
-  const reviewHref = `/searches/${encodeURIComponent(searchId)}/review`;
 
   const candidatesQuery = useQuery({
     queryKey: queryKeys.candidates(searchId),
@@ -53,35 +63,37 @@ export function ExportOverview({ searchId }: { searchId: string }) {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.exportLog }),
   });
 
-  const backLink = (
-    <Paragraph>
-      <Link href={reviewHref} className="nl-link">
-        Terug naar kandidaten beoordelen
-      </Link>
-    </Paragraph>
-  );
-
   if (candidatesQuery.isPending) return <LoadingStatus text="Goedgekeurde kandidaten laden…" />;
 
   if (candidatesQuery.isError) {
     return (
-      <>
+      <div className="export-overview">
         <ErrorMessage {...toErrorMessageProps(candidatesQuery.error, "Kandidaten laden is mislukt")} />
-        {backLink}
-      </>
+        <Paragraph>
+          <Link href={reviewHref(searchId)} className="nl-link">
+            Terug naar kandidaten beoordelen
+          </Link>
+        </Paragraph>
+      </div>
     );
   }
 
   const approved = sortByScore(candidatesQuery.data.filter((candidate) => candidate.decision === "approved"));
+  const { open } = reviewCounts(candidatesQuery.data);
 
   if (approved.length === 0) {
     return (
-      <>
+      <div className="export-overview">
         <Paragraph>
           Je hebt nog geen kandidaten goedgekeurd. Alleen goedgekeurde kandidaten komen in het Word-bestand.
         </Paragraph>
-        {backLink}
-      </>
+        <Paragraph>
+          {/* De volgende stap: eerst beoordelen. Een link die eruitziet als knop (andere pagina). */}
+          <Link href={reviewHref(searchId)} className={PRIMARY_BUTTON_LINK}>
+            Naar kandidaten beoordelen
+          </Link>
+        </Paragraph>
+      </div>
     );
   }
 
@@ -89,8 +101,24 @@ export function ExportOverview({ searchId }: { searchId: string }) {
 
   return (
     <div className="export-overview">
-      <Heading level={2}>Deze kandidaten komen in het bestand</Heading>
-      <Paragraph>{candidateCountText(approved.length)}, door jou goedgekeurd. Klopt dit niet? Pas het aan bij beoordelen.</Paragraph>
+      <Paragraph className="export-overview__intro">
+        Alleen kandidaten die jij hebt goedgekeurd komen in het bestand. Controleer de lijst en download daarna het bestand.
+      </Paragraph>
+
+      {/* Niet alles beoordeeld: zeg het vóór de download, zodat niemand per ongeluk ontbreekt. */}
+      {open > 0 && (
+        <Alert type="warning" role="note">
+          <Paragraph>{openCandidatesText(open)}</Paragraph>
+          <Paragraph>
+            <Link href={reviewHref(searchId)} className="nl-link">
+              Eerst verder met beoordelen
+            </Link>
+          </Paragraph>
+        </Alert>
+      )}
+
+      <Heading level={2} appearanceLevel={3}>Deze kandidaten komen in het bestand</Heading>
+      <Paragraph>{candidateCountText(approved.length)}, door jou goedgekeurd.</Paragraph>
       <ol className="utrecht-ordered-list utrecht-ordered-list--distanced export-overview__list">
         {approved.map((candidate) => (
           <li key={candidate.id} className="utrecht-ordered-list__item">
@@ -100,9 +128,14 @@ export function ExportOverview({ searchId }: { searchId: string }) {
           </li>
         ))}
       </ol>
-      {backLink}
+      <Paragraph>
+        Klopt de lijst niet?{" "}
+        <Link href={reviewHref(searchId)} className="nl-link">
+          Pas je besluiten aan
+        </Link>
+      </Paragraph>
 
-      <Heading level={2}>Word-bestand maken</Heading>
+      <Heading level={2} appearanceLevel={3}>Word-bestand maken</Heading>
       <FormFieldCheckboxOption
         label="Namen en links naar profielen meenemen"
         description="Staat dit uit, dan is het bestand geanonimiseerd: zonder namen en zonder links. Zet dit alleen aan als je het bestand met namen nodig hebt."
@@ -130,6 +163,14 @@ export function ExportOverview({ searchId }: { searchId: string }) {
           </Paragraph>
         )}
       </div>
+      {/* Klaar met deze vacature: de weg terug naar het overzicht (scherm 2). */}
+      {result && result.candidateCount > 0 && (
+        <Paragraph>
+          <Link href={SEARCHES_HREF} className="nl-link">
+            Terug naar mijn zoekopdrachten
+          </Link>
+        </Paragraph>
+      )}
 
       {result && result.candidateCount === 0 && (
         <ErrorMessage

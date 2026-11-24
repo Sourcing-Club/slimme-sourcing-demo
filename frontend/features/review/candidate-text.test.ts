@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { candidateDisplayName, candidateMeta, sortByScore } from "./candidate-text";
+import { candidateDisplayName, candidateMeta, candidatePlace, sortByScore } from "./candidate-text";
 
 describe("candidateDisplayName", () => {
   it("geeft de naam van het profiel", () => {
@@ -12,17 +12,36 @@ describe("candidateDisplayName", () => {
   });
 });
 
+describe("candidatePlace", () => {
+  it("noemt het land niet dubbel als de plaats het al noemt", () => {
+    expect(candidatePlace({ location: "Gent, België", country: "België" })).toBe("Gent, België");
+  });
+
+  it("zet het land achter de plaats als de plaats het niet noemt", () => {
+    expect(candidatePlace({ location: "Gent", country: "België" })).toBe("Gent, België");
+  });
+
+  it("geeft alleen het land zonder plaats (ook als de backend geen location stuurt), en alleen de plaats zonder land", () => {
+    expect(candidatePlace({ location: " ", country: "Nederland" })).toBe("Nederland");
+    expect(candidatePlace({ country: "Nederland" })).toBe("Nederland");
+    expect(candidatePlace({ location: "Arnhem", country: "" })).toBe("Arnhem");
+  });
+});
+
 describe("candidateMeta", () => {
-  it("zet functie en land achter elkaar", () => {
+  it("zet functie en plaats achter elkaar", () => {
+    expect(candidateMeta({ headline: "Inspecteur", location: "Arnhem, Nederland", country: "Nederland" })).toBe(
+      "Inspecteur · Arnhem, Nederland",
+    );
     expect(candidateMeta({ headline: "Inspecteur", country: "Nederland" })).toBe("Inspecteur · Nederland");
   });
 
   it("laat een leeg deel weg", () => {
-    expect(candidateMeta({ headline: "", country: "België" })).toBe("België");
+    expect(candidateMeta({ headline: "", location: "", country: "België" })).toBe("België");
   });
 
   it("geeft een melding als er niets bekend is", () => {
-    expect(candidateMeta({ headline: "", country: " " })).toBe("Weinig gegevens bekend.");
+    expect(candidateMeta({ headline: "", location: "", country: " " })).toBe("Weinig gegevens bekend.");
   });
 });
 

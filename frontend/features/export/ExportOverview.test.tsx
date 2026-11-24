@@ -9,7 +9,7 @@ import { SEARCH_ID_WITH_CANDIDATES, testCandidates } from "@/mocks/data";
 import { server } from "@/mocks/server";
 import { renderWithQuery } from "@/test/render";
 import { downloadBlob } from "./download";
-import { ExportOverview } from "./ExportOverview";
+import { ExportOverview, openCandidatesText } from "./ExportOverview";
 
 // De echte download kan niet in een test (geen map Downloads). We vangen het bestand op en kijken wat erin zit.
 vi.mock("./download", async (importOriginal) => ({
@@ -80,6 +80,39 @@ describe("ExportOverview", () => {
     expect(screen.getByText(/2 kandidaten, door jou goedgekeurd/)).toBeInTheDocument();
   });
 
+  it("waarschuwt vóór de download als er nog kandidaten te beoordelen zijn, met een link terug", async () => {
+    mockBackend(approvedAndOpen); // Pieter staat nog open
+    renderWithQuery(<ExportOverview searchId={SEARCH_ID} />);
+
+    const note = await screen.findByRole("note");
+    expect(note).toHaveTextContent("Nog 1 kandidaat te beoordelen. Die komt niet in het bestand.");
+    expect(within(note).getByRole("link", { name: "Eerst verder met beoordelen" })).toHaveAttribute(
+      "href",
+      `/searches/${SEARCH_ID}/review`,
+    );
+    // Downloaden kan wel: de recruiter beslist zelf of hij eerst verder gaat.
+    expect(screen.getByRole("button", { name: "Word-bestand downloaden" })).toBeEnabled();
+  });
+
+  it("waarschuwt niet als alle kandidaten zijn beoordeeld", async () => {
+    mockBackend([fixture("kand-sterk", "approved"), fixture("kand-naam-nl", "approved")]);
+    renderWithQuery(<ExportOverview searchId={SEARCH_ID} />);
+
+    await screen.findByRole("button", { name: "Word-bestand downloaden" });
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("zet de link om de lijst aan te passen direct onder de lijst", async () => {
+    mockBackend(approvedAndOpen);
+    renderWithQuery(<ExportOverview searchId={SEARCH_ID} />);
+
+    const list = await screen.findByRole("list");
+    const link = screen.getByRole("link", { name: "Pas je besluiten aan" });
+    expect(link).toHaveAttribute("href", `/searches/${SEARCH_ID}/review`);
+    expect(list.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(link.compareDocumentPosition(screen.getByRole("button", { name: "Word-bestand downloaden" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("haalt de exportgegevens pas op als de recruiter op downloaden klikt (de backend legt die aanroep vast)", async () => {
     const counter = mockBackend(approvedAndOpen);
     const user = userEvent.setup();
@@ -102,6 +135,8 @@ describe("ExportOverview", () => {
     await clickDownload(user);
 
     expect(await screen.findByText(/Het Word-bestand met 2 kandidaten is gedownload/)).toBeInTheDocument();
+    // Klaar: de weg terug naar het overzicht.
+    expect(screen.getByRole("link", { name: "Terug naar mijn zoekopdrachten" })).toHaveAttribute("href", "/searches");
     const [blob, fileName] = downloadSpy.mock.calls[0];
     expect(blob.size).toBeGreaterThan(1000);
     expect(fileName).toMatch(/^kandidaten-inspecteur-voedselveiligheid-\d{4}-\d{2}-\d{2}\.docx$/);
@@ -149,7 +184,9 @@ describe("ExportOverview", () => {
     await user.click(await screen.findByRole("checkbox", { name: /Namen en links naar profielen meenemen/ }));
     await clickDownload(user);
 
-    expect(await screen.findByRole("note")).toHaveTextContent("1 kandidaat die niet is goedgekeurd");
+    // Er staat ook een melding dat Pieter nog open staat; deze gaat over wat de server stuurde.
+    const skipped = await screen.findByText(/1 kandidaat die niet is goedgekeurd/);
+    expect(skipped.closest("[role='note']")).not.toBeNull();
     const text = await downloadedText();
     expect(text).toContain("Lotte Voorbeeld");
     expect(text).not.toContain("Pieter Proefpersoon");
@@ -162,7 +199,8 @@ describe("ExportOverview", () => {
 
     expect(await screen.findByText(/Je hebt nog geen kandidaten goedgekeurd/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByRole("link", { name: "Terug naar kandidaten beoordelen" })).toHaveAttribute(
+    // De volgende stap als knop: eerst beoordelen.
+    expect(screen.getByRole("link", { name: "Naar kandidaten beoordelen" })).toHaveAttribute(
       "href",
       `/searches/${SEARCH_ID}/review`,
     );
@@ -260,5 +298,12 @@ describe("ExportOverview", () => {
     const text = await downloadedText();
     expect(text).toContain("Aantal kandidaten: 1.");
     expect(text).toContain("Minstens 3 jaar ervaring met inspecties: Voldaan");
+  });
+});
+
+describe("openCandidatesText", () => {
+  it("gebruikt enkelvoud bij 1 en meervoud bij meer", () => {
+    expect(openCandidatesText(1)).toBe("Nog 1 kandidaat te beoordelen. Die komt niet in het bestand.");
+    expect(openCandidatesText(7)).toBe("Nog 7 kandidaten te beoordelen. Die komen niet in het bestand.");
   });
 });
