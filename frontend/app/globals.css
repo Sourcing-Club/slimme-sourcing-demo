@@ -89,6 +89,17 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Onzichtbare plekhouder voor het menu (components/SiteHeader), alleen zolang AuthGuard de sessie controleert.
+   Daarna staat het echte menu er en is `.auth-check` weg, in dezelfde render: de kop verandert niet van hoogte. */
+.user-menu--placeholder {
+  display: none;
+  visibility: hidden;
+}
+
+.utrecht-body:has(.auth-check) .user-menu--placeholder {
+  display: flex;
+}
+
 /* Titel van de pagina met de hoofdknop ernaast. Op smalle schermen onder elkaar. */
 .page-title {
   display: flex;
