@@ -82,8 +82,10 @@ TEST_DATABASE_URL=postgresql+psycopg://sourcing:<wachtwoord>@localhost:5432/sour
 | `app/db/` | Databaseverbinding, modellen en Alembic-migraties |
 | `app/schemas/` | Wat de API in- en uitgaat (Pydantic, JSON in camelCase) |
 | `app/sources/` | De bronnen: één bestand per bron, met dezelfde interface (`base.py`) |
+| `app/ai/` | Het lokale taalmodel: client voor Ollama (`ollama.py`), de vacature-analyse met bewaking (`vacancy.py`) en de prompts met versie (`prompts/`) |
 | `app/services/` | Gedeelde limiet per dienst, HTTP-client, cache, vacature lezen en analyseren, zoekopdrachten uitvoeren, samenvoegen, export, foutenlog, status per bron en opruimen |
-| `tests/` | pytest, alleen met verzonnen gegevens; voorbeeldantwoorden van diensten in `tests/fixtures/` |
+| `tests/` | pytest, alleen met verzonnen gegevens; voorbeeldantwoorden van diensten in `tests/fixtures/`, verzonnen vacatures in `tests/fixtures/vacatures/` |
+| `scripts/` | Hulpjes voor ontwikkelaars, niet in het Docker-image. `compare_models.py` vergelijkt taalmodellen |
 
 ## Inloggen en rechten (#156)
 
@@ -115,9 +117,10 @@ Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van Joran voor 
 
 | Endpoint | Wat |
 |---|---|
-| `POST /api/v1/vacancies/analyze` | Formulier (multipart): `vacancyText` of `vacancyFile`. Geeft het zoekprofiel als voorstel (functie, eisen, opleidingsniveau, certificaten); bewaart niets |
+| `POST /api/v1/vacancies/analyses` | Formulier (multipart): `vacancyText` of `vacancyFile`. `202` met een id en meteen het voorstel van de vaste regels (functie, eisen, opleidingsniveau, certificaten). Met het taalmodel aan is `status` nog `running` |
+| `GET /api/v1/vacancies/analyses/{id}` | `202` zolang het taalmodel bezig is, daarna `200` met het voorstel; `aiGenerated` zegt of het model meewerkte (AI-label). Van een ander of na een kwartier: `404` |
 | `GET /api/v1/searches` | De eigen zoekopdrachten, nieuwste eerst |
-| `POST /api/v1/searches` | Formulier (multipart): `vacancyText` of `vacancyFile` (pdf of docx, max. 5 MB), `region` (`nl`/`eu`), `methodIds` (één of meer). `202` met `{id}`; de zoekopdracht loopt op de achtergrond. `429` boven `SEARCHES_PER_HOUR` |
+| `POST /api/v1/searches` | Formulier (multipart): `region` (`nl`/`eu`), `methodIds` (één of meer), en óf `criteria` (het gecontroleerde zoekprofiel als JSON), óf `vacancyText` of `vacancyFile` (pdf of docx, max. 5 MB). `202` met `{id}`; de zoekopdracht loopt op de achtergrond. `429` boven `SEARCHES_PER_HOUR` |
 | `GET /api/v1/searches/{id}` | Status, met per zoekmethode `methodId`, `name`, `status`, `candidateCount` en (bij een fout of waarschuwing) een Nederlandse `message`, plus het zoekprofiel (`criteria`). `202` zolang hij loopt, daarna `200` |
 | `GET /api/v1/searches/{id}/candidates` | De kandidaten die nog niet zijn afgewezen |
 | `GET /api/v1/candidates/{id}` | Eén kandidaat |
@@ -126,10 +129,14 @@ Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van Joran voor 
 - **Vacature lezen** (`services/vacancy_file.py`): geplakte tekst, of een pdf of docx van max. 5 MB, herkend aan de
   inhoud. Max. 20 pagina's en 50.000 tekens; een zip-bom, een pdf met wachtwoord of een scan zonder tekst geeft een
   nette melding (`413`, `415` of `422`, met `vacancyFile` in `invalidParams`). Een link kan nog niet (`422`).
-- **Van vacature naar zoekprofiel** (`services/vacancy.py`, regels, nog geen AI): de titel na `Functie:` of de eerste
+- **Van vacature naar zoekprofiel** (`services/vacancy.py`, vaste regels): de titel na `Functie:` of de eerste
   regel die op een titel lijkt; daaruit de functie (zonder `(36 uur)` en zonder wat na ` - ` of ` bij ` komt). De eisen
   onder kopjes als "Wat vragen wij" en "Functie-eisen", met het soort eis en of het een pré is; het opleidingsniveau
   (ook uit "Opleidingsniveau: HBO") en certificaten zoals BOA. Werkt het best bij de opbouw van Werken voor Nederland.
+  Een regel die in een pdf midden in een zin afbreekt, plakt de backend weer aan de vorige vast. Staat het taalmodel
+  aan, dan verbetert dat het voorstel (zie "Taalmodel" hieronder).
+- **Gecontroleerd profiel:** de recruiter controleert het voorstel op scherm 3 en stuurt het mee als `criteria`. De
+  backend controleert het opnieuw (vorm, lengtes) en haalt er contactgegevens en dubbele titels uit.
 - **Per bron** (`options_for_vacancy()`): LinkedIn X-ray zoekt op de functie (en andere namen ervoor, OF); eisen
   maken een X-ray-zoekopdracht te smal. Exa krijgt ook het niveau en de certificaten, bijv. "Inspecteur natuur die
   werkt in Nederland, met hbo-niveau en BOA".
@@ -155,6 +162,45 @@ Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van Joran voor 
   officer een termijn geeft, #165). Zoekopdrachten die liepen tijdens een herstart, staan na het opstarten op `failed`.
   Staat een zoekopdracht na 30 minuten nog op `running` (bijv. de database was weg toen hij klaar was), dan zet het
   opruimen hem op `failed`.
+
+## Taalmodel: vacature analyseren (#167)
+
+Een lokaal taalmodel via Ollama verbetert het voorstel van de vaste regels: een nettere functietitel, andere namen voor
+de functie (ook de Engelse, voor zoeken in de EU) en eisen uit een vacature zonder vaste opbouw. Het model draait op
+de eigen computer; er gaat niets naar een externe AI-dienst (AGENTS.md §3). Het staat standaard uit.
+
+```bash
+docker compose --profile ai up -d                          # start ook Ollama
+docker compose exec ollama ollama pull ministral-3:3b       # één keer het model downloaden (± 3 GB)
+```
+
+Zet daarna in `.env`: `AI_ENABLED=true` en `OLLAMA_MODEL=ministral-3:3b` (het voorbeeld; de keuze staat in
+`docs/referentie/modelkeuze-taalmodel.md`), en herstart de backend.
+
+| Instelling | Standaard | Wat |
+|---|---|---|
+| `AI_ENABLED` | `false` | Het taalmodel gebruiken |
+| `OLLAMA_URL` | – | Adres van Ollama (Docker Compose: `http://ollama:11434`) |
+| `OLLAMA_MODEL` | – | Het model, bijv. `ministral-3:3b` |
+| `AI_TIMEOUT_SECONDS` | `180` | Zo lang mag het model over één vacature doen (zonder videokaart ruim een minuut) |
+
+- **Lange taak:** een analyse geeft `202` en loopt op de achtergrond (`services/vacancy_analyses.py`). Alleen in het
+  geheugen, max. een kwartier, alleen voor de eigen gebruiker. Het model doet één vacature tegelijk; per gebruiker
+  lopen er max. twee (daarboven `429`).
+- **Invoer** (`app/ai/vacancy.py`): naar het model gaan alleen de titel, de inleiding, de taken en de eisen. Delen over
+  contact, sollicitatie, organisatie en arbeidsvoorwaarden vallen weg; e-mailadressen, telefoonnummers en links ook.
+- **Prompt-injectie** (OWASP LLM01): de vacature staat tussen `<vacancy>`-tekens, de prompt zegt dat opdrachten erin
+  genegeerd worden, en het antwoord moet JSON zijn volgens een vast schema. Een functietitel moet bovenaan de
+  vacature staan en een eis of certificaat bij de eisen; anders valt hij af.
+- **Terugval:** mislukt het (model weg, te traag, geen geldig antwoord), dan blijft het voorstel van de regels staan,
+  met een melding voor de recruiter. De reden staat in het foutenlog van scherm 8.
+- **Prompt met versie:** `app/ai/prompts/vacancy_profile_v1.md`. Een nieuwe prompt = een nieuw bestand. Model en
+  promptversie staan in de log en in het antwoord (`modelVersion`).
+- **Log:** model, duur, aantallen tokens en eisen. Nooit tekst uit de vacature of uit het antwoord van het model.
+- **Status:** met het taalmodel aan heeft `GET /api/v1/health` de check `ai-model` (draait Ollama en is het model
+  gedownload; kost geen rekentijd, 30 seconden onthouden).
+- **Modellen vergelijken:** `python -m scripts.compare_models --models <model> <model>` meet op zes verzonnen vacatures
+  (`tests/fixtures/vacatures/`) of functie, niveau en eisen kloppen, en hoe lang het duurt.
 
 ## Export (scherm 7, #163)
 
