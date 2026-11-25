@@ -85,6 +85,8 @@ async def start_search(
     vacancy: VacancyProfile,
     region: str,
     plans: list[SourcePlan],
+    *,
+    profile_source: str = "rules",
 ) -> models.Search:
     """Slaat de zoekopdracht op (status 'running', per bron ook) met het zoekprofiel, en start hem op de achtergrond."""
     now = datetime.now(UTC)
@@ -112,6 +114,8 @@ async def start_search(
                 "userId": str(user.id),
                 "region": region,
                 "methodIds": [plan.source.id for plan in plans],
+                # 'checked' = door de recruiter gecontroleerd op scherm 3; 'rules' = vaste regels.
+                "profileSource": profile_source,
             }
         },
     )

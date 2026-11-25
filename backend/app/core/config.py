@@ -68,6 +68,15 @@ class Settings(BaseSettings):
     # Zoveel zoekopdrachten mag één gebruiker per uur starten. Met Exa aan kost elke zoekopdracht tegoed.
     searches_per_hour: int = Field(default=20, ge=1, le=500)
 
+    # Taalmodel (lokaal, via Ollama; #167). Staat uit: het zoekprofiel komt dan uit vaste regels
+    # (services/vacancy.py). Het model draait op de eigen computer; er gaat niets naar een externe AI-dienst.
+    ai_enabled: bool = False
+    ollama_url: str | None = None
+    # Bijv. 'ministral-3:3b'. Zie docs/referentie/modelkeuze-taalmodel.md.
+    ollama_model: str | None = None
+    # Zo lang mag het model over één vacature doen. Zonder videokaart kan dat ruim een minuut zijn.
+    ai_timeout_seconds: int = Field(default=180, ge=10, le=600)
+
     # Bewaartermijnen (AOE §5.2; nog af te stemmen met de privacy officer, #165). Een afgewezen kandidaat wordt
     # direct verwijderd; de rest ruimt de backend elk uur op.
     retention_search_days: int = Field(default=30, ge=1, le=30)
