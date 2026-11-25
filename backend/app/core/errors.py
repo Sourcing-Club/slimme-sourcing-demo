@@ -163,11 +163,16 @@ async def _handle_validation_error(_: Request, exc: RequestValidationError) -> J
     return problem_response(422, detail=f"Controleer: {names}.", invalid_params=invalid)
 
 
+def reason_for(error_type: str) -> str:
+    """Waarom een veld niet klopt, in gewone taal (voor `invalidParams`)."""
+    return _REASONS.get(error_type, "ongeldige waarde")
+
+
 def _invalid_param(error: dict[str, Any]) -> InvalidParam:
     loc, error_type = error["loc"], error["type"]
     # ('body', 'maxResults') -> 'maxResults'. Het eerste deel zegt alleen waar het veld stond (body, query, path).
     name = "verzoek" if error_type == "json_invalid" or len(loc) <= 1 else ".".join(str(part) for part in loc[1:])
-    return InvalidParam(name=name, reason=_REASONS.get(error_type, "ongeldige waarde"))
+    return InvalidParam(name=name, reason=reason_for(error_type))
 
 
 def register_exception_handlers(app: FastAPI) -> None:

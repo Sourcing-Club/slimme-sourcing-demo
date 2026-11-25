@@ -394,8 +394,8 @@ De goedgekeurde kandidaten van één zoekopdracht, als JSON. De browser maakt er
 **Gebouwd volgens dit document:** endpoint 1–5 en 7, plus voor Joran `GET /searches/{id}` (202 zolang hij loopt),
 `GET /searches/{id}/candidates`, `GET /candidates/{id}` en `PATCH /candidates/{id}`. Details in `backend/README.md`.
 
-- `POST /searches`: voorlopig alleen `vacancyText`. Met `vacancyUrl` of `vacancyFile` geeft de backend `422` met de
-  uitleg "Plak voorlopig de tekst van de vacature". De functietitel komt uit de eerste regel van de vacature.
+- `POST /searches`: `vacancyText` of `vacancyFile` (sinds 13-11-2026, zie onderaan). Met `vacancyUrl` geeft de backend
+  nog `422` met uitleg.
 - `SearchSummary` heeft ook `region`. In `sources` van een zoekopdracht en van een kandidaat staat het id uit
   `GET /search-methods` (bijv. `linkedin-xray`) in het veld `methodId`, zoals hieronder bij "Afstemming" geadviseerd.
 - Een kandidaat heeft ook `location` en `details` (label en waarde, bijv. "Opleiding").
@@ -450,3 +450,72 @@ De goedgekeurde kandidaten van één zoekopdracht, als JSON. De browser maakt er
   naam van de zoekmethode. Zonder melding ontbreekt `message` (in de frontend optioneel).
 - `POST /searches` geeft `429` (met `Retry-After`) boven `SEARCHES_PER_HOUR` zoekopdrachten per gebruiker per uur
   (standaard 20), en `413` als het verzoek groter is dan 6 MB.
+
+**Zoeken op een hele vacature, stap 1 (13-11-2026):**
+
+- `POST /searches` leest nu ook `vacancyFile`: pdf of docx, max. 5 MB, herkend aan de inhoud. Een ander soort bestand
+  geeft `415`, een te groot bestand `413`, een kapot bestand, een pdf met wachtwoord of een scan zonder tekst `422`;
+  steeds met `{ "name": "vacancyFile", "reason": "…" }` in `invalidParams`. `vacancyUrl` geeft nog `422`.
+- De backend haalt met regels (nog zonder AI) een zoekprofiel uit de vacature: de functie, de eisen (met soort en of
+  het een pré is), het opleidingsniveau en certificaten zoals BOA. Elke bron zoekt daarop.
+- ~~`POST /vacancies/analyze`~~ geeft dat profiel als voorstel. **Vervangen in stap 2** door
+  `POST /vacancies/analyses` (zie hieronder); het profiel zelf heeft dezelfde vorm.
+
+```json
+{
+  "vacancyTitle": "Inspecteur natuur (36 uur) - Provincie Voorbeeld",
+  "jobTitle": "Inspecteur natuur",
+  "alternativeTitles": [],
+  "keywords": ["BOA"],
+  "requirements": [{ "label": "Je hebt een hbo-opleiding Bos- en natuurbeheer.", "kind": "education", "mustHave": true }],
+  "educationLevel": "hbo",
+  "aiGenerated": false
+}
+```
+
+- `kind` is `education`, `experience`, `certification`, `skill` of `other`. `aiGenerated` wordt `true` als straks een
+  taalmodel het voorstel maakt (dan een AI-label op scherm 3).
+- `GET /searches/{id}` heeft extra het veld `criteria`: het profiel waarop is gezocht (zelfde vorm, zonder
+  `aiGenerated`), of `null` bij oudere zoekopdrachten.
+- **Voor Levi (stap 3):** als scherm 3 de eisen laat controleren, stuurt de frontend het gecontroleerde profiel mee
+  met `POST /searches`. Hoe precies (JSON of formuliervelden) spreken we af als die stap begint.
+
+**Zoeken op een hele vacature, stap 2: het taalmodel (17-11-2026).** Voor Levi, scherm 3:
+
+1. **Analyseren:** `POST /vacancies/analyses` (multipart: `vacancyText` of `vacancyFile`). Antwoord `202`, meteen met
+   het voorstel van de vaste regels. Staat het taalmodel aan, dan is `status` nog `"running"`.
+
+```json
+{
+  "id": "8d3c…",
+  "status": "running",
+  "profile": {
+    "vacancyTitle": "Inspecteur natuur (36 uur) - Provincie Voorbeeld",
+    "jobTitle": "Inspecteur natuur",
+    "alternativeTitles": [],
+    "keywords": ["BOA"],
+    "requirements": [{ "label": "Je hebt een hbo-opleiding Bos- en natuurbeheer.", "kind": "education", "mustHave": true }],
+    "educationLevel": "hbo"
+  },
+  "aiGenerated": false,
+  "modelVersion": null,
+  "message": null
+}
+```
+
+2. **Pollen:** `GET /vacancies/analyses/{id}` geeft `202` zolang het model bezig is, daarna `200` met `status: "done"`.
+   Met een laptop zonder videokaart duurt dat ruim een minuut. Het voorlopige voorstel kan de recruiter al zien.
+   - `aiGenerated: true`: het taalmodel werkte mee. **Dan hoort er een AI-label bij** (AGENTS.md §3).
+   - `modelVersion`: model en promptversie, bijv. `"ministral-3:3b · vacancy_profile_v1"`.
+   - `message`: korte uitleg voor de recruiter, bijv. dat het model nu geen voorstel kon maken (dan blijft het voorstel
+     van de regels staan).
+   - `404` voor een analyse van een ander, of na een kwartier (alleen in het geheugen; de vacature wordt niet bewaard).
+   - `429` als dezelfde recruiter al twee analyses heeft lopen.
+3. **Controleren en zoeken:** de recruiter past het profiel aan en de frontend stuurt het mee met `POST /searches` als
+   formulierveld `criteria` (JSON, de vorm van `profile`), naast `region` en `methodIds`. De vacature zelf stuur je dan
+   niet mee: `criteria` én een vacature geeft `422`. Een fout in het profiel geeft `422` met bijv.
+   `{ "name": "criteria.jobTitle", "reason": "te kort" }` in `invalidParams`. Zonder `criteria` werkt het zoals in
+   stap 1 (de backend gebruikt de vaste regels).
+
+- LinkedIn X-ray zoekt ook op `alternativeTitles` (OF). Zo vindt hij ook profielen met de Engelse functietitel.
+- Met het taalmodel aan heeft `GET /health` (`/api/v1/health`) ook de check `ai-model`. Uit: geen check, zoals nu.

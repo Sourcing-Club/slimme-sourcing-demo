@@ -101,3 +101,5 @@ def configure_logging(level: str) -> None:
     # HTTP-clients loggen elke URL met querystring op INFO. Daar kunnen zoektermen of gebruikersnamen in staan.
     for name in ("httpx", "httpx2", "httpcore", "httpcore2"):
         logging.getLogger(name).setLevel(logging.WARNING)
+    # pypdf meldt elke kleine fout in een pdf; de backend geeft zelf een nette melding als lezen niet lukt.
+    logging.getLogger("pypdf").setLevel(logging.ERROR)

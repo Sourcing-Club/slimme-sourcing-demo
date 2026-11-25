@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings
 from app.core.text import minutes_text
 from app.db import models
+from app.schemas.vacancies import VacancyProfile
 from app.services.cache import SourceCache
 from app.services.error_log import ErrorLog
 from app.services.merge import MergedProfile, country_of, merge_results
@@ -81,16 +82,19 @@ async def start_search(
     runtime: SearchRuntime,
     db: AsyncSession,
     user: models.User,
-    vacancy_title: str,
+    vacancy: VacancyProfile,
     region: str,
     plans: list[SourcePlan],
+    *,
+    profile_source: str = "rules",
 ) -> models.Search:
-    """Slaat de zoekopdracht op (status 'running', per bron ook) en start hem op de achtergrond."""
+    """Slaat de zoekopdracht op (status 'running', per bron ook) met het zoekprofiel, en start hem op de achtergrond."""
     now = datetime.now(UTC)
     search = models.Search(
         id=uuid.uuid4(),
         user_id=user.id,
-        vacancy_title=vacancy_title,
+        vacancy_title=vacancy.vacancy_title,
+        criteria=vacancy.model_dump(mode="json"),
         region=region,
         status="running",
         candidate_count=0,
@@ -110,6 +114,8 @@ async def start_search(
                 "userId": str(user.id),
                 "region": region,
                 "methodIds": [plan.source.id for plan in plans],
+                # 'checked' = door de recruiter gecontroleerd op scherm 3; 'rules' = vaste regels.
+                "profileSource": profile_source,
             }
         },
     )

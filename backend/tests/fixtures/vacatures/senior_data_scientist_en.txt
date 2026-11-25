@@ -1,0 +1,21 @@
+Senior Data Scientist
+Example Authority (fictitious) - Utrecht
+
+About the role
+You build models that help inspectors decide where to look first. This vacancy is fictitious and only used for tests.
+
+Responsibilities
+- Develop and maintain risk models in Python.
+- Explain your results to colleagues without a technical background.
+
+Requirements
+- A master's degree in statistics, econometrics, data science or a similar field.
+- At least five years of experience with machine learning in production.
+- Excellent command of Python and SQL.
+- Fluent in English; Dutch is a plus.
+
+What we offer
+- 36 hours a week and a hybrid way of working.
+
+Contact
+Questions? Call Example Person on +31 6 12345678.

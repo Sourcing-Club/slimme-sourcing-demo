@@ -5,26 +5,30 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import File, Form, Request, Response, UploadFile
+from fastapi import Form, Request, Response
+from pydantic import ValidationError
 from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, DbSession
 from app.api.routing import api_router
-from app.core.errors import AppError, InvalidParam
+from app.api.v1.vacancies import VacancyFileField, VacancyText, VacancyUrl, has_vacancy, read_vacancy
+from app.core.errors import AppError, InvalidParam, reason_for
 from app.core.text import minutes_text
 from app.db import models
 from app.schemas.candidates import Candidate
 from app.schemas.searches import CreatedSearch, Region, Search, SearchSummary, SourceProgress
+from app.schemas.vacancies import VacancyProfile
 from app.services.candidates import load_candidates, to_schema
 from app.services.searches import SearchRuntime, SourcePlan, start_search
-from app.services.vacancy import search_term, vacancy_title
+from app.services.vacancy import VacancyTextError, sanitize_profile
 from app.sources import ALL_SOURCES, enabled_sources
+from app.sources.base import Source
 
 logger = logging.getLogger(__name__)
 
 router = api_router("/searches", tag="zoekopdrachten")
 
-ONLY_TEXT_FOR_NOW = "Plak voorlopig de tekst van de vacature. Een link of bestand kan de backend nog niet lezen."
+CRITERIA_OR_VACANCY = "Stuur het gecontroleerde zoekprofiel (criteria) of de vacature, niet allebei."
 
 
 async def own_search(db: DbSession, search_id: UUID, user: models.User) -> models.Search:
@@ -53,30 +57,55 @@ async def create_search(
     db: DbSession,
     region: Annotated[Region, Form()],
     method_ids: Annotated[list[str], Form(alias="methodIds")],
-    vacancy_text: Annotated[str | None, Form(alias="vacancyText", max_length=50_000)] = None,
-    vacancy_url: Annotated[str | None, Form(alias="vacancyUrl", max_length=2000)] = None,
-    vacancy_file: Annotated[UploadFile | None, File(alias="vacancyFile")] = None,
+    vacancy_text: VacancyText = None,
+    vacancy_url: VacancyUrl = None,
+    vacancy_file: VacancyFileField = None,
+    criteria: Annotated[str | None, Form(max_length=30_000)] = None,
 ) -> CreatedSearch:
     """Start een zoekopdracht (scherm 3): 202 met het id. De zoekopdracht loopt daarna op de achtergrond.
 
-    Precies één van `vacancyText`, `vacancyUrl` en `vacancyFile`; voorlopig kan de backend alleen tekst lezen.
-    De functietitel uit de eerste regel van de vacature wordt de zoekterm voor elke gekozen methode.
-    """
-    given = [value for value in (vacancy_text, vacancy_url, vacancy_file) if value not in (None, "")]
-    if len(given) != 1:
-        raise AppError(422, detail="Vul precies één van deze in: de tekst, een link of een bestand van de vacature.")
-    if vacancy_text is None or not vacancy_text.strip():
-        raise AppError(422, detail=ONLY_TEXT_FOR_NOW)
-    title = vacancy_title(vacancy_text)
-    term = search_term(title)
-    if len(term) < 2:
-        raise AppError(422, detail="Zet de functietitel op de eerste regel van de vacature.")
+    Twee manieren:
+    - `criteria`: het zoekprofiel dat de recruiter heeft gecontroleerd (JSON, de vorm van `profile` uit
+      POST /vacancies/analyses). De vacature zelf stuur je dan niet mee.
+    - of precies één van `vacancyText` en `vacancyFile` (pdf of docx, max. 5 MB). De backend haalt het zoekprofiel
+      er dan met vaste regels uit. Een link (`vacancyUrl`) kan nog niet.
 
-    plans = _plans(request, method_ids, term, region)
+    Elke gekozen methode zoekt op het profiel. Het staat daarna bij de zoekopdracht (`criteria` in
+    GET /searches/{id}).
+    """
+    sources = _chosen_sources(request, method_ids)
     runtime: SearchRuntime = request.app.state.search_runtime
     await _check_search_limit(db, user, runtime.settings.searches_per_hour)
-    search = await start_search(runtime, db, user, title, region, plans)
+    if criteria:
+        if has_vacancy(vacancy_text, vacancy_url, vacancy_file):
+            raise AppError(422, detail=CRITERIA_OR_VACANCY)
+        vacancy = _checked_profile(criteria)
+    else:
+        _, vacancy = await read_vacancy(vacancy_text, vacancy_url, vacancy_file)
+    plans = [SourcePlan(source=source, options=source.options_for_vacancy(vacancy, region)) for source in sources]
+    search = await start_search(
+        runtime, db, user, vacancy, region, plans, profile_source="checked" if criteria else "rules"
+    )
     return CreatedSearch(id=search.id)
+
+
+def _checked_profile(raw: str) -> VacancyProfile:
+    """Het zoekprofiel dat scherm 3 meestuurt. Het komt van buiten: dus opnieuw controleren en opschonen."""
+    try:
+        return sanitize_profile(VacancyProfile.model_validate_json(raw))
+    except ValidationError as exc:
+        invalid = [
+            InvalidParam(name=".".join(["criteria", *map(str, error["loc"])]), reason=reason_for(error["type"]))
+            for error in exc.errors()
+        ]
+        names = ", ".join(dict.fromkeys(param.name for param in invalid))
+        raise AppError(
+            422, detail=f"Het zoekprofiel klopt niet. Controleer: {names}.", invalid_params=invalid
+        ) from None
+    except VacancyTextError as exc:
+        raise AppError(
+            422, detail=str(exc), invalid_params=[InvalidParam(name="criteria.jobTitle", reason="te kort")]
+        ) from None
 
 
 async def _check_search_limit(db: DbSession, user: models.User, per_hour: int) -> None:
@@ -105,11 +134,11 @@ async def _check_search_limit(db: DbSession, user: models.User, per_hour: int) -
     )
 
 
-def _plans(request: Request, method_ids: list[str], term: str, region: str) -> list[SourcePlan]:
-    """Per gekozen zoekmethode de opties. Onbekend of niet beschikbaar: 422 met de naam van het veld."""
+def _chosen_sources(request: Request, method_ids: list[str]) -> list[Source]:
+    """De gekozen zoekmethoden. Onbekend of niet beschikbaar: 422 met de naam van het veld."""
     settings = request.app.state.settings
     sources = {source.id: source for source in enabled_sources(settings)}
-    plans: list[SourcePlan] = []
+    chosen: list[Source] = []
     for method_id in dict.fromkeys(method_ids):
         source = sources.get(method_id)
         if source is None:
@@ -124,14 +153,14 @@ def _plans(request: Request, method_ids: list[str], term: str, region: str) -> l
                 detail=f"{source.name} kan nu niet zoeken. {reason}",
                 invalid_params=[InvalidParam(name="methodIds", reason="zoekmethode nu niet beschikbaar")],
             )
-        plans.append(SourcePlan(source=source, options=source.options_for_vacancy(term, region)))
-    if not plans:
+        chosen.append(source)
+    if not chosen:
         raise AppError(
             422,
             detail="Kies minstens één zoekmethode.",
             invalid_params=[InvalidParam(name="methodIds", reason="verplicht")],
         )
-    return plans
+    return chosen
 
 
 @router.get(
@@ -163,6 +192,7 @@ async def get_search(search_id: UUID, response: Response, user: CurrentUser, db:
             )
             for row in sources
         ],
+        criteria=VacancyProfile.model_validate(search.criteria) if search.criteria else None,
     )
 
 
