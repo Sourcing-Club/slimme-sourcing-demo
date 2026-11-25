@@ -12,12 +12,9 @@ import type {
 } from "@/api/types";
 
 // ⚠️ Alleen VERZONNEN gegevens (AGENTS.md §3, testplan #152).
-//
-// ⚠️ TIJDELIJK voor `npm run dev:mock`: als de backend er is, komen deze testaccounts in de seeder
-// van de backend (gehasht in PostgreSQL, Issam). Voor Vitest blijven ze hier staan.
-// Zie "Tijdelijk: weg als de backend er is" in frontend/README.md.
 
-// Testaccounts voor de nep-backend (#156).
+// Testaccounts voor de nep-backend (#156). De echte backend maakt dezelfde e-mailadressen aan met
+// `python -m app.cli seed-test-users` (wachtwoord uit SEED_PASSWORD in .env); dit wachtwoord geldt alleen hier.
 export const TEST_PASSWORD = "test-wachtwoord";
 
 export const testUsers: User[] = [
@@ -46,7 +43,7 @@ export const testSearches: SearchSummary[] = [
 
 // Voortgang per zoekmethode voor scherm 4 (#159), per zoekopdracht uit `testSearches`. De `methodId`s zijn die van
 // `testSearchMethods`. Het aantal kandidaten van een zoekopdracht die klaar is telt de nep-backend zelf (mocks/handlers.ts).
-// zoek-002 is bezig: de nep-backend zet die bij elke poll een stap verder (zie `runningSearchSteps`).
+// zoek-002 is bezig: de nep-backend zet die bij elke keer ophalen een stap verder (zie `runningSearchSteps`).
 export const testSearchSources: Record<string, SourceProgress[]> = {
   "zoek-001": [
     { methodId: "orcid", name: "ORCID", status: "done", candidateCount: 0 },
@@ -58,7 +55,7 @@ export const testSearchSources: Record<string, SourceProgress[]> = {
   ],
 };
 
-/** De stappen van een zoekopdracht die bezig is: poll 1, poll 2 en vanaf poll 3 klaar (met één bron die uitviel). */
+/** De stappen van een zoekopdracht die bezig is: de 1e en 2e keer ophalen bezig, vanaf de 3e keer klaar (met één bron die uitviel). */
 export const runningSearchSteps: { status: SearchSummary["status"]; sources: SourceProgress[] }[] = [
   {
     status: "running",
@@ -312,7 +309,8 @@ export const testCandidates: Candidate[] = [
     mailDraft: mailDraftFor("ORCID-profiel"),
   },
   {
-    // Zoals de zoekbackend een kandidaat stuurt zolang de AI-dienst er niet is (plan Issam, besluit 1): AI-velden leeg.
+    // Zonder AI-velden, zoals de echte backend nu stuurt (plan Issam, besluit 1).
+    // Die stuurt `requirements: []` in plaats van `null`; het scherm toont beide hetzelfde.
     ...candidateBase,
     id: "kand-zonder-ai",
     name: "Noor Neppers",

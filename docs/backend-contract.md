@@ -2,11 +2,12 @@
 
 **Voor:** Issam (backend) · **Van:** Levi (frontend) · **Stand:** 04-11-2026, branch `scherm/beheer` (bevat ook scherm 2 en 3)
 
-De frontend werkt nu met een nep-backend (MSW). Alles in dit document is dus een **aanname** tot de backend er is.
-Bouw je een endpoint zoals hieronder, dan werkt de frontend zonder aanpassingen. Wil je iets anders? Prima, laat het
-weten: dan passen we eerst dit document aan en daarna de code.
+De backend is gebouwd volgens dit document; wat anders ging staat onderaan bij
+[Antwoord van de backend](#antwoord-van-de-backend-issam-10-11-2026). De exacte vorm staat in de OpenAPI-spec van de
+backend (`/docs`); hier staat waarom een endpoint zo is en wat de backend moet bijhouden. Wil iemand iets veranderen?
+Pas dan in dezelfde PR dit document, de backend, `frontend/api/types.ts` en de nep-backend in `frontend/mocks/` aan.
 
-## Bericht voor Issam (om door te sturen)
+## Bericht voor Issam (04-11-2026, beantwoord onderaan)
 
 > Hoi Issam, de frontend van scherm 1, 2, 3 en 8 is klaar tegen een nep-backend. In `docs/backend-contract.md` staan
 > alle endpoints die de frontend aanroept, met voorbeeld-JSON en foutcodes. Nieuw voor jou zijn vooral:
@@ -225,7 +226,7 @@ Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laa
 
 ## Endpoints van scherm 4 t/m 7 (Joran)
 
-**Van:** Joran · **Stand:** 10-11-2026. Ook dit is een **aanname** tot de backend er is. Elk scherm zet hier zijn endpoints bij.
+**Van:** Joran · **Stand:** 10-11-2026. Gebouwd door de backend (zie het antwoord onderaan). Elk scherm zet hier zijn endpoints bij.
 
 | # | Endpoint | Scherm | Wie mag het |
 |---|---|---|---|
@@ -371,13 +372,15 @@ De goedgekeurde kandidaten van één zoekopdracht, als JSON. De browser maakt er
 | Scherm 7 (Joran, #163) | `GET /searches/{id}/export` | Bij deze aanroep legt de backend endpoint 10 vast. De frontend roept het alleen aan bij de klik op downloaden (endpoint 15) |
 | `docs/ai-workflow/01-projectcontext.md` §5 | Korte lijst met endpoints | Verwijst naar dit document voor de details |
 
-## Van nep-backend naar echte backend
+## Van nep-backend naar echte backend (klaar, 11-11-2026)
 
-1. Issam bouwt de endpoints volgens dit document en zet ze in de OpenAPI-spec (`/docs`, #164).
-2. Frontend: types genereren uit de spec (`openapi-typescript`) en `frontend/api/types.ts` weggooien.
-3. Starten met `npm run dev` (zonder `:mock`). `frontend/proxy.ts` stuurt `/api/v1` door naar de backend op `http://localhost:8000`.
-4. De nep-backend in `frontend/mocks/` blijft voor de tests, maar moet blijven kloppen met de spec.
-5. `dev:mock` en wat erbij hoort weghalen: zie "Tijdelijk: weg als de backend er is" in `frontend/README.md`.
+1. De backend levert alle endpoints hierboven (OpenAPI-spec op `/docs`, #164).
+2. `frontend/api/types.ts` blijft met de hand bijgehouden en volgt `backend/app/schemas` (besluit Levi, 11-11-2026).
+   Genereren met `openapi-typescript` is niet nodig: de vormen kloppen. `modelVersion` is nu `string | null`, zoals
+   Issam vroeg.
+3. `npm run dev` praat met de echte backend: `frontend/proxy.ts` stuurt `/api/v1` door naar `http://localhost:8000`.
+4. De nep-backend in `frontend/mocks/` blijft voor Vitest, de e2e-tests en `npm run dev:mock`, en moet blijven kloppen
+   met de backend. Of ze echt op elkaar aansluiten, testen de integratietests (`frontend/tests/integration/`).
 
 ## Open vragen
 

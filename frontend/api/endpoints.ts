@@ -17,11 +17,10 @@ import type {
 } from "./types";
 
 // Eén functie per endpoint (01-projectcontext.md §5). Alleen wat een scherm al gebruikt.
-// Een nieuw scherm zet zijn eigen endpoints hier, met de routes uit de OpenAPI-spec van de backend (#164).
-// ⚠️ Tot die spec er is: elk endpoint hieronder staat met voorbeeld in docs/backend-contract.md (voor Issam).
+// Routes zoals de backend ze levert (OpenAPI-spec op /docs van de backend); uitleg en voorbeelden per endpoint in
+// docs/backend-contract.md. Een nieuw endpoint krijgt hier een functie en een handler in mocks/handlers.ts.
 
 // Inloggen (#156). De backend zet de sessie in een HTTPOnly-cookie; de frontend ziet die cookie nooit.
-// routes afgesproken in #156,
 
 export function login(credentials: LoginRequest) {
   return apiFetch<User>("/auth/login", { method: "POST", body: credentials });
@@ -36,14 +35,14 @@ export function getCurrentUser(signal?: AbortSignal) {
   return apiFetch<User>("/auth/me", { signal });
 }
 
-// Overzicht zoekopdrachten (#157). ⚠️ AANNAME: vorm van het antwoord nog afstemmen met Issam (#164).
+// Overzicht zoekopdrachten (#157).
 
 /** De eigen zoekopdrachten van de ingelogde gebruiker. De backend filtert op gebruiker, niet de frontend. */
 export function getSearches(signal?: AbortSignal) {
   return apiFetch<SearchSummary[]>("/searches", { signal });
 }
 
-// Nieuwe zoekopdracht (#158). ⚠️ AANNAME: routes en veldnamen nog afstemmen met Issam (#164).
+// Nieuwe zoekopdracht (#158). De backend leest voorlopig alleen `vacancyText`; een link of bestand geeft 422.
 
 /** Welke zoekmethoden de backend nu heeft (bijv. ORCID, GitHub, een AI-zoekmethode), met hun status. Ook voor scherm 8. */
 export function getSearchMethods(signal?: AbortSignal) {
@@ -66,7 +65,7 @@ export function createSearch(request: NewSearchRequest) {
   return apiFetch<CreatedSearch>("/searches", { method: "POST", body: toSearchFormData(request) });
 }
 
-// Beheer (#162), alleen voor de rol beheerder. ⚠️ AANNAME: routes en vorm afstemmen met Issam (#173).
+// Beheer (#162), alleen voor de rol beheerder (de backend geeft anders 403).
 // GET /health gaat hier via /api/v1, zodat het dezelfde weg naar de backend gaat als de rest.
 
 /** Status van de API, de database en het AI-model. De zoekmethoden komen uit getSearchMethods. */
@@ -89,8 +88,7 @@ export function getExportLog(signal?: AbortSignal) {
   return apiFetch<ExportLogEntry[]>("/admin/exports", { signal });
 }
 
-// Scherm 4 t/m 7 (Joran: #159, #160, #161, #163). ⚠️ AANNAME: routes en vorm afstemmen met Issam (#164).
-// De routes komen uit 01-projectcontext.md §5 en het plan van de zoekbackend (docs/plannen/issam-zoekbackend.md §2).
+// Scherm 4 t/m 7 (Joran: #159, #160, #161, #163).
 
 /** Status van één zoekopdracht, met de voortgang per zoekmethode. Scherm 4 pollt dit zolang de status "running" is. */
 export function getSearch(searchId: string, signal?: AbortSignal) {
