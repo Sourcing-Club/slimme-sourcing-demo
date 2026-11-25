@@ -14,6 +14,7 @@ import httpx2
 from fastapi import FastAPI
 
 from app import __version__
+from app.ai.ollama import OllamaClient
 from app.api import health, v1
 from app.core.body_limit import BodySizeLimitMiddleware
 from app.core.config import Settings, get_settings
@@ -30,6 +31,7 @@ from app.services.rate_limit import RateLimiters
 from app.services.retention import retention_loop
 from app.services.searches import SearchJobs, SearchRuntime, recover_interrupted
 from app.services.source_health import SourceHealth
+from app.services.vacancy_analyses import VacancyAnalyses
 from app.sources import unknown_source_ids
 from app.sources.base import SearchContext
 
@@ -48,6 +50,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             jobs=SearchJobs(),
             error_log=state.error_log,
         )
+        # Het lokale taalmodel (staat uit tot AI_ENABLED=true) en de analyses van vacatures die nog lopen.
+        state.ai = OllamaClient(state.settings, http, state.rate_limiters.get("ollama"))
+        state.vacancy_analyses = VacancyAnalyses()
         try:
             await recover_interrupted(state.session_factory)
         except Exception as exc:  # database (nog) niet bereikbaar: de backend start toch, /health meldt het
@@ -63,6 +68,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             with suppress(asyncio.CancelledError):
                 await retention
             await state.search_runtime.jobs.stop()
+            await state.vacancy_analyses.stop()
     # Bij afsluiten de databaseverbindingen netjes sluiten.
     await state.db_engine.dispose()
 
@@ -80,6 +86,12 @@ def create_app(
         logger.warning(
             "Onbekende bron in ENABLED_SOURCES",
             extra={"fields": {"event": "config.unknown_source", "source": source_id}},
+        )
+
+    if settings.ai_enabled and not (settings.ollama_url and settings.ollama_model):
+        logger.warning(
+            "Het taalmodel staat aan, maar OLLAMA_URL of OLLAMA_MODEL ontbreekt",
+            extra={"fields": {"event": "config.ai_not_configured"}},
         )
 
     app = FastAPI(

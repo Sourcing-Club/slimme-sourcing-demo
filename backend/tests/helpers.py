@@ -1,5 +1,6 @@
 """Hulpjes voor tests van bronnen: nep-tijd, voorbeeldantwoorden en een context met een nep-netwerk."""
 
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -10,6 +11,7 @@ from typing import Any
 
 import httpx2
 
+from app.ai.ollama import OllamaClient
 from app.core.config import Settings
 from app.db import models
 from app.services.rate_limit import RateLimiters
@@ -70,3 +72,143 @@ def fake_user(role: str = "recruiter") -> models.User:
         is_active=True,
         created_at=datetime(2026, 11, 10, tzinfo=UTC),
     )
+
+
+def make_pdf(pages: list[list[str]]) -> bytes:
+    """Een kleine, geldige pdf met tekst (Helvetica), per pagina een lijst regels. Zo testen we het lezen zonder
+    echte bestanden in de repo."""
+
+    def escape(line: str) -> str:
+        return line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    bodies: dict[int, bytes] = {
+        1: b"<< /Type /Catalog /Pages 2 0 R >>",
+        3: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    }
+    kids = []
+    for index, lines in enumerate(pages):
+        page, content = 4 + 2 * index, 5 + 2 * index
+        kids.append(f"{page} 0 R")
+        text = " ".join(f"({escape(line)}) Tj T*" for line in lines)
+        stream = f"BT /F1 11 Tf 14 TL 72 770 Td {text} ET".encode("cp1252")
+        bodies[page] = (
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> "
+            f"/Contents {content} 0 R >>"
+        ).encode()
+        bodies[content] = b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream"
+    bodies[2] = f"<< /Type /Pages /Kids [{' '.join(kids)}] /Count {len(kids)} >>".encode()
+
+    out = bytearray(b"%PDF-1.4\n")
+    offsets: dict[int, int] = {}
+    for number in sorted(bodies):
+        offsets[number] = len(out)
+        out += b"%d 0 obj\n" % number + bodies[number] + b"\nendobj\n"
+    xref, size = len(out), max(bodies) + 1
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % size
+    for number in range(1, size):
+        out += b"%010d 00000 n \n" % offsets[number]
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (size, xref)
+    return bytes(out)
+
+
+def make_docx(paragraphs: list[str], table: list[list[str]] | None = None) -> bytes:
+    """Een docx met alinea's (en eventueel een tabel erna), gemaakt met python-docx."""
+    import io
+
+    import docx
+
+    document = docx.Document()
+    for paragraph in paragraphs:
+        document.add_paragraph(paragraph)
+    if table:
+        grid = document.add_table(rows=len(table), cols=len(table[0]))
+        for row, values in zip(grid.rows, table, strict=True):
+            for cell, value in zip(row.cells, values, strict=True):
+                cell.text = value
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+# ---------- taalmodel ----------
+
+OLLAMA_URL = "http://ollama.test:11434"
+TEST_MODEL = "nep-model:1b"
+
+
+def ai_settings(**overrides: Any) -> Settings:
+    """Instellingen met het taalmodel aan, los van .env en omgevingsvariabelen."""
+    values: dict[str, Any] = {
+        "database_url": None,
+        "ai_enabled": True,
+        "ollama_url": OLLAMA_URL,
+        "ollama_model": TEST_MODEL,
+    }
+    values.update(overrides)
+    return Settings(_env_file=None, **values)
+
+
+class FakeOllama:
+    """Nep-Ollama. /api/chat geeft `answer` terug als antwoord van het model; /api/tags de lijst met modellen.
+
+    Er gaat niets naar een echt model. `requests` bewaart wat de backend stuurde, zodat een test kan nakijken dat
+    er geen contactgegevens in staan.
+    """
+
+    def __init__(self, answer: Any = None, *, status: int = 200, error: Exception | None = None) -> None:
+        self.answer = answer
+        self.status = status
+        self.error = error
+        self.models = [TEST_MODEL]
+        self.done_reason = "stop"
+        self.requests: list[httpx2.Request] = []
+        # Als dit gezet is, wacht elk antwoord van het model tot de test het vrijgeeft (zo zie je 'running').
+        self.release: asyncio.Event | None = None
+
+    async def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        if self.error is not None:
+            raise self.error
+        if request.url.path == "/api/tags":
+            return httpx2.Response(200, json={"models": [{"name": name, "model": name} for name in self.models]})
+        if self.release is not None:
+            await self.release.wait()
+        if self.status != 200:
+            return httpx2.Response(self.status, json={"error": "nep-fout"})
+        content = self.answer if isinstance(self.answer, str) else json.dumps(self.answer)
+        return httpx2.Response(
+            200,
+            json={
+                "model": TEST_MODEL,
+                "message": {"role": "assistant", "content": content},
+                "done": True,
+                "done_reason": self.done_reason,
+                "prompt_eval_count": 321,
+                "eval_count": 123,
+            },
+        )
+
+    def chat_bodies(self) -> list[dict[str, Any]]:
+        """Wat de backend naar het model stuurde, per aanroep."""
+        return [json.loads(request.content) for request in self.requests if request.url.path == "/api/chat"]
+
+
+@asynccontextmanager
+async def ollama_client(
+    handler: Callable[..., Any], settings: Settings | None = None, time: FakeTime | None = None
+) -> AsyncIterator[OllamaClient]:
+    """Een client die met de nep-Ollama praat. Met `time` kost wachten geen echte tijd."""
+    time = time or FakeTime()
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(handler)) as http:
+        limiters = RateLimiters(clock=time.clock, sleep=time.sleep)
+        yield OllamaClient(settings or ai_settings(), http, limiters.get("ollama"), clock=time.clock)
+
+
+class FakeErrorLog:
+    """Vangt op wat naar het foutenlog van scherm 8 zou gaan."""
+
+    def __init__(self) -> None:
+        self.records: list[tuple[str, str]] = []
+
+    async def record(self, event: str, message: str, *, source_id: str | None = None) -> None:
+        self.records.append((event, message))

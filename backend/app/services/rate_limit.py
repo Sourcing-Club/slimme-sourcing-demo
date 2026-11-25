@@ -27,6 +27,8 @@ SERVICE_LIMITS: dict[str, RateLimit] = {
     "serper": RateLimit(min_interval=0.5),
     # Exa staat 10 verzoeken per seconde toe op /search (docs.exa.ai); wij blijven daar ruim onder.
     "exa": RateLimit(min_interval=0.2, max_concurrency=2),
+    # Het lokale taalmodel: één aanroep tegelijk. Zonder videokaart wordt meer tegelijk alleen maar trager.
+    "ollama": RateLimit(min_interval=0.0),
 }
 DEFAULT_LIMIT = RateLimit(min_interval=1.0)
 
