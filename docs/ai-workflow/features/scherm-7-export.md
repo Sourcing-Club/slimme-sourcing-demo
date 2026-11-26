@@ -1,5 +1,7 @@
 # Featurekaart: Scherm 7 · Word-export
 
+> **Vervallen (26-11-2026).** De Word-export paste niet bij de werkwijze van de HR-medewerker en is uit de frontend gehaald: de pagina `/searches/[id]/export`, de link op scherm 5, `features/export/`, het `docx`-pakket en het exportblok op beheer (scherm 8). De backend-endpoints `GET /searches/{id}/export`, `/export.csv` en `GET /admin/exports` staan nog; opruimen is een vervolgtaak (Issam). Deze kaart blijft staan als verslag van wat er gebouwd was; de code staat in de git-geschiedenis (#163).
+
 | | |
 |---|---|
 | **Issue** | #163 |
