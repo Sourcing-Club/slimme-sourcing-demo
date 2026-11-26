@@ -195,6 +195,9 @@ de pipeline. Het rapport staat daarna in `coverage/index.html`.
 **E2e (Playwright, `tests/e2e/`):** de kernflow in de echte Chrome en Edge, en als telefoon op 320 px breed
 (`playwright.config.ts`). Playwright maakt zelf een build met de nep-backend in de browser en start die op poort 3100.
 Na `page.goto` ben je in de nep-backend weer uitgelogd; log in met `login()` uit `tests/e2e/helpers.ts` en klik verder.
+Voor scherm 5 t/m 7: `openReview()` logt in en klikt door naar kandidaten beoordelen; `candidateCard()` en
+`decisionButton()` vinden een kaart en de knoppen van een kandidaat. `export.spec.ts` downloadt het Word-bestand echt en
+kijkt in de tekst (geanonimiseerd of met namen, alleen goedgekeurden, HTML als tekst).
 Zonder `--project` draaien alle drie de projecten: dan moeten Chrome én Edge geïnstalleerd zijn. Heb je alleen Chrome,
 draai dan `npm run test:e2e -- --project=chrome --project=mobile-320` (de telefoon draait ook in Chrome); met alleen
 Edge `npm run test:e2e -- --project=edge`.
