@@ -1,0 +1,99 @@
+# Draait bij elke pull request: de echte frontend, backend en database samen in Docker Compose (testplan: integratietest).
+# De e2e-tests in frontend.yml gebruiken een nep-backend; deze job test of frontend en backend echt op elkaar aansluiten.
+name: Integratie
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop, prototype/iteration-2]
+
+# Een nieuwe push op dezelfde branch stopt de vorige run.
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  pull-requests: read
+  contents: read
+
+jobs:
+  # Stap 1: Bepaal of er code is gewijzigd (en niet alleen docs)
+  filter:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: changes
+        with:
+          predicate-quantifier: 'every'
+          filters: |
+            code:
+              - '**'
+              - '!**/*.md'
+              - '!docs/**'
+
+  # Stap 2: App starten met Docker Compose, testaccounts aanmaken en de integratietests draaien
+  integration:
+    name: Frontend en backend samen (Docker Compose)
+    needs: filter
+    if: needs.filter.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    # Integratietests mogen max. 15 minuten duren.
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Wegwerpwachtwoorden die alleen in deze job bestaan: geen geheimen in de repo, en niet zichtbaar in de log.
+      - name: Wachtwoorden maken
+        run: |
+          for name in POSTGRES_PASSWORD SEARXNG_SECRET SEED_PASSWORD; do
+            value=$(openssl rand -hex 24)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      - name: App starten
+        run: docker compose up -d --build --wait
+
+      - name: Testaccounts aanmaken
+        run: docker compose exec -T backend python -m app.cli seed-test-users
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Pakketten installeren
+        working-directory: frontend
+        run: npm ci
+
+      # Chrome staat al op de runner van GitHub (playwright.integration.config.ts, `channel`). Ook Lighthouse gebruikt die.
+      - name: Integratietests (Playwright)
+        working-directory: frontend
+        run: npm run test:integration
+
+      # Bij een fout: de logs van alle onderdelen (zonder persoonsgegevens) en het rapport met trace.
+      - name: Logs van de app
+        if: failure()
+        run: docker compose logs --no-color
+
+      # Altijd bewaren, ook als alles slaagt: de scores zijn bewijs voor het testverslag (#172).
+      - name: Lighthouse-rapporten bewaren
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-report
+          path: frontend/lighthouse-report
+          retention-days: 30
+
+      - name: Rapport bewaren
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-integratie
+          path: frontend/playwright-report
+          retention-days: 7

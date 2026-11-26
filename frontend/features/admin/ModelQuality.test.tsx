@@ -103,6 +103,18 @@ describe("ModelQuality", () => {
     expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["–", "0", "–", "model-a"]);
   });
 
+  it("toont een streepje bij matchscore en model zolang de backend geen AI-model gebruikt", async () => {
+    // Zo stuurt de echte backend het nu (docs/backend-contract.md, antwoord van Issam): wel besluiten, geen AI.
+    server.use(
+      http.get(MODEL_QUALITY, () => HttpResponse.json([{ ...goodWeek, averageScore: null, modelVersion: null }])),
+    );
+    renderWithQuery(<ModelQuality />);
+
+    const row = (await screen.findAllByRole("row"))[1];
+    expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["80%", "40", "–", "–"]);
+    expect(within(row).queryByRole("code")).not.toBeInTheDocument();
+  });
+
   it("meldt een lege lijst zonder tabel", async () => {
     server.use(http.get(MODEL_QUALITY, () => HttpResponse.json([])));
     renderWithQuery(<ModelQuality />);

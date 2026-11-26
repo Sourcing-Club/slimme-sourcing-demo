@@ -4,6 +4,13 @@ body {
   font-family: var(--rhc-text-font-family-default);
 }
 
+/* De footer begint altijd onder de rand van het scherm. Tijdens het laden ("Even controleren of je bent ingelogd…")
+   is de pagina bijna leeg: zonder dit stond de footer halverwege en sprong hij weg zodra de pagina er was
+   (layout shift, Lighthouse CLS, issue #172). */
+.utrecht-body > main {
+  min-block-size: 100dvh;
+}
+
 .page-content {
   box-sizing: border-box;
   max-inline-size: 72rem;
@@ -82,6 +89,17 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Onzichtbare plekhouder voor het menu (components/SiteHeader), alleen zolang AuthGuard de sessie controleert.
+   Daarna staat het echte menu er en is `.auth-check` weg, in dezelfde render: de kop verandert niet van hoogte. */
+.user-menu--placeholder {
+  display: none;
+  visibility: hidden;
+}
+
+.utrecht-body:has(.auth-check) .user-menu--placeholder {
+  display: flex;
+}
+
 /* Titel van de pagina met de hoofdknop ernaast. Op smalle schermen onder elkaar. */
 .page-title {
   display: flex;
@@ -99,6 +117,9 @@ body {
 .table-scroll {
   overflow-x: auto;
   margin-block-end: var(--rhc-space-max-md, 1rem);
+  /* Verborgen tekst voor een schermlezer (rhc-visually-hidden) staat absoluut. Zonder `relative` hier valt die
+     buiten dit scrollvak en schuift op 320 px toch de hele pagina opzij (gevonden met de e2e-test, #171). */
+  position: relative;
 }
 
 /* Melding "lijst kon niet worden bijgewerkt" met de knop eronder, boven de tabel. */

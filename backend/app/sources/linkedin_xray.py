@@ -14,6 +14,7 @@ import httpx2
 from pydantic import Field, model_validator
 
 from app.core.config import Settings
+from app.schemas.vacancies import VacancyProfile
 from app.services.rate_limit import ServiceLimiter
 from app.sources.base import (
     Profile,
@@ -315,9 +316,12 @@ class LinkedInXraySource(Source):
             return await _searxng_down_reason(context)
         return None
 
-    def options_for_vacancy(self, job_title: str, region: str) -> LinkedInXrayOptions:
-        # Zoals kandidaten_bulk.py: de functie als zoekterm. Nederland = nl.linkedin.com, EU = alle landen.
-        return LinkedInXrayOptions(job_titles=[job_title], country="nl" if region == "nl" else "all")
+    def options_for_vacancy(self, vacancy: VacancyProfile, region: str) -> LinkedInXrayOptions:
+        # Zoals kandidaten_bulk.py: de functie (en andere namen ervoor, OF) als zoekterm. Geen eisen erbij: een
+        # zoekmachine ziet maar een stukje van het profiel, dus elke extra term maakt de zoekopdracht veel smaller.
+        # Nederland = nl.linkedin.com, EU = alle landen.
+        titles = list(dict.fromkeys([vacancy.job_title, *vacancy.alternative_titles]))[:5]
+        return LinkedInXrayOptions(job_titles=titles, country="nl" if region == "nl" else "all")
 
     def cache_scope(self, options: LinkedInXrayOptions, settings: Settings) -> str:
         provider = self._provider(options, settings)
