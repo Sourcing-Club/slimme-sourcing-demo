@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import Field
 
 from app.schemas.base import ApiModel
+from app.schemas.vacancies import VacancyProfile
 
 # Dezelfde namen als `ProgressStatus` in de frontend: bezig, klaar of fout.
 SearchStatus = Literal["running", "done", "failed"]
@@ -45,6 +46,9 @@ class Search(SearchSummary):
     """Status en voortgang van één zoekopdracht (scherm 4). Zolang hij loopt, antwoordt de backend met 202."""
 
     sources: list[SourceProgress]
+    # Extra: het zoekprofiel waarop gezocht is (functie, eisen), zodat de recruiter ziet waarop de bronnen zochten.
+    # Leeg bij een zoekopdracht van vóór 13-11-2026.
+    criteria: VacancyProfile | None = None
 
 
 class CreatedSearch(ApiModel):
