@@ -8,6 +8,7 @@ import pytest
 
 from app.core.config import Settings
 from app.core.logging import JsonFormatter
+from app.schemas.vacancies import VacancyProfile
 from app.services.rate_limit import RateLimiters
 from app.services.source_runner import run_source
 from app.sources.base import (
@@ -45,8 +46,8 @@ class _FakeSource(Source):
     def unavailable_reason(self, settings: Settings) -> str | None:
         return None
 
-    def options_for_vacancy(self, job_title: str, region: str) -> _Options:
-        return _Options(term=job_title)
+    def options_for_vacancy(self, vacancy: VacancyProfile, region: str) -> _Options:
+        return _Options(term=vacancy.job_title)
 
     async def search(self, options: _Options, context: SearchContext) -> SourceResult:
         self.calls += 1

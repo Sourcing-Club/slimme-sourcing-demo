@@ -72,6 +72,8 @@ class Search(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     # Alleen de titel van de vacature. De tekst zelf bewaren we niet: daar kan bijv. een contactpersoon in staan.
     vacancy_title: Mapped[str] = mapped_column(String(200))
+    # Het zoekprofiel (functie, eisen, opleiding; schemas/vacancies.py): over de vacature, niet over personen.
+    criteria: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     region: Mapped[str] = mapped_column(String(2))
     status: Mapped[str] = mapped_column(String(10), default="running")
     candidate_count: Mapped[int] = mapped_column(Integer, default=0)

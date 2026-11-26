@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.candidates import CandidateUpdate
+from app.schemas.vacancies import VacancyProfile
 from app.services.candidates import iso_week, recent_weeks
 from app.services.error_log import ErrorLog
 from app.services.merge import country_of, headline, merge_results, source_label
@@ -47,16 +48,42 @@ def test_search_term_drops_hours_organisation_and_place(title: str, term: str) -
     assert search_term(title) == term
 
 
-def test_each_source_turns_the_term_and_region_into_its_own_options() -> None:
-    xray_nl = LinkedInXraySource().options_for_vacancy("Inspecteur natuur", "nl")
-    xray_eu = LinkedInXraySource().options_for_vacancy("Inspecteur natuur", "eu")
-    exa_nl = ExaSource().options_for_vacancy("Dierenarts", "nl")
-    exa_eu = ExaSource().options_for_vacancy("Dierenarts", "eu")
+def _profile(job_title: str, **values) -> VacancyProfile:
+    return VacancyProfile(vacancy_title=job_title, job_title=job_title, **values)
+
+
+def test_each_source_turns_the_profile_and_region_into_its_own_options() -> None:
+    xray_nl = LinkedInXraySource().options_for_vacancy(_profile("Inspecteur natuur"), "nl")
+    xray_eu = LinkedInXraySource().options_for_vacancy(_profile("Inspecteur natuur"), "eu")
+    exa_nl = ExaSource().options_for_vacancy(_profile("Dierenarts"), "nl")
+    exa_eu = ExaSource().options_for_vacancy(_profile("Dierenarts"), "eu")
 
     assert build_query(xray_nl, for_api=True).endswith("site:nl.linkedin.com/in")
     assert build_query(xray_eu, for_api=True).endswith("site:linkedin.com/in")
     assert (exa_nl.query, exa_nl.country) == ("Dierenarts die werkt in Nederland", "NL")
     assert (exa_eu.query, exa_eu.country) == ("Dierenarts die werkt in Europa", "all")
+
+
+def test_xray_searches_on_the_titles_only_and_exa_also_on_level_and_certificates() -> None:
+    profile = _profile(
+        "Inspecteur natuur",
+        alternative_titles=["Toezichthouder natuur", "Inspecteur natuur"],
+        keywords=["BOA", "VCA", "BIG-registratie"],
+        education_level="hbo",
+    )
+
+    xray = LinkedInXraySource().options_for_vacancy(profile, "nl")
+    exa = ExaSource().options_for_vacancy(profile, "nl")
+
+    # Eisen maken een X-ray-zoekopdracht te smal: alleen de titels (OF), elk één keer.
+    assert (xray.job_titles, xray.keywords, xray.certifications) == (
+        ["Inspecteur natuur", "Toezichthouder natuur"],
+        [],
+        [],
+    )
+    assert exa.query == (
+        "Inspecteur natuur of Toezichthouder natuur die werkt in Nederland, met hbo-niveau, BOA en VCA"
+    )
 
 
 # ---------- samenvoegen ----------

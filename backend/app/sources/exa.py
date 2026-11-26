@@ -13,6 +13,7 @@ from typing import Any, Literal
 from pydantic import Field
 
 from app.core.config import Settings
+from app.schemas.vacancies import VacancyProfile
 from app.sources.base import (
     Profile,
     SearchContext,
@@ -120,6 +121,11 @@ def _period(dates: dict[str, Any] | None) -> str:
     return f"{start[:7]} - {end[:7] or 'heden'}"
 
 
+def _and_list(items: list[str]) -> str:
+    """['a', 'b', 'c'] -> 'a, b en c'."""
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " en " + items[-1]
+
+
 def to_profile(item: dict[str, Any]) -> Profile:
     """Eén resultaat van Exa -> profiel. Zoals naar_rij() in exa_zoeken.py."""
     name, job_title, company = split_title(item.get("title"))
@@ -183,10 +189,16 @@ class ExaSource(Source):
         # Elk verzoek naar Exa kost tegoed. Daarom alleen: ingesteld, en niet dicht na een blokkade.
         return self.unavailable_reason(context.settings) or closed_reason(context.limiters.get("exa"), "Exa")
 
-    def options_for_vacancy(self, job_title: str, region: str) -> ExaOptions:
-        # Zoals kandidaten_bulk.py: "{functie} die werkt in Nederland". Voor de EU zonder landfilter.
+    def options_for_vacancy(self, vacancy: VacancyProfile, region: str) -> ExaOptions:
+        # Zoals kandidaten_bulk.py: "{functie} die werkt in Nederland", aangevuld met het niveau en certificaten uit de
+        # harde eisen. Exa zoekt op betekenis: extra uitleg helpt bij het ordenen, zonder iemand uit te sluiten.
+        # Voor de EU zonder landfilter.
         place = "Nederland" if region == "nl" else "Europa"
-        return ExaOptions(query=f"{job_title} die werkt in {place}", country="NL" if region == "nl" else "all")
+        titles = " of ".join(dict.fromkeys([vacancy.job_title, *vacancy.alternative_titles[:1]]))
+        extras = [f"{vacancy.education_level}-niveau"] if vacancy.education_level else []
+        extras += vacancy.keywords[:2]
+        query = f"{titles} die werkt in {place}" + (f", met {_and_list(extras)}" if extras else "")
+        return ExaOptions(query=query[:500], country="NL" if region == "nl" else "all")
 
     async def search(self, options: ExaOptions, context: SearchContext) -> SourceResult:
         if context.settings.exa_key is None:
