@@ -109,6 +109,16 @@ describe("ExportLog", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  // Issue #172: de vacaturetitel komt uit tekst die een gebruiker plakte (opgeslagen XSS).
+  it("toont HTML in de vacaturetitel als tekst, nooit als HTML (geen XSS)", async () => {
+    const payload = '<img src=x onerror="alert(1)">';
+    respondWith([{ ...recentExport, vacancyTitle: payload }]);
+    const { container } = renderWithQuery(<ExportLog />);
+
+    expect(await screen.findByText(payload)).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
   it("meldt dat er nog niets is geëxporteerd", async () => {
     respondWith([]);
     renderWithQuery(<ExportLog />);

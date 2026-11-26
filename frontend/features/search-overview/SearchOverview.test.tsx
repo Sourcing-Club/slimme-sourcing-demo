@@ -67,6 +67,16 @@ describe("SearchOverview", () => {
     expect(link).toHaveAttribute("href", "/searches/zoek-001");
   });
 
+  // Issue #172: de titel komt uit de vacaturetekst die de gebruiker plakte (opgeslagen XSS).
+  it("toont HTML in de vacaturetitel als tekst, nooit als HTML (geen XSS)", async () => {
+    const payload = '<img src=x onerror="alert(1)">';
+    server.use(http.get(SEARCHES, () => HttpResponse.json([{ ...doneSearch, vacancyTitle: payload }])));
+    const { container } = renderWithQuery(<SearchOverview />);
+
+    expect(await screen.findByRole("link", { name: payload })).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
   it("meldt een lege lijst zonder tabel", async () => {
     server.use(http.get(SEARCHES, () => HttpResponse.json([])));
     renderWithQuery(<SearchOverview />);

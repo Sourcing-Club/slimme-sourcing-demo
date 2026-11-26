@@ -1,7 +1,7 @@
-// ⚠️ AANNAME – tijdelijke types tot de OpenAPI-spec van de backend er is (#164, Issam).
-// Het hele contract (routes, voorbeelden, foutcodes) staat voor de backend in docs/backend-contract.md.
-// Zodra de spec er is: genereer de types met openapi-typescript en verwijder dit bestand.
-// Alleen wat een scherm al gebruikt. JSON van de API is camelCase (AGENTS.md §5).
+// Types van de API, met de hand bijgehouden. Ze volgen de modellen van de backend (backend/app/schemas, OpenAPI-spec
+// op /docs). Verandert de backend een vorm, pas dan ook dit bestand, mocks/ en docs/backend-contract.md aan.
+// Alleen wat een scherm gebruikt: extra velden van de backend (bijv. `region`, `options`, `details`) staan er niet in.
+// JSON van de API is camelCase (AGENTS.md §5).
 
 /** Fout volgens RFC 9457 (application/problem+json), met correlationId (AGENTS.md §5). */
 export type ProblemDetails = {
@@ -101,10 +101,13 @@ export type ModelQualityWeek = {
   /** Kandidaten waarover een recruiter deze week besliste (goedgekeurd + afgewezen). */
   reviewedCount: number;
   approvedCount: number;
-  /** Gemiddelde matchscore (0–100) van de kandidaten die de AI deze week voorstelde; null als er geen waren. */
+  /**
+   * Gemiddelde matchscore (0–100) van de kandidaten die de AI deze week voorstelde.
+   * `null` als er geen waren, of zolang de backend geen AI-model gebruikt (plan Issam, besluit 1).
+   */
   averageScore: number | null;
-  /** Het AI-model dat deze week de kandidaten voorstelde. Een nieuw model verklaart vaak een daling. */
-  modelVersion: string;
+  /** Het AI-model dat deze week de kandidaten voorstelde. Een nieuw model verklaart vaak een daling. `null` zonder AI. */
+  modelVersion: string | null;
 };
 
 /** Eén fout uit GET /admin/errors. Zonder persoonsgegevens: alleen wat er misging en de correlationId. */
@@ -128,8 +131,7 @@ export type ExportLogEntry = {
   candidateCount: number;
 };
 
-// ── Scherm 4 t/m 7 (Joran: #159, #160, #161, #163). Elk scherm zet hier zijn eigen types bij. ──
-// ⚠️ AANNAME, net als de rest van dit bestand: afstemmen met Issam (#164) en vastleggen in docs/backend-contract.md.
+// ── Scherm 4 t/m 7 (Joran: #159, #160, #161, #163). ──
 
 /** Voortgang van één zoekmethode binnen een zoekopdracht (scherm 4). */
 export type SourceProgress = {

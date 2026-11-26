@@ -2,7 +2,7 @@
 
 - GET /health: open en kort, voor Docker en monitoring. 503 als iets niet werkt (featurekaart scherm 1).
 - GET /api/v1/health: per onderdeel, voor scherm 8. Alleen de beheerder; altijd 200, de storing staat in `state`
-  (docs/backend-contract.md endpoint 7). Een AI-model hoort er pas bij als de backend er een gebruikt.
+  (docs/backend-contract.md endpoint 7). Het AI-model staat erbij als het taalmodel aan staat (AI_ENABLED).
 """
 
 from typing import Literal
@@ -10,6 +10,7 @@ from typing import Literal
 from fastapi import APIRouter, Request, Response
 
 from app import __version__
+from app.ai.ollama import OllamaClient
 from app.api.routing import api_router
 from app.db.session import check_database
 from app.schemas.base import ApiModel, HealthState
@@ -58,9 +59,13 @@ async def liveness(request: Request, response: Response) -> Liveness:
 @v1_router.get("", response_model=Health, summary="Status per onderdeel (beheerder)")
 async def system_health(request: Request) -> Health:
     database_up = await check_database(request.app.state.db_engine)
-    return Health(
-        checks=[
-            HealthCheck(id="api", name="Backend / API", state="up"),
-            HealthCheck(id="database", name="Database", state="up" if database_up else "down"),
-        ]
-    )
+    checks = [
+        HealthCheck(id="api", name="Backend / API", state="up"),
+        HealthCheck(id="database", name="Database", state="up" if database_up else "down"),
+    ]
+    ai: OllamaClient = request.app.state.ai
+    if ai.enabled:
+        # Draait Ollama en is het model gedownload? Hooguit 30 seconden oud (app/ai/ollama.py).
+        model_up = await ai.down_reason() is None
+        checks.append(HealthCheck(id="ai-model", name="AI-model (Ollama)", state="up" if model_up else "down"))
+    return Health(checks=checks)

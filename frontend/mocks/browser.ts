@@ -1,8 +1,7 @@
 import { setupWorker } from "msw/browser";
 import { handlers } from "./handlers";
 
-// Nep-backend in de browser, alleen met `npm run dev:mock` (zie app/providers.tsx).
-// ⚠️ TIJDELIJK – weg als de backend er is (met seeder). Zie "Tijdelijk: weg als de backend er is" in frontend/README.md.
+// Nep-backend in de browser, alleen met NEXT_PUBLIC_API_MOCKING=enabled (`npm run dev:mock` en de e2e-tests).
 export const worker = setupWorker(...handlers);
 
 let started: Promise<unknown> | null = null;
