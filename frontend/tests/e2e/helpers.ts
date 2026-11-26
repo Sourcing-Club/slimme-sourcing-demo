@@ -31,3 +31,24 @@ export async function expectNoAxeViolations(page: Page) {
   const violations = results.violations.map(({ id, help, nodes }) => ({ id, help, targets: nodes.map((n) => n.target) }));
   expect(violations).toEqual([]);
 }
+
+/** Na het inloggen naar scherm 5 (kandidaten beoordelen) van de zoekopdracht met de fictieve kandidaten, via de knoppen. */
+export async function openReview(page: Page) {
+  await login(page);
+  await page.getByRole("link", { name: "Inspecteur voedselveiligheid" }).click();
+  await page.getByRole("link", { name: "Kandidaten beoordelen" }).click();
+  await expect(page.getByRole("article").first()).toBeVisible();
+}
+
+/** De kaart van één kandidaat op scherm 5, gevonden via de naam (h2). */
+export function candidateCard(page: Page, name: string) {
+  return page.locator("article").filter({ has: page.getByRole("heading", { level: 2, name, exact: true }) });
+}
+
+/**
+ * Een knop met de naam van de kandidaat erachter, zoals "Goedkeuren: Lotte Voorbeeld". Chrome zet een spatie vóór de
+ * dubbele punt, omdat de naam in een verborgen <span> staat; daarom een reguliere expressie.
+ */
+export function decisionButton(page: Page, action: "Goedkeuren" | "Afwijzen" | "Toch afwijzen", name: string) {
+  return page.getByRole("button", { name: new RegExp(`^${action}\\s?: ${name}$`) });
+}
