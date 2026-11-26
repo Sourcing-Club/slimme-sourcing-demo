@@ -58,7 +58,7 @@ test.describe("Toegankelijkheid overzicht en beheer", () => {
   test("het beheerscherm", async ({ page }) => {
     await login(page, admin);
     await page.getByRole("link", { name: "Beheer" }).click();
-    await expect(page.getByRole("heading", { level: 2, name: "Exports van kandidatenlijsten" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Laatste fouten" })).toBeVisible();
     // Wachten tot alle tabellen geladen zijn (de laadteksten eindigen op "…").
     await expect(page.getByRole("status").filter({ hasText: "…" })).toHaveCount(0);
     await expectNoAxeViolations(page);

@@ -482,22 +482,3 @@ body {
 .source-status-list {
   margin-block: 0;
 }
-
-/* Exporteren naar Word (features/export): overzicht en knop onder elkaar. */
-.export-overview {
-  display: grid;
-  justify-items: start;
-  gap: var(--rhc-space-max-md, 1rem);
-  max-inline-size: 48rem;
-  min-inline-size: 0;
-  margin-block-start: var(--rhc-space-max-md, 1rem);
-  overflow-wrap: anywhere;
-}
-
-.export-overview > :is(.utrecht-alert, .utrecht-form-field) {
-  justify-self: stretch;
-}
-
-.export-overview__list {
-  margin-block: 0;
-}

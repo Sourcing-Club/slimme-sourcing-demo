@@ -10,7 +10,7 @@ Eén kaart per scherm of onderdeel. Geef de kaart altijd mee aan de AI, samen me
 | [Scherm 4 · Status](scherm-4-status.md) | #159 | Joran | FAD 2, FAD 3 |
 | [Scherm 5 · Beoordelen](scherm-5-beoordelen.md) | #160 | Joran | FAD 1, FAD 2, FAD 3 |
 | [Scherm 6 · Kandidaat](scherm-6-kandidaat.md) | #161 | Joran | FAD 1, FAD 2 |
-| [Scherm 7 · Export](scherm-7-export.md) | #163 | Joran + Issam | FAD 2, FAD 3, BSD 2, DEV 3 |
+| [Scherm 7 · Export](scherm-7-export.md) (vervallen 26-11-2026) | #163 | Joran + Issam | FAD 2, FAD 3, BSD 2, DEV 3 |
 | [Scherm 8 · Beheer](scherm-8-beheer.md) | #162 | Levi | FAD 2, DEV 3 |
 | [Backend · API en zoeklogica](backend-api-zoeklogica.md) | #164 | Issam | BSD 2, DEV 3 |
 | [Backend · Database en bewaartermijnen](backend-database-bewaartermijnen.md) | #166 | Issam | BSD 3, DEV 3 |

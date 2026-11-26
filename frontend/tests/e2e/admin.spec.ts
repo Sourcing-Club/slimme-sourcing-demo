@@ -9,12 +9,7 @@ test.describe("Beheer", () => {
     await page.getByRole("link", { name: "Beheer" }).click();
 
     await expect(page).toHaveURL(/\/admin$/);
-    for (const title of [
-      "Status van de onderdelen",
-      "Goedgekeurd per week (modeldrift)",
-      "Laatste fouten",
-      "Exports van kandidatenlijsten",
-    ]) {
+    for (const title of ["Status van de onderdelen", "Goedgekeurd per week (modeldrift)", "Laatste fouten"]) {
       await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
     }
     // De fouten tonen een foutcode (correlationId), geen persoonsgegevens.

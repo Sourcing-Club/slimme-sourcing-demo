@@ -16,7 +16,8 @@ De flow:
 2. Recruiter voert een vacature in en kiest: zoeken in Nederland of in de hele EU.
 3. Het systeem zoekt in bronnen, analyseert profielen en stelt een benaderingsmail voor.
 4. Recruiter beoordeelt elke kandidaat: goedkeuren of afwijzen, mail aanpassen.
-5. Alleen goedgekeurde kandidaten gaan naar een Word-export.
+
+Een Word-export is er niet meer (besluit 26-11-2026): die paste niet bij de werkwijze van de HR-medewerker.
 
 **Waarom:** minder afhankelijk zijn van dure Amerikaanse platforms (LinkedIn Recruiter, Indeed), binnen de AVG en de EU AI-verordening.
 
@@ -26,7 +27,7 @@ De flow:
 
 | Rol | Wat doet die | Belangrijk |
 |---|---|---|
-| Recruiter / HR-medewerker | Zoekopdracht starten, kandidaten beoordelen, exporteren | Geen technische kennis. Moet zonder uitleg kunnen werken |
+| Recruiter / HR-medewerker | Zoekopdracht starten, kandidaten beoordelen | Geen technische kennis. Moet zonder uitleg kunnen werken |
 | Beheerder (IT-beheer) | Gebruikers en instellingen beheren (scherm 8) | |
 
 **Ontwerpprincipes (AOE §2.2):**
@@ -44,10 +45,10 @@ De flow:
 | 4 | Status en resultaten | Joran | #159 | [scherm-4-status](features/scherm-4-status.md) |
 | 5 | Kandidaten beoordelen | Joran | #160 | [scherm-5-beoordelen](features/scherm-5-beoordelen.md) |
 | 6 | Kandidaatdetails | Joran | #161 | [scherm-6-kandidaat](features/scherm-6-kandidaat.md) |
-| 7 | Word-export | Joran (+ Issam data-endpoint) | #163 | [scherm-7-export](features/scherm-7-export.md) |
+| 7 | ~~Word-export~~ vervallen (26-11-2026) | Joran (+ Issam data-endpoint) | #163 | [scherm-7-export](features/scherm-7-export.md) |
 | 8 | Beheer | Levi | #162 | [scherm-8-beheer](features/scherm-8-beheer.md) |
 
-Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijlage A.)
+Wireframes: AOE Bijlage A.
 
 ## 4. Vaste technische keuzes
 
@@ -63,7 +64,7 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 | Bronnen | ORCID (open API) en LinkedIn – LinkedIn alleen binnen de voorwaarden, na toets privacy officer (#165) | AOE §4.3 (v1.7) |
 | Hosting | Lokaal met Docker Compose | AOE §4.3 (v1.7) |
 | Monitoring | `/health`, Prometheus + Grafana, gestructureerde logging zonder persoonsgegevens. Grafana toont ook de matchscore (modeldrift) | AOE §4.3 (v1.7) |
-| Word-export | **Frontend maakt het Word-bestand** in de browser. Backend levert via `/export` alleen goedgekeurde kandidaten als JSON. Niets wordt opgeslagen | Teambesluit 27-10-2026 (AOE H7 nog bijwerken) |
+| Word-export | **Vervallen.** Paste niet bij de werkwijze van de HR-medewerker. Scherm 7, de link op scherm 5, het `docx`-pakket en het exportblok op beheer zijn uit de frontend. De backend-endpoints voor export en exportlog staan nog (opruimen: zie §10) | Besluit 26-11-2026 (was teambesluit 27-10-2026; AOE H7 nog bijwerken) |
 | Tests | Vitest (frontend), pytest (backend), testdata via MSW, e2e met Playwright | Testplan, #152 |
 
 ## 5. API-contract (AOE §5.1–5.2)
@@ -73,11 +74,11 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 - `GET /searches` → eigen zoekopdrachten met status.
 - `GET /searches/{id}/candidates` of `GET /candidates?searchId=` → kandidaten (exacte vorm: zie AOE §5.2).
 - `PATCH /candidates/{id}` → besluit (goedgekeurd/afgewezen) en aangepaste mail.
-- `GET /searches/{id}/export` → JSON met **alleen goedgekeurde** kandidaten. De frontend maakt daar het Word-bestand van.
+- `GET /searches/{id}/export` en `/export.csv`: bestaan nog in de backend, maar de frontend gebruikt ze niet meer (Word-export vervallen, 26-11-2026).
 - `GET /search-methods` → zoekmethoden met hun status (`state`). Scherm 3 én scherm 8 halen ze hier vandaan.
 - `GET /health` → status van app, database en AI-model (de bronnen/zoekmethoden via `GET /search-methods`).
-- Alleen beheerder (scherm 8, anders `403`): `GET /admin/model-quality` (goedgekeurd en matchscore per week, modeldrift), `GET /admin/errors` (laatste fouten), `GET /admin/exports` (wie exporteerde welke kandidatenlijst, AVG).
-  - **Besluit (Levi, 04-11-2026):** het beheerscherm toont standaard **4 weken** modeldrift (van de 8), de **nieuwste 5** fouten (van de 20) en de exports van de **laatste 4 weken** (van de 50). Met de knop "Toon meer" (bewust zonder aantal) ziet de beheerder de rest. Op een telefoon (tot 768 px) wordt elke tabelrij een blokje met "kolomnaam – waarde", zodat er niets opzij schuift. De frontend filtert; de backend hoeft hiervoor niets extra te doen.
+- Alleen beheerder (scherm 8, anders `403`): `GET /admin/model-quality` (goedgekeurd en matchscore per week, modeldrift), `GET /admin/errors` (laatste fouten). `GET /admin/exports` staat nog in de backend; beheer toont het niet meer (26-11-2026).
+  - **Besluit (Levi, 04-11-2026):** het beheerscherm toont standaard **4 weken** modeldrift (van de 8), en de **nieuwste 5** fouten (van de 20). Met de knop "Toon meer" (bewust zonder aantal) ziet de beheerder de rest. Op een telefoon (tot 768 px) wordt elke tabelrij een blokje met "kolomnaam – waarde", zodat er niets opzij schuift. De frontend filtert; de backend hoeft hiervoor niets extra te doen.
 - **Alle details (voorbeeld-JSON, foutcodes, wat de backend moet bijhouden): [docs/backend-contract.md](../backend-contract.md).** De backend is volgens dit contract gebouwd (Issam, 10-11-2026).
 - JSON in **camelCase**. Fouten als **`application/problem+json`** met een `correlationId`.
 
@@ -88,7 +89,6 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 - Entiteiten: **Gebruiker, ZoekOpdracht, Vacature, Kandidaat, Bron**. Biografie van een kandidaat als JSON.
 - Zoekopdracht: max. **30 dagen** bewaren. Kandidaten: max. **4 weken**. **Afgewezen kandidaten direct weg.**
 - Filters alleen in `sessionStorage`. Sessie max. 8 uur.
-- Word-export wordt **niet** opgeslagen.
 - Naar het taalmodel gaan alleen de vacature en beroepsgegevens. Geen achternaam, geen e-mailadres.
 
 ## 7. Regels uit wet en beleid
@@ -121,12 +121,11 @@ Wireframes: AOE Bijlage A. (Nummer 7 = export is een aanname; check dit met Bijl
 
 ## 10. Open punten (eerst beslissen, dan genereren)
 
-- [ ] **Beheer haalt Lighthouse-performance ≥ 90 nog niet** (mobiel ± 0,81): de vier blokken laden los en duwen elkaar weg (CLS ± 0,29). Oplossen door de blokken samen te tonen als alles geladen is; tot dan staat de performance-check van beheer uit in `tests/integration/lighthouse.spec.ts` (#172).
+- [ ] **Beheer haalt Lighthouse-performance ≥ 90 nog niet** (mobiel ± 0,81): de blokken laden los en duwen elkaar weg (CLS ± 0,29, gemeten met vier blokken; sinds 26-11-2026 zijn het er drie, opnieuw meten). Oplossen door de blokken samen te tonen als alles geladen is; tot dan staat de performance-check van beheer uit in `tests/integration/lighthouse.spec.ts` (#172).
 - [ ] **CI-platform:** AOE noemt Azure DevOps + Azure Pipelines, maar de repo staat op GitHub. Kiezen en in AOE §4.3 zetten (#155).
 - [ ] **Welke AI-codeerassistent mag** binnen de NVWA (en met welke instellingen)? Navragen bij Theo/Rashid. Hoort ook in de reflectie (#180).
 - [ ] **Exact taalmodel** voor Ollama kiezen in de eerste bouwweek (#167).
-- [ ] **Scherm 7** = export? Check met AOE Bijlage A.
-- [ ] **Export = frontend** (besluit 27-10-2026). Nog doen: nieuwe rij in AOE H7 (wijkt af van v1.6) en issue #163 bijwerken.
+- [ ] **Word-export vervallen** (26-11-2026). Nog doen: AOE H7 en Bijlage A bijwerken, issue #163 bijwerken, en in de backend `GET /searches/{id}/export`, `/export.csv`, `GET /admin/exports` en de tabel `export_log` opruimen (Issam).
 - [ ] **Scoring in de zoekbackend** (voorstel Issam, 06-11-2026): de backend zoekt en verzamelt, maar geeft geen geschiktheidsscore. De AI-velden van een kandidaat (`score`, `explanation`, `summary`, `requirements`, `mailDraft`) blijven leeg. Afstemmen met Joran (scherm 5) en AOE §4.1. Zie [plan zoekbackend](../plannen/issam-zoekbackend.md).
 - [ ] **Extra bronnen** naast ORCID en LinkedIn: Exa, Serper en Brave (Amerikaanse diensten; Exa is een AI-zoekmachine) en GitHub. Elke bron is apart aan of uit te zetten; Exa, Serper en Brave staan standaard uit tot de privacy officer akkoord geeft (#165).
 - [ ] **AVG-grondslag** voor het verwerken van openbare profielen: afstemmen met de functionaris gegevensbescherming.

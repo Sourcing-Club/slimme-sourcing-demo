@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { FormFieldCheckboxOption, Paragraph } from "@rijkshuisstijl-community/components-react";
 import { toErrorMessageProps } from "@/api/client";
@@ -65,13 +64,6 @@ export function CandidateList({ searchId }: CandidateListProps) {
         {candidates.data.length} {candidates.data.length === 1 ? "kandidaat" : "kandidaten"}, waarvan {approvedCount}{" "}
         goedgekeurd. Jij beslist: de app keurt niemand zelf goed.
       </Paragraph>
-      {approvedCount > 0 && (
-        <Paragraph>
-          <Link href={`/searches/${encodeURIComponent(searchId)}/export`} className="nl-link">
-            Goedgekeurde kandidaten exporteren naar Word
-          </Link>
-        </Paragraph>
-      )}
       <FormFieldCheckboxOption
         label="Alleen openstaande kandidaten tonen"
         checked={openOnly}

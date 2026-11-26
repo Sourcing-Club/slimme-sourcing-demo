@@ -4,8 +4,6 @@ import type {
   CandidateUpdate,
   CreatedSearch,
   ErrorLogEntry,
-  ExportData,
-  ExportLogEntry,
   Health,
   LoginRequest,
   ModelQualityWeek,
@@ -83,12 +81,7 @@ export function getErrorLog(signal?: AbortSignal) {
   return apiFetch<ErrorLogEntry[]>("/admin/errors", { signal });
 }
 
-/** Wie wanneer een kandidatenlijst heeft geëxporteerd (AVG), nieuwste eerst. */
-export function getExportLog(signal?: AbortSignal) {
-  return apiFetch<ExportLogEntry[]>("/admin/exports", { signal });
-}
-
-// Scherm 4 t/m 7 (Joran: #159, #160, #161, #163).
+// Scherm 4 t/m 6 (Joran: #159, #160, #161).
 
 /** Status van één zoekopdracht, met de voortgang per zoekmethode. Scherm 4 pollt dit zolang de status "running" is. */
 export function getSearch(searchId: string, signal?: AbortSignal) {
@@ -108,13 +101,4 @@ export function getCandidate(candidateId: string, signal?: AbortSignal) {
 /** Besluit of aangepaste mail opslaan. Bij "rejected" verwijdert de backend de kandidaat direct (AOE §5.3). */
 export function updateCandidate(candidateId: string, update: CandidateUpdate) {
   return apiFetch<Candidate>(`/candidates/${encodeURIComponent(candidateId)}`, { method: "PATCH", body: update });
-}
-
-/**
- * De goedgekeurde kandidaten voor het Word-bestand, als JSON (scherm 7).
- * ⚠️ De backend legt elke aanroep vast als export (contract, endpoint 10). Roep dit dus alleen aan als de recruiter
- * op "downloaden" klikt, niet om het scherm te vullen.
- */
-export function getExportData(searchId: string, signal?: AbortSignal) {
-  return apiFetch<ExportData>(`/searches/${encodeURIComponent(searchId)}/export`, { signal });
 }
