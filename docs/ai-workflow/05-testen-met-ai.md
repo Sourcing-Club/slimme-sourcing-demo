@@ -18,7 +18,7 @@ AI kan snel tests schrijven. Maar een test die altijd slaagt, bewijst niets. Daa
 
 1. **Eerst de gevallen, dan de code.** Laat de AI met **P8 Testgevallen** een lijst met testgevallen maken uit de acceptatiecriteria van je kaart. Vul aan met wat jij mist (randgevallen, fouten).
 2. **Laat de tests schrijven** voor die lijst.
-3. **Controleer of de test echt iets test.** Maak de code expres kapot (bijv. verwijder het AI-label, of laat een afgewezen kandidaat in de export). Faalt de test? Goed. Slaagt hij nog? Dan is de test waardeloos.
+3. **Controleer of de test echt iets test.** Maak de code expres kapot (bijv. verwijder het AI-label, of laat een afgewezen kandidaat in de lijst staan). Faalt de test? Goed. Slaagt hij nog? Dan is de test waardeloos.
 4. **Draai in de pipeline.** Testen tellen pas als ze in de pipeline groen zijn.
 5. **Log** welke tests de AI maakte, welke je hebt aangepast en welke "nep-tests" je eruit haalde.
 
