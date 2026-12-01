@@ -75,14 +75,14 @@ test.describe("Kandidaten beoordelen", () => {
 test.describe("Kandidaatdetails", () => {
   test("toont het hele profiel met AI-labels, bronnen en het besluit", async ({ page }) => {
     await openReview(page);
-    await page.getByRole("link", { name: "Bekijk het hele profiel van Lotte Voorbeeld" }).click();
+    await page.getByRole("link", { name: "Alle details van Lotte Voorbeeld" }).click();
 
     await expect(page).toHaveURL(/\/searches\/zoek-001\/candidates\/kand-sterk$/);
     await expect(page.getByRole("heading", { level: 1, name: "Lotte Voorbeeld" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Waarom voorgesteld" })).toBeVisible();
     await expect(page.getByText("Gemaakt door AI").first()).toBeVisible();
     // Bronnen openen in een nieuw venster, alleen via https.
-    const source = page.getByRole("link", { name: /ORCID-profiel/ }).first();
+    const source = page.getByRole("link", { name: /^ORCID\W/ }).first();
     await expect(source).toHaveAttribute("href", /^https:\/\//);
     await expect(source).toHaveAttribute("target", "_blank");
     await expectNoHorizontalScroll(page);
@@ -90,7 +90,7 @@ test.describe("Kandidaatdetails", () => {
 
   test("na afwijzen is het profiel weg en kun je door naar de volgende", async ({ page }) => {
     await openReview(page);
-    await page.getByRole("link", { name: "Bekijk het hele profiel van Lotte Voorbeeld" }).click();
+    await page.getByRole("link", { name: "Alle details van Lotte Voorbeeld" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Lotte Voorbeeld" })).toBeVisible();
 
     await decisionButton(page, "Afwijzen", "Lotte Voorbeeld").click();
@@ -104,10 +104,11 @@ test.describe("Kandidaatdetails", () => {
 
   test("een kandidaat zonder AI-velden toont de gegevens van de bron", async ({ page }) => {
     await openReview(page);
-    await page.getByRole("link", { name: "Bekijk het hele profiel van Noor Neppers" }).click();
+    await page.getByRole("link", { name: "Alle details van Noor Neppers" }).click();
 
-    await expect(page.getByText("Nog niet beoordeeld door AI.")).toBeVisible();
-    await expect(page.getByText("Werkt bij een (fictieve) zuivelfabriek aan kwaliteitscontroles.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Gegevens" })).toBeVisible();
+    // Ook de lijst (scherm 5) toont deze tekst; Next.js houdt die pagina verborgen in de DOM. Alleen de zichtbare telt.
+    await expect(page.getByText("Werkt bij een (fictieve) zuivelfabriek aan kwaliteitscontroles.").filter({ visible: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Waarom voorgesteld" })).toHaveCount(0);
   });
 });

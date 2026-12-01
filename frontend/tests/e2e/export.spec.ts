@@ -18,7 +18,7 @@ async function approveAndOpenExport(page: Page, names: string[]) {
   await openReview(page);
   for (const name of names) await decisionButton(page, "Goedkeuren", name).click();
   await page.getByRole("link", { name: `Naar export (${names.length})` }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Deze kandidaten komen in het bestand" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /^Goedgekeurd: \d+ kandida/ })).toBeVisible();
 }
 
 test.describe("Exporteren naar Word", () => {
@@ -28,7 +28,7 @@ test.describe("Exporteren naar Word", () => {
     const list = page.getByRole("list").filter({ hasText: "Lotte Voorbeeld" });
     await expect(list.getByRole("listitem")).toHaveCount(2);
     await expect(page.getByText("Nog 7 kandidaten te beoordelen. Die komen niet in het bestand.")).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: "Namen en links naar profielen meenemen" })).not.toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Namen en links meenemen" })).not.toBeChecked();
     await expectNoHorizontalScroll(page);
   });
 
@@ -51,7 +51,7 @@ test.describe("Exporteren naar Word", () => {
 
   test("neemt namen en links alleen mee als je dat aanzet", async ({ page }) => {
     await approveAndOpenExport(page, ["Lotte Voorbeeld"]);
-    await page.getByRole("checkbox", { name: "Namen en links naar profielen meenemen" }).check();
+    await page.getByRole("checkbox", { name: "Namen en links meenemen" }).check();
 
     const { text } = await downloadDocumentText(page);
 
@@ -62,7 +62,7 @@ test.describe("Exporteren naar Word", () => {
 
   test("HTML uit de bron staat als gewone tekst in het bestand", async ({ page }) => {
     await approveAndOpenExport(page, ["Sanne Testgeval"]);
-    await page.getByRole("checkbox", { name: "Namen en links naar profielen meenemen" }).check();
+    await page.getByRole("checkbox", { name: "Namen en links meenemen" }).check();
 
     const { text } = await downloadDocumentText(page);
 

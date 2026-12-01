@@ -69,10 +69,10 @@ describe("CandidateDetail", () => {
     expect(screen.getAllByRole("heading").map((heading) => `${heading.tagName} ${heading.textContent}`)).toEqual([
       "H1 Lotte Voorbeeld",
       "H2 Waarom voorgesteld",
-      "H2 Eisen uit de vacature",
-      "H2 Over het profiel",
+      "H2 Eisen",
+      "H2 Gegevens",
       "H2 Samenvatting",
-      "H2 Tekst van het profiel",
+      "H2 Tekst van de bron",
       "H2 Jouw besluit",
     ]);
   });
@@ -131,11 +131,11 @@ describe("CandidateDetail", () => {
     await nameHeading("Noor Neppers");
 
     expect(container.querySelector("[data-ai-label]")).toBeNull();
-    expect(screen.getByText(/Nog niet beoordeeld door AI/)).toBeInTheDocument();
+    expect(screen.queryByText(/beoordeeld door AI/)).toBeNull();
     expect(screen.queryByRole("heading", { name: "Waarom voorgesteld" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Samenvatting" })).toBeNull();
     expect(screen.getByText("Mbo Laboratoriumtechniek (fictief)")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /ORCID-profiel/ })).toHaveAttribute("href", "https://orcid.example/0000-0000-0000-0009");
+    expect(screen.getByRole("link", { name: /^ORCID\W/ })).toHaveAttribute("href", "https://orcid.example/0000-0000-0000-0009");
   });
 
   it("toont een privéprofiel zonder naam en zonder bronnen", async () => {
@@ -144,7 +144,7 @@ describe("CandidateDetail", () => {
     expect(await nameHeading("Onbekend profiel")).toBeInTheDocument();
     // Bij "Gevonden via" (en bij de eis, die ook geen bron heeft).
     expect(screen.getByText("Gevonden via", { selector: "dt" }).nextElementSibling).toHaveTextContent("Geen bron bekend.");
-    expect(screen.getByText("De bron heeft geen profieltekst.")).toBeInTheDocument();
+    expect(screen.getByText("De bron gaf geen tekst.")).toBeInTheDocument();
   });
 
   describe("besluit", () => {
@@ -156,8 +156,8 @@ describe("CandidateDetail", () => {
 
       await user.click(within(decisionPanel()).getByRole("button", { name: /Goedkeuren/ }));
 
-      expect(await screen.findByText("Goedgekeurd", { selector: ".decision-badge" })).toBeInTheDocument();
-      expect(within(decisionPanel()).getByText("Benaderingsmail bekijken en aanpassen").closest("details")).toHaveAttribute("open");
+      expect(await screen.findByText(/Goedgekeurd/, { selector: ".decision-buttons__status" })).toBeInTheDocument();
+      expect(within(decisionPanel()).getByText("Benaderingsmail").closest("details")).toHaveAttribute("open");
       expect(within(decisionPanel()).getByRole("textbox", { name: /Mailvoorstel/ })).toBeInTheDocument();
       await waitFor(() =>
         expect(
@@ -174,7 +174,7 @@ describe("CandidateDetail", () => {
 
       await user.click(within(decisionPanel()).getByRole("button", { name: /Afwijzen/ }));
 
-      const done = await screen.findByText("Pieter Proefpersoon is afgewezen en verwijderd. Deze kandidaat komt niet in de export.");
+      const done = await screen.findByText("Pieter Proefpersoon is afgewezen en verwijderd.");
       await waitFor(() => expect(done).toHaveFocus());
       expect(screen.getByRole("link", { name: "Volgende kandidaat: Eva Fictief" })).toHaveAttribute(
         "href",

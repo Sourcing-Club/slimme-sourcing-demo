@@ -35,8 +35,8 @@ export function ReviewProgress({ searchId, counts, showReviewLink = false }: Rev
         <Alert type="ok">
           <Paragraph>
             {counts.approved > 0
-              ? "Je hebt alle kandidaten beoordeeld. Zet de goedgekeurde kandidaten in een Word-bestand."
-              : "Je hebt alle kandidaten beoordeeld."}
+              ? "Alles beoordeeld. Je kunt nu exporteren."
+              : "Alles beoordeeld."}
           </Paragraph>
         </Alert>
       )}

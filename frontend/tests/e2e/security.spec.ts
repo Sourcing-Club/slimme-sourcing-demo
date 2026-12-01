@@ -97,7 +97,7 @@ test.describe("XSS op de kandidaatschermen", () => {
   test("scherm 6 toont HTML uit de bron als tekst en voert niets uit", async ({ page }) => {
     const dialogs = failOnDialog(page);
     await openReview(page);
-    await page.getByRole("link", { name: "Bekijk het hele profiel van Sanne Testgeval" }).click();
+    await page.getByRole("link", { name: "Alle details van Sanne Testgeval" }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: "Sanne Testgeval" })).toBeVisible();
     await expect(page.getByText(`Over mij: ${XSS_PAYLOAD}`)).toBeVisible();
@@ -110,7 +110,7 @@ test.describe("XSS op de kandidaatschermen", () => {
 
   test("een javascript:-link of http-link van de bron is geen klikbare link", async ({ page }) => {
     await openReview(page);
-    await page.getByRole("link", { name: "Bekijk het hele profiel van Eva Fictief" }).click();
+    await page.getByRole("link", { name: "Alle details van Eva Fictief" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Eva Fictief" })).toBeVisible();
 
     await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0);
@@ -138,7 +138,7 @@ test.describe("XSS op de kandidaatschermen", () => {
     const violations = await collectCspViolations(page);
     await openReview(page);
     await decisionButton(page, "Goedkeuren", "Lotte Voorbeeld").click();
-    await page.getByRole("link", { name: "Bekijk het hele profiel van Lotte Voorbeeld" }).click();
+    await page.getByRole("link", { name: "Alle details van Lotte Voorbeeld" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Lotte Voorbeeld" })).toBeVisible();
     await page.getByRole("link", { name: "Kandidaten beoordelen" }).first().click();
     await page.getByRole("link", { name: "Naar export (1)" }).click();
