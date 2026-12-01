@@ -135,8 +135,7 @@ export function SearchStatus({ searchId }: { searchId: string }) {
               {failed.length === 1 ? "Eén bron gaf een fout" : `${failed.length} bronnen gaven een fout`}
             </Heading>
             <Paragraph>
-              {failed.map((source) => source.name).join(", ")}: hier kunnen kandidaten missen. De resultaten van de
-              andere bronnen zie je gewoon.
+              {failed.map((source) => source.name).join(", ")}: hier kunnen kandidaten ontbreken.
             </Paragraph>
           </Alert>
         )}

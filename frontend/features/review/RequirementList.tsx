@@ -2,6 +2,7 @@ import { Paragraph } from "@rijkshuisstijl-community/components-react";
 import type { Requirement, RequirementStatus, SourceRef } from "@/api/types";
 import { AiText } from "@/components/AiText";
 import { SourceLink } from "@/components/SourceLink";
+import { sourceName } from "./candidate-text";
 
 // Nederlandse namen voor de vier statussen (featurekaart scherm 5). Als tekst, niet alleen als kleur (WCAG 1.4.1).
 export const STATUS_LABELS: Record<RequirementStatus, string> = {
@@ -28,7 +29,7 @@ function RequirementSource({ requirement, sources }: { requirement: Requirement;
   if (!source) return <>Geen bron bekend.</>;
   return (
     <>
-      Bron: <SourceLink url={source.url}>{source.label}</SourceLink>
+      Bron: <SourceLink url={source.url}>{sourceName(source.label)}</SourceLink>
     </>
   );
 }

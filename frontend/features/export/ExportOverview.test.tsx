@@ -77,7 +77,7 @@ describe("ExportOverview", () => {
     const list = await screen.findByRole("list");
     const names = within(list).getAllByRole("listitem").map((item) => item.querySelector("strong")?.textContent);
     expect(names).toEqual(["Lotte Voorbeeld", "Jan Jansen-Fictief"]); // hoogste score eerst, zonder Pieter (open)
-    expect(screen.getByText(/2 kandidaten, door jou goedgekeurd/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Goedgekeurd: 2 kandidaten" })).toBeInTheDocument();
   });
 
   it("waarschuwt vóór de download als er nog kandidaten te beoordelen zijn, met een link terug", async () => {
@@ -148,7 +148,7 @@ describe("ExportOverview", () => {
     const user = userEvent.setup();
     renderWithQuery(<ExportOverview searchId={SEARCH_ID} />);
 
-    expect(await screen.findByRole("checkbox", { name: /Namen en links naar profielen meenemen/ })).not.toBeChecked();
+    expect(await screen.findByRole("checkbox", { name: /Namen en links meenemen/ })).not.toBeChecked();
     await clickDownload(user);
     await waitFor(() => expect(downloadSpy).toHaveBeenCalled());
 
@@ -166,7 +166,7 @@ describe("ExportOverview", () => {
     const user = userEvent.setup();
     renderWithQuery(<ExportOverview searchId={SEARCH_ID} />);
 
-    await user.click(await screen.findByRole("checkbox", { name: /Namen en links naar profielen meenemen/ }));
+    await user.click(await screen.findByRole("checkbox", { name: /Namen en links meenemen/ }));
     await clickDownload(user);
     await waitFor(() => expect(downloadSpy).toHaveBeenCalled());
 
@@ -181,7 +181,7 @@ describe("ExportOverview", () => {
     const user = userEvent.setup();
     renderWithQuery(<ExportOverview searchId={SEARCH_ID} />);
 
-    await user.click(await screen.findByRole("checkbox", { name: /Namen en links naar profielen meenemen/ }));
+    await user.click(await screen.findByRole("checkbox", { name: /Namen en links meenemen/ }));
     await clickDownload(user);
 
     // Er staat ook een melding dat Pieter nog open staat; deze gaat over wat de server stuurde.
@@ -197,7 +197,7 @@ describe("ExportOverview", () => {
     const counter = mockBackend([fixture("kand-sterk", "open")]);
     renderWithQuery(<ExportOverview searchId={SEARCH_ID} />);
 
-    expect(await screen.findByText(/Je hebt nog geen kandidaten goedgekeurd/)).toBeInTheDocument();
+    expect(await screen.findByText(/Je hebt nog niemand goedgekeurd/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
     // De volgende stap als knop: eerst beoordelen.
     expect(screen.getByRole("link", { name: "Naar kandidaten beoordelen" })).toHaveAttribute(

@@ -154,7 +154,7 @@ test.describe("Toegankelijkheid kandidaatschermen", () => {
 
   test("de details van een kandidaat, ook na afwijzen", async ({ page }) => {
     await openReview(page);
-    await page.getByRole("link", { name: "Bekijk het hele profiel van Lotte Voorbeeld" }).click();
+    await page.getByRole("link", { name: "Alle details van Lotte Voorbeeld" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Lotte Voorbeeld" })).toBeVisible();
     // Bij het wisselen van pagina zet Next de titel net na de inhoud; zonder te wachten meldt axe soms "geen titel".
     await expect(page).toHaveTitle("Kandidaat · Slimme Sourcing");
@@ -167,8 +167,8 @@ test.describe("Toegankelijkheid kandidaatschermen", () => {
 
   test("de details van een kandidaat zonder AI-velden", async ({ page }) => {
     await openReview(page);
-    await page.getByRole("link", { name: "Bekijk het hele profiel van Noor Neppers" }).click();
-    await expect(page.getByText("Nog niet beoordeeld door AI.")).toBeVisible();
+    await page.getByRole("link", { name: "Alle details van Noor Neppers" }).click();
+    await expect(page.getByRole("heading", { level: 2, name: "Gegevens" })).toBeVisible();
     await expect(page).toHaveTitle("Kandidaat · Slimme Sourcing");
     await expectNoAxeViolations(page);
   });
@@ -177,7 +177,7 @@ test.describe("Toegankelijkheid kandidaatschermen", () => {
     await openReview(page);
     await decisionButton(page, "Goedkeuren", "Lotte Voorbeeld").click();
     await page.getByRole("link", { name: "Naar export (1)" }).click();
-    await expect(page.getByRole("heading", { level: 2, name: "Deze kandidaten komen in het bestand" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: /^Goedgekeurd: \d+ kandida/ })).toBeVisible();
     await expect(page).toHaveTitle("Exporteren naar Word · Slimme Sourcing");
     await expectNoAxeViolations(page);
 
@@ -219,7 +219,7 @@ test.describe("Toegankelijkheid kandidaatschermen", () => {
     await page.getByRole("link", { name: "Naar export (1)" }).focus();
     await page.keyboard.press("Enter");
 
-    const names = page.getByRole("checkbox", { name: "Namen en links naar profielen meenemen" });
+    const names = page.getByRole("checkbox", { name: "Namen en links meenemen" });
     await names.focus();
     await page.keyboard.press("Space");
     await expect(names).toBeChecked();

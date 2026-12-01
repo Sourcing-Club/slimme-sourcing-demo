@@ -85,7 +85,7 @@ export function ExportOverview({ searchId }: { searchId: string }) {
     return (
       <div className="export-overview">
         <Paragraph>
-          Je hebt nog geen kandidaten goedgekeurd. Alleen goedgekeurde kandidaten komen in het Word-bestand.
+          Je hebt nog niemand goedgekeurd. Alleen goedgekeurde kandidaten komen in het bestand.
         </Paragraph>
         <Paragraph>
           {/* De volgende stap: eerst beoordelen. Een link die eruitziet als knop (andere pagina). */}
@@ -101,10 +101,6 @@ export function ExportOverview({ searchId }: { searchId: string }) {
 
   return (
     <div className="export-overview">
-      <Paragraph className="export-overview__intro">
-        Alleen kandidaten die jij hebt goedgekeurd komen in het bestand. Controleer de lijst en download daarna het bestand.
-      </Paragraph>
-
       {/* Niet alles beoordeeld: zeg het vóór de download, zodat niemand per ongeluk ontbreekt. */}
       {open > 0 && (
         <Alert type="warning" role="note">
@@ -117,8 +113,9 @@ export function ExportOverview({ searchId }: { searchId: string }) {
         </Alert>
       )}
 
-      <Heading level={2} appearanceLevel={3}>Deze kandidaten komen in het bestand</Heading>
-      <Paragraph>{candidateCountText(approved.length)}, door jou goedgekeurd.</Paragraph>
+      <Heading level={2} appearanceLevel={3}>
+        Goedgekeurd: {candidateCountText(approved.length)}
+      </Heading>
       <ol className="utrecht-ordered-list utrecht-ordered-list--distanced export-overview__list">
         {approved.map((candidate) => (
           <li key={candidate.id} className="utrecht-ordered-list__item">
@@ -137,14 +134,13 @@ export function ExportOverview({ searchId }: { searchId: string }) {
 
       <Heading level={2} appearanceLevel={3}>Word-bestand maken</Heading>
       <FormFieldCheckboxOption
-        label="Namen en links naar profielen meenemen"
-        description="Staat dit uit, dan is het bestand geanonimiseerd: zonder namen en zonder links. Zet dit alleen aan als je het bestand met namen nodig hebt."
+        label="Namen en links meenemen"
+        description="Uit: het bestand is geanonimiseerd."
         checked={includeNames}
         onChange={(event) => setIncludeNames(event.currentTarget.checked)}
       />
-      <Paragraph>
-        Het bestand wordt op jouw computer gemaakt en niet op de server bewaard. Tekst van de AI krijgt in het bestand
-        de markering &quot;[Gemaakt door AI]&quot;.
+      <Paragraph className="export-overview__note">
+        AI-tekst krijgt in het bestand de markering &quot;[Gemaakt door AI]&quot;.
       </Paragraph>
       <PrimaryActionButton
         type="button"
@@ -159,7 +155,7 @@ export function ExportOverview({ searchId }: { searchId: string }) {
         {exportToWord.isPending && <Paragraph>Het Word-bestand wordt gemaakt…</Paragraph>}
         {result && result.candidateCount > 0 && (
           <Paragraph>
-            Het Word-bestand met {candidateCountText(result.candidateCount)} is gedownload. Kijk in je map Downloads.
+            Het Word-bestand met {candidateCountText(result.candidateCount)} is gedownload.
           </Paragraph>
         )}
       </div>

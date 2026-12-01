@@ -77,7 +77,7 @@ export function CandidateList({ searchId }: CandidateListProps) {
   if (candidates.data.length === 0) {
     return (
       <div className="candidate-list">
-        <Paragraph>Er zijn geen kandidaten (meer) om te beoordelen. Afgewezen kandidaten zijn verwijderd.</Paragraph>
+        <Paragraph>Er zijn geen kandidaten meer.</Paragraph>
         <Paragraph>
           <Link href={searchHref(searchId)} className="nl-link">
             Terug naar de zoekopdracht
@@ -125,15 +125,12 @@ export function CandidateList({ searchId }: CandidateListProps) {
   return (
     <div className="candidate-list">
       <ReviewProgress searchId={searchId} counts={counts} />
-      <Paragraph className="candidate-list__intro">
-        Beoordeel elke kandidaat zelf. De app keurt niemand goed en verstuurt geen mail.
-      </Paragraph>
       <ReviewFilter value={filter} counts={counts} onChange={changeFilter} />
 
       {departedAtTop && departedNotice}
       {visible.length === 0 ? (
         <Paragraph>
-          {filter === "open" ? "Er zijn geen kandidaten meer te beoordelen." : "Je hebt nog niemand goedgekeurd."}
+          {filter === "open" ? "Alles is beoordeeld." : "Je hebt nog niemand goedgekeurd."}
         </Paragraph>
       ) : (
         visible.map((candidate) => (

@@ -419,34 +419,11 @@ body {
   --nl-paragraph-margin-block-end: 0;
 }
 
-/* Status van een kandidaat (features/review/DecisionBadge): tekst in een kader, kleur alleen als extra. */
-.decision-badge {
-  display: inline-block;
-  padding: 0.125rem var(--rhc-space-max-sm, 0.5rem);
-  border: 1px solid var(--rhc-color-border-default, currentcolor);
-  border-radius: var(--rhc-border-radius-sm, 4px);
-  background-color: var(--rhc-color-cool-grey-100, transparent);
-  color: var(--rhc-color-foreground-default);
-  font-size: 0.875rem;
-  font-weight: bold;
-  white-space: nowrap;
-}
-
-.decision-badge--approved {
-  border-color: var(--rhc-color-positive-500, currentcolor);
-  background-color: var(--rhc-color-positive-50, transparent);
-}
-
 /* Kandidaten beoordelen (features/review): stand en filter bovenaan, daaronder één kaart per kandidaat. */
 .candidate-list {
   display: grid;
   gap: var(--rhc-space-max-xl, 1.25rem);
   max-inline-size: 48rem;
-}
-
-.candidate-list__intro {
-  --nl-paragraph-margin-block-start: 0;
-  --nl-paragraph-margin-block-end: 0;
 }
 
 /* Melding op de plek van een kaart die net uit beeld ging (afgewezen of goedgekeurd). Krijgt de focus. */
@@ -526,10 +503,18 @@ body {
   --nl-paragraph-margin-block-end: 0;
 }
 
-.candidate-card__no-ai {
+.candidate-card__header > .match-score {
   --nl-paragraph-margin-block-start: 0;
   --nl-paragraph-margin-block-end: 0;
-  font-style: italic;
+}
+
+/* Goedgekeurd: een groene rand links, zodat je het in "Alle" in één oogopslag ziet. De tekst "✓ Goedgekeurd" staat bij de knoppen. */
+.candidate-card--approved {
+  border-inline-start: 6px solid var(--rhc-color-positive-500, currentcolor);
+}
+
+.candidate-card--approved .decision-buttons__status {
+  color: var(--rhc-color-positive-700, var(--rhc-color-foreground-default));
 }
 
 .candidate-card__requirements {
@@ -886,4 +871,9 @@ body {
 
 .export-overview__list {
   margin-block: 0;
+}
+
+.export-overview__note {
+  --nl-paragraph-color: var(--rhc-color-foreground-subtle);
+  --nl-paragraph-font-size: 0.875rem;
 }
