@@ -1,11 +1,11 @@
 import { Heading } from "@rijkshuisstijl-community/components-react";
 import { AdminSection } from "@/features/admin/AdminSection";
 import { ErrorLog } from "@/features/admin/ErrorLog";
-import { ExportLog } from "@/features/admin/ExportLog";
 import { ModelQuality } from "@/features/admin/ModelQuality";
 import { SystemStatus } from "@/features/admin/SystemStatus";
 
-// Scherm 8 (AOE Bijlage A): draait alles, matcht de AI nog goed, welke fouten waren er en wie exporteerde wat.
+// Scherm 8 (AOE Bijlage A): draait alles, matcht de AI nog goed en welke fouten waren er.
+// Geen blok met exports zoals in de wireframe: de Word-export is eruit, die paste niet bij de werkwijze van HR.
 export default function AdminPage() {
   return (
     <>
@@ -19,9 +19,6 @@ export default function AdminPage() {
       </AdminSection>
       <AdminSection id="errors" title="Laatste fouten">
         <ErrorLog />
-      </AdminSection>
-      <AdminSection id="exports" title="Exports van kandidatenlijsten">
-        <ExportLog />
       </AdminSection>
     </>
   );
