@@ -291,7 +291,10 @@ describe("SearchStatus met de nep-backend (zoals in npm run dev:mock)", () => {
     renderWithQuery(<SearchStatus searchId="zoek-001" />);
 
     const summary = await screen.findByRole("region", { name: "Kandidaten" });
-    expect(await within(summary).findByText(`${testCandidates.length} te beoordelen · 0 goedgekeurd`)).toBeInTheDocument();
+    // Twee verzoeken na elkaar (zoekopdracht, dan kandidaten): op een trage CI-runner duurt dat soms langer dan 1 s.
+    expect(
+      await within(summary).findByText(`${testCandidates.length} te beoordelen · 0 goedgekeurd`, undefined, { timeout: 3000 }),
+    ).toBeInTheDocument();
     expect(within(summary).getByRole("link", { name: "Kandidaten beoordelen" })).toHaveAttribute("href", "/searches/zoek-001/review");
     expect(within(summary).queryByRole("link", { name: /Naar export/ })).toBeNull();
   });
