@@ -192,12 +192,14 @@ async def get_search(search_id: UUID, response: Response, user: CurrentUser, db:
             )
             for row in sources
         ],
+        match_status=search.match_status,
         criteria=VacancyProfile.model_validate(search.criteria) if search.criteria else None,
     )
 
 
 @router.get("/{search_id}/candidates", response_model=list[Candidate], summary="Kandidaten van een zoekopdracht")
 async def list_candidates(search_id: UUID, user: CurrentUser, db: DbSession) -> list[Candidate]:
-    """Alle kandidaten die nog niet zijn afgewezen, in de volgorde waarin de bronnen ze vonden (scherm 5)."""
+    """Alle kandidaten die nog niet zijn afgewezen (scherm 5): eerst per groep en score, daarna in de volgorde waarin
+    de bronnen ze vonden."""
     search = await own_search(db, search_id, user)
     return [to_schema(candidate, sources) for candidate, sources in await load_candidates(db, search.id)]

@@ -9,7 +9,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import models
-from app.schemas.candidates import Candidate, Decision, SourceRef
+from app.schemas.candidates import Candidate, Decision, Requirement, SourceRef
+from app.services.matching import RequirementMatch, candidate_explanation, requirement_explanation
 from app.services.merge import headline, source_label
 
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
@@ -18,11 +19,11 @@ CandidateRows = list[tuple[models.Candidate, list[models.CandidateSource]]]
 
 
 async def load_candidates(db: AsyncSession, search_id: uuid.UUID, *, approved_only: bool = False) -> CandidateRows:
-    """De kandidaten van een zoekopdracht met hun bronnen, in de volgorde waarin de bronnen ze vonden."""
+    """De kandidaten van een zoekopdracht met hun bronnen, in de volgorde van scherm 5 (zie `_order`)."""
     query = select(models.Candidate).where(models.Candidate.search_id == search_id)
     if approved_only:
         query = query.where(models.Candidate.decision == "approved")
-    candidates = (await db.scalars(query.order_by(models.Candidate.position))).all()
+    candidates = sorted((await db.scalars(query)).all(), key=_order)
     rows = await db.scalars(
         select(models.CandidateSource).where(models.CandidateSource.candidate_id.in_([c.id for c in candidates]))
     )
@@ -35,7 +36,8 @@ async def load_candidates(db: AsyncSession, search_id: uuid.UUID, *, approved_on
 def to_schema(
     candidate: models.Candidate, sources: list[models.CandidateSource], decision: Decision | None = None
 ) -> Candidate:
-    """Kandidaat in de vorm van de frontend. De AI-velden blijven leeg: geen geschiktheidsscore (besluit 1)."""
+    """Kandidaat in de vorm van de frontend, met de beoordeling per eis als die er is."""
+    requirements = [RequirementMatch(**item) for item in candidate.requirements or []]
     return Candidate(
         id=candidate.id,
         search_id=candidate.search_id,
@@ -43,6 +45,19 @@ def to_schema(
         headline=headline(candidate.job_title, candidate.company),
         country=candidate.country,
         location=candidate.location,
+        score=candidate.score,
+        match_group=candidate.match_group,
+        explanation=candidate_explanation(requirements),
+        requirements=[
+            Requirement(
+                id=f"eis-{number}",
+                label=requirement.label,
+                must_have=requirement.must_have,
+                status=requirement.status,
+                explanation=requirement_explanation(requirement),
+            )
+            for number, requirement in enumerate(requirements, start=1)
+        ],
         decision=decision or candidate.decision,
         profile_text=candidate.profile_text,
         details=candidate.details or {},
@@ -52,6 +67,24 @@ def to_schema(
         ],
         mail_draft=candidate.mail_draft,
         mail_draft_edited_by_user=candidate.mail_draft_edited_by_user,
+    )
+
+
+_GROUP_ORDER = {"proposed": 0, "little_info": 1, "fails_requirement": 2}
+
+
+def _order(candidate: models.Candidate) -> tuple[int, int, int, int]:
+    """Eerst de groep (voorgesteld, weinig informatie, haalt een eis niet), dan de score, dan het aantal gehaalde
+    pluspunten, en dan de volgorde waarin de bronnen ze vonden. Zonder beoordeling is dat alleen die laatste."""
+    nice_to_haves = sum(
+        1 for item in candidate.requirements or [] if not item.get("must_have") and item.get("status") == "met"
+    )
+    score = candidate.score if candidate.score is not None else -1
+    return (
+        _GROUP_ORDER.get(candidate.match_group or "", len(_GROUP_ORDER)),
+        -score,
+        -nice_to_haves,
+        candidate.position,
     )
 
 

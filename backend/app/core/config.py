@@ -76,6 +76,9 @@ class Settings(BaseSettings):
     ollama_model: str | None = None
     # Zo lang mag het model over één vacature doen. Zonder videokaart kan dat ruim een minuut zijn.
     ai_timeout_seconds: int = Field(default=180, ge=10, le=600)
+    # Zo lang mag het beoordelen van alle kandidaten van één zoekopdracht duren (services/matching.py). Daarna is de
+    # zoekopdracht toch klaar, met kandidaten zonder beoordeling. Met de bronnen samen binnen 5 minuten.
+    matching_timeout_seconds: int = Field(default=60, ge=1, le=600)
 
     # Bewaartermijnen (AOE §5.2; nog af te stemmen met de privacy officer, #165). Een afgewezen kandidaat wordt
     # direct verwijderd; de rest ruimt de backend elk uur op.

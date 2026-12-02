@@ -12,6 +12,7 @@ import io
 import json
 import logging
 import re
+import time
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -27,6 +28,7 @@ from app.core.security import hash_password
 from app.db import models
 from app.main import create_app
 from app.services.candidates import iso_week, recent_weeks
+from app.services.matching import MatchResult, RequirementMatch
 from app.services.rate_limit import RateLimiters
 from app.services.searches import INTERRUPTED
 from tests.helpers import FakeTime, fixture_json, make_docx
@@ -176,14 +178,16 @@ def test_search_runs_in_the_background_and_gives_candidates(client: TestClient, 
         "Utrecht",
         "open",
     )
-    # Geen AI in deze backend: geen score, uitleg, eisen of mailvoorstel.
-    assert (first["score"], first["explanation"], first["summary"], first["requirements"], first["mailDraft"]) == (
-        None,
-        None,
-        None,
-        [],
-        None,
-    )
+    # De matching staat standaard uit: geen score, groep, uitleg, eisen of mailvoorstel.
+    assert search["matchStatus"] == "off"
+    assert (
+        first["score"],
+        first["matchGroup"],
+        first["explanation"],
+        first["summary"],
+        first["requirements"],
+        first["mailDraft"],
+    ) == (None, None, None, None, [], None)
     assert [(s["methodId"], s["label"], s["url"]) for s in first["sources"]] == [
         ("linkedin-xray", "LinkedIn-profiel", "https://nl.linkedin.com/in/fictief-testprofiel-1")
     ]
@@ -812,6 +816,8 @@ def test_model_quality_has_eight_weeks_with_the_decisions_of_this_week(client: T
 class RecordingMatcher:
     """Onthoudt wat hij te beoordelen kreeg. Met `error` gooit hij die fout, zoals een kapot beslismodel."""
 
+    model_version = "test-model"
+
     def __init__(self, error: Exception | None = None) -> None:
         self.calls: list[tuple] = []
         self.error = error
@@ -859,9 +865,178 @@ def test_search_stays_usable_when_the_matcher_fails(
     _wait(client)
 
     search = client.get(f"/api/v1/searches/{search_id}").json()
-    assert (search["status"], search["candidateCount"]) == ("done", 3)
+    assert (search["status"], search["matchStatus"], search["candidateCount"]) == ("done", "failed", 3)
     candidates = client.get(f"/api/v1/searches/{search_id}/candidates").json()
-    assert [candidate["score"] for candidate in candidates] == [None, None, None]
+    assert [(candidate["score"], candidate["matchGroup"]) for candidate in candidates] == [(None, None)] * 3
     # Voor de beheerder: een eigen Nederlandse melding, zonder de tekst van de fout.
     [error] = admin.get("/api/v1/admin/errors").json()
     assert error["message"] == "Kandidaten beoordelen mislukt door een onverwachte fout (RuntimeError)."
+
+
+class ScriptedMatcher:
+    """Beoordeelt de n-de kandidaat met het n-de paar statussen: (harde eis, pluspunt). Met `release` wacht hij."""
+
+    model_version = "test-model"
+
+    def __init__(self, *script: tuple[str, str]) -> None:
+        self.script = script
+        self.release: asyncio.Event | None = None
+
+    async def match(self, vacancy, candidates):
+        if self.release is not None:
+            await self.release.wait()
+        return [
+            MatchResult(
+                candidate.candidate_id,
+                [
+                    RequirementMatch("Hbo-opleiding Bos- en natuurbeheer", True, hard, 0.9),
+                    RequirementMatch("Rijbewijs B", False, nice, 0.8),
+                ],
+            )
+            for candidate, (hard, nice) in zip(candidates, self.script, strict=True)
+        ]
+
+
+def test_assessed_candidates_come_in_groups_with_score_and_requirements(
+    client: TestClient, db_url: str, network: FakeNetwork
+) -> None:
+    # De fixture geeft Testpersoon Een, Voorbeeld Twee en Fictief Drie, in die volgorde.
+    client.app.state.search_runtime.matcher = ScriptedMatcher(
+        ("unknown", "met"), ("met", "unknown"), ("not_met", "met")
+    )
+    search_id = _start(client)
+    _wait(client)
+
+    search = client.get(f"/api/v1/searches/{search_id}").json()
+    assert (search["status"], search["matchStatus"]) == ("done", "done")
+    assert _sql(db_url, select(models.Search.match_model)) == [("test-model",)]
+    candidates = client.get(f"/api/v1/searches/{search_id}/candidates").json()
+    assert [(c["name"], c["matchGroup"], c["score"]) for c in candidates] == [
+        ("Voorbeeld Twee", "proposed", 100),
+        ("Testpersoon Een", "little_info", 0),
+        ("Fictief Drie", "fails_requirement", 0),
+    ]
+    assert [c["explanation"] for c in candidates] == [
+        "1 van 1 harde eisen gehaald.",
+        "0 van 1 harde eisen gehaald, 1 onbekend.",
+        "0 van 1 harde eisen gehaald, 1 niet gehaald.",
+    ]
+    assert candidates[0]["requirements"] == [
+        {
+            "id": "eis-1",
+            "label": "Hbo-opleiding Bos- en natuurbeheer",
+            "mustHave": True,
+            "status": "met",
+            "explanation": "Volgens de beoordeling wel (90% zeker).",
+            "sourceId": None,
+        },
+        {
+            "id": "eis-2",
+            "label": "Rijbewijs B",
+            "mustHave": False,
+            "status": "unknown",
+            "explanation": "Niet te zeggen uit het profiel.",
+            "sourceId": None,
+        },
+    ]
+    assert client.get(f"/api/v1/candidates/{candidates[0]['id']}").json() == candidates[0]
+
+
+def test_search_answers_202_while_the_candidates_are_assessed(client: TestClient, network: FakeNetwork) -> None:
+    matcher = ScriptedMatcher(("met", "met"), ("met", "met"), ("met", "met"))
+    matcher.release = asyncio.Event()
+    client.app.state.search_runtime.matcher = matcher
+    search_id = _start(client)
+
+    for _ in range(500):  # wachten tot de bronnen klaar zijn en het beoordelen loopt
+        response = client.get(f"/api/v1/searches/{search_id}")
+        if response.json()["matchStatus"] == "running":
+            break
+        time.sleep(0.01)
+    assert response.status_code == 202
+    assert response.json()["status"] == "running"
+    assert [source["status"] for source in response.json()["sources"]] == ["done"]
+
+    client.portal.call(matcher.release.set)
+    _wait(client)
+    done = client.get(f"/api/v1/searches/{search_id}")
+    assert (done.status_code, done.json()["status"], done.json()["matchStatus"]) == (200, "done", "done")
+
+
+class SlowMatcher:
+    model_version = "test-model"
+
+    async def match(self, vacancy, candidates):
+        await asyncio.sleep(30)
+        return []
+
+
+def test_too_slow_assessment_gives_candidates_without_assessment(
+    make_settings, db_url: str, network: FakeNetwork, admin: TestClient
+) -> None:
+    client = _client(make_settings, db_url, network, matching_timeout_seconds=1)
+    try:
+        client.app.state.search_runtime.matcher = SlowMatcher()
+        search_id = _start(client)
+        _wait(client)
+
+        search = client.get(f"/api/v1/searches/{search_id}").json()
+        candidates = client.get(f"/api/v1/searches/{search_id}/candidates").json()
+    finally:
+        client.__exit__(None, None, None)
+
+    assert (search["status"], search["matchStatus"], len(candidates)) == ("done", "failed", 3)
+    assert all(candidate["score"] is None for candidate in candidates)
+    [error] = admin.get("/api/v1/admin/errors").json()
+    assert error["message"] == "Kandidaten beoordelen duurde te lang (meer dan 1 seconden)."
+
+
+def test_search_that_was_only_assessing_during_a_restart_keeps_its_candidates(
+    make_settings, db_url: str, network: FakeNetwork
+) -> None:
+    [(user_id,)] = _sql(db_url, select(models.User.id).where(models.User.email == RECRUITER))
+    search_id = uuid.uuid4()
+    now = datetime.now(UTC)
+    _sql(
+        db_url,
+        insert(models.Search).values(
+            id=search_id,
+            user_id=user_id,
+            vacancy_title="Verzonnen vacature",
+            region="nl",
+            status="running",
+            match_status="running",
+            candidate_count=1,
+            created_at=now,
+            expires_at=now + timedelta(days=30),
+        ),
+    )
+    _sql(db_url, insert(models.SearchSource).values(search_id=search_id, source_id="linkedin-xray", status="done"))
+    _sql(
+        db_url,
+        insert(models.Candidate).values(
+            id=uuid.uuid4(),
+            search_id=search_id,
+            position=0,
+            name="Fictief Persoon",
+            job_title="Inspecteur natuur",
+            company="Provincie Voorbeeld",
+            location="Utrecht",
+            country="Nederland",
+            profile_text="Verzonnen profiel.",
+            details={},
+            decision="open",
+            created_at=now,
+            expires_at=now + timedelta(days=28),
+        ),
+    )
+
+    client = _client(make_settings, db_url, network)  # opstarten = onderbroken zoekopdrachten nakijken
+    try:
+        search = client.get(f"/api/v1/searches/{search_id}").json()
+        candidates = client.get(f"/api/v1/searches/{search_id}/candidates").json()
+    finally:
+        client.__exit__(None, None, None)
+
+    assert (search["status"], search["matchStatus"], search["sources"][0]["status"]) == ("done", "failed", "done")
+    assert [(candidate["name"], candidate["score"]) for candidate in candidates] == [("Fictief Persoon", None)]
