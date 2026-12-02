@@ -34,8 +34,8 @@ export function MailDraft({ searchId, candidateId, mailDraft }: MailDraftProps) 
         label="Mailvoorstel"
         description={
           saved === ""
-            ? "Er is nog geen voorstel. Schrijf zelf een bericht en noem waar je de kandidaat vond. De app verstuurt niets automatisch."
-            : "Pas de tekst aan voordat je hem zelf verstuurt. Laat staan waar je de kandidaat vond. De app verstuurt niets automatisch."
+            ? "Nog geen voorstel. Noem in je bericht waar je de kandidaat vond."
+            : "Laat staan waar je de kandidaat vond."
         }
         value={value}
         onChange={(event) => setValue(event.currentTarget.value)}
@@ -51,7 +51,25 @@ export function MailDraft({ searchId, candidateId, mailDraft }: MailDraftProps) 
         Wijziging opslaan
       </SecondaryActionButton>
       {save.isSuccess && value === saved && <p role="status">De wijziging is opgeslagen.</p>}
-      {save.isError && <ErrorMessage {...toErrorMessageProps(save.error, "Opslaan is mislukt")} />}
+      {save.isError && <ErrorMessage {...toErrorMessageProps(save.error, "Opslaan is mislukt")} headingLevel={3} />}
     </div>
+  );
+}
+
+type MailDraftDisclosureProps = MailDraftProps & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+// Het mailvoorstel als uitklapblok, alleen bij een goedgekeurde kandidaat (besluit Joran, 24-11-2026): je mailt
+// alleen wie je goedkeurt, en zo blijft de kaart kort. <details> werkt zonder JavaScript met toetsenbord en schermlezer.
+export function MailDraftDisclosure({ open, onOpenChange, ...mailDraft }: MailDraftDisclosureProps) {
+  return (
+    <details className="mail-disclosure" open={open} onToggle={(event) => onOpenChange(event.currentTarget.open)}>
+      <summary className="mail-disclosure__summary">Benaderingsmail</summary>
+      <div className="mail-disclosure__content">
+        <MailDraft {...mailDraft} />
+      </div>
+    </details>
   );
 }

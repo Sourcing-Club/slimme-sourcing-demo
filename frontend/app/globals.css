@@ -384,12 +384,93 @@ body {
   text-align: center;
 }
 
-/* Kandidaten beoordelen (features/review): één kaart per kandidaat, onder elkaar. */
+/* Kruimelpad binnen een zoekopdracht (features/search-nav, scherm 4 t/m 6). Lange namen breken af op 320 px. */
+.search-breadcrumb {
+  margin-block-end: var(--rhc-space-max-md, 1rem);
+  overflow-wrap: anywhere;
+}
+
+.search-breadcrumb .utrecht-breadcrumb-nav__list {
+  flex-wrap: wrap;
+  row-gap: var(--rhc-space-max-xs, 0.25rem);
+}
+
+/* Kop van een pagina (components/PageHeading): context klein erboven, label ernaast. Smal: label onder de kop. */
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  /* Het label direct naast de kop, op de onderkant van de kop uitgelijnd. */
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: var(--rhc-space-max-sm, 0.5rem) var(--rhc-space-max-md, 1rem);
+  margin-block-end: var(--rhc-space-max-lg, 1.5rem);
+  overflow-wrap: break-word;
+}
+
+.page-heading__titles {
+  min-inline-size: 0;
+}
+
+/* Alinea's van NL Design System (.nl-paragraph) stel je in via hun tokens: hun CSS laadt na deze en wint anders. */
+.page-heading__context {
+  --nl-paragraph-color: var(--rhc-color-foreground-subtle);
+  --nl-paragraph-font-weight: bold;
+  --nl-paragraph-margin-block-start: 0;
+  --nl-paragraph-margin-block-end: 0;
+}
+
+/* Kandidaten beoordelen (features/review): stand en filter bovenaan, daaronder één kaart per kandidaat. */
 .candidate-list {
   display: grid;
-  gap: var(--rhc-space-max-2xl, 1.5rem);
+  gap: var(--rhc-space-max-xl, 1.25rem);
   max-inline-size: 48rem;
-  margin-block-start: var(--rhc-space-max-md, 1rem);
+}
+
+/* Melding op de plek van een kaart die net uit beeld ging (afgewezen of goedgekeurd). Krijgt de focus. */
+.candidate-list__departed {
+  --nl-paragraph-font-weight: bold;
+  --nl-paragraph-margin-block-start: 0;
+  --nl-paragraph-margin-block-end: 0;
+  padding: var(--rhc-space-max-md, 0.75rem) var(--rhc-space-max-lg, 1rem);
+  border: 1px dashed var(--rhc-color-border-default, currentcolor);
+  border-radius: var(--rhc-border-radius-md, 8px);
+}
+
+/* Stand en volgende stap (features/review/ReviewProgress), op scherm 4 en 5. */
+.review-progress {
+  display: grid;
+  justify-items: start;
+  gap: var(--rhc-space-max-md, 0.75rem);
+}
+
+.review-progress > .utrecht-alert {
+  justify-self: stretch;
+}
+
+.review-progress__counts {
+  --nl-paragraph-font-size: 1.25rem;
+  --nl-paragraph-font-weight: bold;
+  --nl-paragraph-margin-block-start: 0;
+  --nl-paragraph-margin-block-end: 0;
+}
+
+.review-progress__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rhc-space-max-md, 1rem);
+}
+
+/* Filter: keuzerondjes naast elkaar als het past, op 320 px onder elkaar. */
+.review-filter .utrecht-form-fieldset__fieldset,
+.review-filter fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--rhc-space-max-xl, 1.5rem);
+}
+
+.review-filter legend {
+  inline-size: 100%;
 }
 
 .candidate-card {
@@ -403,8 +484,65 @@ body {
   overflow-wrap: anywhere;
 }
 
-.candidate-card__decision {
-  font-weight: bold;
+/* Naam en status-label op één regel; smal: label eronder. */
+.candidate-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rhc-space-max-sm, 0.5rem) var(--rhc-space-max-md, 1rem);
+}
+
+.candidate-card__name {
+  margin-block: 0;
+}
+
+.candidate-card__meta {
+  /* Direct onder de naam: hoort erbij. */
+  --nl-paragraph-margin-block-start: calc(-1 * var(--rhc-space-max-sm, 0.5rem));
+  --nl-paragraph-margin-block-end: 0;
+}
+
+.candidate-card__header > .match-score {
+  --nl-paragraph-margin-block-start: 0;
+  --nl-paragraph-margin-block-end: 0;
+}
+
+/* Goedgekeurd: een groene rand links, zodat je het in "Alle" in één oogopslag ziet. De tekst "✓ Goedgekeurd" staat bij de knoppen. */
+.candidate-card--approved {
+  border-inline-start: 6px solid var(--rhc-color-positive-500, currentcolor);
+}
+
+.candidate-card--approved .decision-buttons__status {
+  color: var(--rhc-color-positive-700, var(--rhc-color-foreground-default));
+}
+
+.candidate-card__requirements {
+  display: grid;
+  gap: var(--rhc-space-max-sm, 0.5rem);
+}
+
+.candidate-card__requirements .utrecht-heading-5,
+.candidate-card__requirements h3 {
+  margin-block: 0;
+}
+
+/* Knoppen links, link naar het hele profiel rechts; smal: onder elkaar. */
+.candidate-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--rhc-space-max-md, 1rem);
+  padding-block-start: var(--rhc-space-max-md, 1rem);
+  border-block-start: 1px solid var(--rhc-color-border-subtle, currentcolor);
+}
+
+.candidate-card__details-link {
+  /* Groot genoeg om aan te tikken (WCAG 2.5.8), en even groot als de tekst op de kaart. */
+  display: inline-block;
+  padding-block: var(--rhc-space-max-xs, 0.25rem);
+  font-size: var(--nl-paragraph-font-size, inherit);
 }
 
 /* Eisen uit de vacature: geen bolletjes, wel ruimte tussen de eisen. */
@@ -416,8 +554,87 @@ body {
   list-style: none;
 }
 
+/* Op de kaart: status, eis en bron op één regel als het past. */
+.requirement-list--compact {
+  gap: var(--rhc-space-max-xs, 0.25rem);
+  font-size: var(--nl-paragraph-font-size, inherit);
+  line-height: var(--nl-paragraph-line-height, inherit);
+}
+
+/* Twee kolommen: status links (vaste breedte), eis en bron rechts. Zo staan de statussen onder elkaar. */
+.requirement-list--compact .requirement-list__item {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  column-gap: var(--rhc-space-max-sm, 0.5rem);
+  align-items: baseline;
+}
+
+/* Smal scherm: status boven de eis, zodat lange woorden niet midden in het woord afbreken. */
+@media (max-width: 35.9375em) {
+  .requirement-list--compact .requirement-list__item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.requirement-list--compact .requirement-list__source {
+  color: var(--rhc-color-foreground-subtle);
+}
+
 .requirement-status {
   font-weight: bold;
+}
+
+/* Feiten van het profiel (features/review/ProfileFacts): label links, waarde rechts; smal onder elkaar. */
+.profile-facts {
+  --rhc-data-summary-item-border-block-end-style: none;
+  --rhc-data-summary-item-key-row-padding-block-start: var(--rhc-space-max-xs, 0.25rem);
+  --rhc-data-summary-item-key-row-padding-block-end: 0;
+  --rhc-data-summary-item-value-row-padding-block-start: var(--rhc-space-max-xs, 0.25rem);
+  --rhc-data-summary-item-value-row-padding-block-end: 0;
+  margin-block: 0;
+}
+
+/* .profile-facts.rhc-data-summary: specifieker dan de regels van NL Design System, die na deze CSS laden. */
+.profile-facts.rhc-data-summary .rhc-data-summary__item-key {
+  flex: 0 0 11rem;
+}
+
+.profile-facts.rhc-data-summary .rhc-data-summary__item-value {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+/* Smal scherm: label boven de waarde, zonder extra ruimte. */
+@media (max-width: 35.9375em) {
+  .profile-facts.rhc-data-summary .rhc-data-summary__item {
+    flex-direction: column;
+    padding-block-end: var(--rhc-space-max-sm, 0.5rem);
+  }
+
+  .profile-facts.rhc-data-summary :is(.rhc-data-summary__item-key, .rhc-data-summary__item-value) {
+    flex: 0 0 auto;
+    padding-block: 0;
+  }
+}
+
+.profile-facts__quote .safe-text {
+  --nl-paragraph-margin-block-start: 0;
+  --nl-paragraph-margin-block-end: 0;
+}
+
+/* Bronnen naast elkaar, elk groot genoeg om aan te tikken (WCAG 2.5.8, minstens 24 px). */
+.profile-facts__sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--rhc-space-max-md, 1rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-facts__sources .source-link {
+  display: inline-block;
+  padding-block: var(--rhc-space-max-xs, 0.25rem);
 }
 
 /* Goedkeuren en afwijzen naast elkaar; op een smal scherm onder elkaar. */
@@ -429,7 +646,39 @@ body {
 .decision-buttons__actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--rhc-space-max-md, 1rem);
+}
+
+.decision-buttons__status {
+  --nl-paragraph-font-weight: bold;
+  --nl-paragraph-margin-block-start: 0;
+  --nl-paragraph-margin-block-end: 0;
+}
+
+/* Mailvoorstel als uitklapblok (features/review/MailDraft), alleen bij een goedgekeurde kandidaat. */
+.mail-disclosure {
+  border: 1px solid var(--rhc-color-border-default, currentcolor);
+  border-radius: var(--rhc-border-radius-md, 8px);
+}
+
+.mail-disclosure__summary {
+  padding: var(--rhc-space-max-md, 0.75rem) var(--rhc-space-max-lg, 1rem);
+  color: var(--rhc-color-foreground-link);
+  font-size: var(--nl-paragraph-font-size, inherit);
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.mail-disclosure__summary:focus-visible {
+  outline-color: var(--utrecht-focus-outline-color);
+  outline-offset: var(--utrecht-focus-outline-offset);
+  outline-style: var(--utrecht-focus-outline-style);
+  outline-width: var(--utrecht-focus-outline-width);
+}
+
+.mail-disclosure__content {
+  padding: 0 var(--rhc-space-max-lg, 1rem) var(--rhc-space-max-lg, 1rem);
 }
 
 .mail-draft {
@@ -444,13 +693,115 @@ body {
   justify-self: stretch;
 }
 
-/* Kandidaatdetails (features/candidate): onder elkaar, niet breder dan prettig leest. */
+/* Kandidaatdetails (features/candidate): inhoud links, "Jouw besluit" rechts. Smal: het besluit onder de inhoud. */
 .candidate-detail {
   display: grid;
   gap: var(--rhc-space-max-md, 1rem);
-  max-inline-size: 48rem;
   min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+
+.candidate-detail > .page-heading {
+  margin-block-end: 0;
+}
+
+.candidate-detail__meta {
+  --nl-paragraph-margin-block-start: 0;
+  --nl-paragraph-margin-block-end: 0;
+}
+
+.candidate-detail__layout {
+  display: grid;
+  gap: var(--rhc-space-max-2xl, 2rem);
+  align-items: start;
+}
+
+/* Vanaf 1024 px naast elkaar. De inhoud niet breder dan prettig leest. */
+@media (min-width: 64em) {
+  .candidate-detail__layout {
+    grid-template-columns: minmax(0, 46rem) minmax(18rem, 24rem);
+    justify-content: space-between;
+  }
+}
+
+.candidate-detail__main {
+  display: grid;
+  gap: var(--rhc-space-max-2xl, 1.75rem);
+  min-inline-size: 0;
+}
+
+.candidate-detail__section {
+  display: grid;
+  gap: var(--rhc-space-max-sm, 0.5rem);
+  min-inline-size: 0;
+}
+
+.candidate-detail__section > :is(h2, .utrecht-heading-2) {
+  margin-block-end: 0;
+}
+
+/* Het besluit als blok met een rand, zodat het opvalt naast de inhoud. */
+.candidate-detail__decision {
+  display: grid;
+  gap: var(--rhc-space-max-md, 1rem);
+  min-inline-size: 0;
+  padding: var(--rhc-space-max-lg, 1.5rem);
+  border: 1px solid var(--rhc-color-border-strong, currentcolor);
+  border-radius: var(--rhc-border-radius-md, 8px);
+}
+
+.candidate-detail__decision > :is(h2, .utrecht-heading-2) {
+  margin-block: 0;
+}
+
+.candidate-detail__decision > .nl-paragraph {
+  --nl-paragraph-margin-block-start: 0;
+  --nl-paragraph-margin-block-end: 0;
+}
+
+.candidate-detail__next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rhc-space-max-md, 1rem) var(--rhc-space-max-xl, 1.5rem);
+}
+
+/* Losse links (niet in een alinea) even groot als de tekst eromheen. */
+.candidate-detail__next-step > .nl-link,
+.candidate-detail__decision .nl-link {
+  font-size: var(--nl-paragraph-font-size, inherit);
+}
+
+.candidate-detail__rejected {
+  --nl-paragraph-margin-block-start: 0;
+  --nl-paragraph-margin-block-end: 0;
+}
+
+/* Vorige en volgende kandidaat (features/candidate/CandidatePager). */
+.candidate-pager {
+  display: grid;
+  gap: var(--rhc-space-max-sm, 0.5rem);
+  padding-block-start: var(--rhc-space-max-md, 1rem);
+  border-block-start: 1px solid var(--rhc-color-border-subtle, currentcolor);
+}
+
+.candidate-pager__position {
+  --nl-paragraph-color: var(--rhc-color-foreground-subtle);
+  --nl-paragraph-margin-block-start: 0;
+  --nl-paragraph-margin-block-end: 0;
+}
+
+.candidate-pager__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rhc-space-max-md, 1rem);
+}
+
+.candidate-pager__previous {
+  display: inline-block;
+  padding-block: var(--rhc-space-max-xs, 0.25rem);
+  font-size: var(--nl-paragraph-font-size, inherit);
 }
 
 /* Bronnen onder elkaar: elke link is hoog genoeg om goed aan te tikken (WCAG 2.5.8, minstens 24 px). */
@@ -466,16 +817,32 @@ body {
   gap: var(--rhc-space-max-md, 1rem);
   max-inline-size: 48rem;
   min-inline-size: 0;
-  margin-block-start: var(--rhc-space-max-md, 1rem);
   overflow-wrap: anywhere;
 }
 
-.search-status > :is(.utrecht-alert, .refresh-failed) {
+.search-status > :is(.utrecht-alert, .refresh-failed, .search-status__section) {
   justify-self: stretch;
 }
 
+.search-status__meta {
+  --nl-paragraph-color: var(--rhc-color-foreground-subtle);
+  --nl-paragraph-margin-block-start: calc(-1 * var(--rhc-space-max-md, 1rem));
+  --nl-paragraph-margin-block-end: 0;
+}
+
 .search-status__progress {
-  font-weight: bold;
+  --nl-paragraph-font-weight: bold;
+}
+
+/* Blokken "Kandidaten" en "Status per bron": kop met de inhoud eronder. */
+.search-status__section {
+  display: grid;
+  gap: var(--rhc-space-max-sm, 0.5rem);
+  margin-block-start: var(--rhc-space-max-md, 1rem);
+}
+
+.search-status__section > :is(h2, .utrecht-heading-2) {
+  margin-block: 0;
 }
 
 /* De lijst met bronnen zonder extra ruimte erboven en eronder: het blok regelt de ruimte al. */

@@ -1,4 +1,21 @@
-import type { Search, SourceProgress } from "@/api/types";
+import type { Search, SearchRegion, SourceProgress } from "@/api/types";
+import { daysLeft, formatDate } from "@/features/search-overview/format";
+
+const REGION_LABELS: Record<SearchRegion, string> = {
+  nl: "Nederland",
+  eu: "hele EU",
+};
+
+/**
+ * Eén regel onder de kop van scherm 4: wanneer gestart, waar gezocht en hoe lang nog bewaard.
+ * Bijv. "Gestart op 22-11-2026 · Zoekgebied: hele EU · Nog 28 dagen bewaard".
+ */
+export function searchMetaText(search: Pick<Search, "createdAt" | "expiresAt" | "region">, now = new Date()): string {
+  const days = daysLeft(search.expiresAt, now);
+  const retention = days === 0 ? "Wordt vandaag verwijderd" : `Nog ${days} ${days === 1 ? "dag" : "dagen"} bewaard`;
+  const region = search.region ? REGION_LABELS[search.region] : undefined;
+  return [`Gestart op ${formatDate(search.createdAt)}`, region && `Zoekgebied: ${region}`, retention].filter(Boolean).join(" · ");
+}
 
 /** "1 kandidaat" of "3 kandidaten". */
 export function candidateCountText(count: number): string {

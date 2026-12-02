@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SourceProgress } from "@/api/types";
-import { candidateCountText, failedSources, progressText } from "./status-text";
+import { candidateCountText, failedSources, progressText, searchMetaText } from "./status-text";
 
 const source = (methodId: string, status: SourceProgress["status"]): SourceProgress => ({
   methodId,
@@ -63,5 +63,24 @@ describe("progressText", () => {
 
   it("meldt een mislukte zoekopdracht", () => {
     expect(progressText({ status: "failed", candidateCount: 0, sources: [] })).toBe("De zoekopdracht is mislukt.");
+  });
+});
+
+describe("searchMetaText", () => {
+  const now = new Date("2026-11-24T12:00:00Z");
+  const base = { createdAt: "2026-11-22T08:00:00Z", expiresAt: "2026-12-22T08:00:00Z" };
+
+  it("noemt startdatum, zoekgebied en hoe lang de zoekopdracht nog bewaard wordt", () => {
+    expect(searchMetaText({ ...base, region: "eu" }, now)).toBe("Gestart op 22-11-2026 · Zoekgebied: hele EU · Nog 28 dagen bewaard");
+    expect(searchMetaText({ ...base, region: "nl" }, now)).toBe("Gestart op 22-11-2026 · Zoekgebied: Nederland · Nog 28 dagen bewaard");
+  });
+
+  it("laat het zoekgebied weg als de backend het niet stuurt", () => {
+    expect(searchMetaText(base, now)).toBe("Gestart op 22-11-2026 · Nog 28 dagen bewaard");
+  });
+
+  it("gebruikt enkelvoud bij 1 dag en zegt het als hij vandaag wordt verwijderd", () => {
+    expect(searchMetaText({ ...base, expiresAt: "2026-11-25T08:00:00Z" }, now)).toBe("Gestart op 22-11-2026 · Nog 1 dag bewaard");
+    expect(searchMetaText({ ...base, expiresAt: "2026-11-24T08:00:00Z" }, now)).toBe("Gestart op 22-11-2026 · Wordt vandaag verwijderd");
   });
 });
