@@ -252,6 +252,8 @@ De kandidaten van één zoekopdracht. Afgewezen kandidaten zitten er niet in: di
     "name": "Lotte Voorbeeld",
     "headline": "Levensmiddelentechnoloog, voedselveiligheid",
     "country": "België",
+    "location": "Gent, België",
+    "details": { "Opleiding": "Bachelor Voedingsmiddelentechnologie (fictief)", "Sinds": "2018-09 - heden" },
     "score": 91,
     "decision": "open",
     "explanation": "Voldoet aan alle harde eisen …",
@@ -275,6 +277,8 @@ De kandidaten van één zoekopdracht. Afgewezen kandidaten zitten er niet in: di
 - `sources[].methodId` is het `id` van de zoekmethode uit endpoint 6 (advies Levi). `url` alleen `https:`; al het andere
   toont de frontend als "bron niet te openen".
 - **Geen e-mailadres** van de kandidaat (dataminimalisatie).
+- `location` en `details` (label en waarde, bijv. "Opleiding") komen van de bron, niet van de AI. De frontend toont ze op
+  scherm 5 en 6 als platte tekst, ook als de AI-velden leeg zijn (#175, 24-11-2026).
 - `404` als de zoekopdracht niet bestaat of niet van deze gebruiker is.
 
 ### 12. `PATCH /candidates/{id}`

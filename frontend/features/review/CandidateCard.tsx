@@ -1,50 +1,105 @@
+"use client";
+
+import { useId, useState } from "react";
 import Link from "next/link";
-import { Heading, Paragraph } from "@rijkshuisstijl-community/components-react";
-import type { Candidate } from "@/api/types";
+import { Heading, Paragraph, VisuallyHidden } from "@rijkshuisstijl-community/components-react";
+import type { Candidate, Decision } from "@/api/types";
+import { AiLabel } from "@/components/AiLabel";
 import { AiText } from "@/components/AiText";
-import { SafeText } from "@/components/SafeText";
-import { candidateDisplayName, candidateMeta } from "./candidate-text";
+import { candidateHref } from "@/features/search-nav/links";
+import { candidateDisplayName, candidateMeta, profileSnippet } from "./candidate-text";
 import { DecisionButtons } from "./DecisionButtons";
-import { MailDraft } from "./MailDraft";
+import { MailDraftDisclosure } from "./MailDraft";
 import { MatchScore } from "./MatchScore";
+import { ProfileFacts } from "./ProfileFacts";
 import { RequirementList } from "./RequirementList";
+import { hasAiAssessment, requirementSummary } from "./review-stats";
+import type { DecisionState } from "./useDecision";
+
+/** Id van de naam (h2) van een kaart. De lijst zet de focus hierop als een afgewezen kandidaat terugkomt. */
+export function candidateHeadingId(candidateId: string) {
+  return `kandidaat-${candidateId}`;
+}
 
 type CandidateCardProps = {
   searchId: string;
   candidate: Candidate;
+  /** Stand van het laatste besluit (bezig, fout). */
+  decisionState?: DecisionState;
+  onDecide: (decision: Exclude<Decision, "open">) => void;
 };
 
-// Eén kandidaat, met alles wat de recruiter nodig heeft om te beslissen (featurekaart scherm 5).
-// Naam, functie en land komen van de bron: React toont ze als platte tekst, nooit als HTML.
-export function CandidateCard({ searchId, candidate }: CandidateCardProps) {
+// Eén kandidaat op scherm 5, met alleen wat de recruiter nodig heeft om te beslissen (plan docs/plannen/joran-ux-kandidaatschermen.md):
+// wie het is, wat de AI ervan vindt, de feiten van het profiel met de bron, en de knoppen. De rest staat op scherm 6.
+// Naam, functie en plaats komen van de bron: React toont ze als platte tekst, nooit als HTML.
+export function CandidateCard({ searchId, candidate, decisionState, onDecide }: CandidateCardProps) {
   const name = candidateDisplayName(candidate);
-  const detailHref = `/searches/${encodeURIComponent(searchId)}/candidates/${encodeURIComponent(candidate.id)}`;
+  const headingId = candidateHeadingId(candidate.id);
+  const requirementsId = useId();
+  const [mailOpen, setMailOpen] = useState(false);
+  const summary = requirementSummary(candidate.requirements);
+  const assessedByAi = hasAiAssessment(candidate);
+
+  function decide(decision: Exclude<Decision, "open">) {
+    // Na goedkeuren is de mail de volgende stap: dan klapt die meteen open.
+    if (decision === "approved") setMailOpen(true);
+    onDecide(decision);
+  }
 
   return (
-    <article className="candidate-card" aria-label={name}>
-      <Heading level={2}>{name}</Heading>
+    <article
+      className={`candidate-card${candidate.decision === "approved" ? " candidate-card--approved" : ""}`}
+      aria-labelledby={headingId}
+    >
+      <div className="candidate-card__header">
+        <Heading level={2} id={headingId} tabIndex={-1} className="candidate-card__name">
+          {name}
+        </Heading>
+        {candidate.score !== null && <MatchScore score={candidate.score} />}
+      </div>
       <Paragraph className="candidate-card__meta">{candidateMeta(candidate)}</Paragraph>
-      <MatchScore score={candidate.score} />
-      {candidate.decision === "approved" && <Paragraph className="candidate-card__decision">Status: Goedgekeurd</Paragraph>}
 
-      {candidate.explanation === null ? (
-        <SafeText text={null} emptyText="Er is nog geen uitleg waarom deze kandidaat is voorgesteld." />
-      ) : (
-        <AiText title="Waarom voorgesteld" text={candidate.explanation} />
+      {assessedByAi && (
+        <>
+          {candidate.explanation !== null && <AiText title="Waarom voorgesteld" text={candidate.explanation} />}
+          {summary && (
+            <section className="candidate-card__requirements" aria-labelledby={requirementsId}>
+              <div className="ai-text__meta">
+                <Heading level={3} id={requirementsId} appearanceLevel={5}>
+                  Eisen: {summary.met} van {summary.total} voldaan
+                </Heading>
+                {/* Eén label voor het hele blok: de status per eis is ook een oordeel van de AI. */}
+                <AiLabel />
+              </div>
+              <RequirementList compact requirements={candidate.requirements} sources={candidate.sources} />
+            </section>
+          )}
+        </>
       )}
 
-      <Heading level={3}>Eisen uit de vacature</Heading>
-      <RequirementList requirements={candidate.requirements} sources={candidate.sources} />
+      {/* Zonder uitleg van de AI is de tekst van de bron het beste wat er is: dan staat die er ook bij. */}
+      <ProfileFacts
+        details={candidate.details}
+        sources={candidate.sources}
+        profileText={candidate.explanation === null ? profileSnippet(candidate) : undefined}
+      />
 
-      <DecisionButtons searchId={searchId} candidateId={candidate.id} candidateName={name} />
-      <Paragraph>
-        <Link href={detailHref} className="nl-link">
-          Alle details<span className="rhc-visually-hidden"> van {name}</span>
+      <div className="candidate-card__actions">
+        <DecisionButtons candidateName={name} decision={candidate.decision} state={decisionState} onDecide={decide} />
+        <Link href={candidateHref(searchId, candidate.id)} className="nl-link candidate-card__details-link">
+          Alle details<VisuallyHidden> van {name}</VisuallyHidden>
         </Link>
-      </Paragraph>
+      </div>
 
-      <Heading level={3}>Benaderingsmail</Heading>
-      <MailDraft searchId={searchId} candidateId={candidate.id} mailDraft={candidate.mailDraft} />
+      {candidate.decision === "approved" && (
+        <MailDraftDisclosure
+          searchId={searchId}
+          candidateId={candidate.id}
+          mailDraft={candidate.mailDraft}
+          open={mailOpen}
+          onOpenChange={setMailOpen}
+        />
+      )}
     </article>
   );
 }

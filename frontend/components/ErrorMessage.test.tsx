@@ -17,6 +17,12 @@ describe("ErrorMessage", () => {
     expect(screen.getByText("Foutcode: c-123")).toBeInTheDocument();
   });
 
+  it("zet de kop op een ander niveau als de melding in een blok met een eigen kop staat", () => {
+    render(<ErrorMessage title="Opslaan mislukt" headingLevel={3} />);
+
+    expect(screen.getByRole("heading", { level: 3, name: "Opslaan mislukt" })).toBeInTheDocument();
+  });
+
   it("toont alleen de titel als er geen uitleg of foutcode is", () => {
     render(<ErrorMessage title="Laden mislukt" />);
 

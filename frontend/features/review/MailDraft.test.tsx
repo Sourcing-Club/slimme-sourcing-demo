@@ -35,7 +35,7 @@ describe("MailDraft", () => {
 
     expect(screen.getByRole("textbox", { name: /Mailvoorstel/ })).toHaveValue("");
     expect(container.querySelector("[data-ai-label]")).toBeNull();
-    expect(screen.getByText(/Er is nog geen voorstel/)).toBeInTheDocument();
+    expect(screen.getByText(/Nog geen voorstel/)).toBeInTheDocument();
   });
 
   it("stuurt de aangepaste tekst naar de backend", async () => {
