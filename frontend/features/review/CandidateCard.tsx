@@ -7,8 +7,7 @@ import type { Candidate, Decision } from "@/api/types";
 import { AiLabel } from "@/components/AiLabel";
 import { AiText } from "@/components/AiText";
 import { candidateHref } from "@/features/search-nav/links";
-import { candidateDisplayName, candidateMeta } from "./candidate-text";
-import { DecisionBadge } from "./DecisionBadge";
+import { candidateDisplayName, candidateMeta, profileSnippet } from "./candidate-text";
 import { DecisionButtons } from "./DecisionButtons";
 import { MailDraftDisclosure } from "./MailDraft";
 import { MatchScore } from "./MatchScore";
@@ -48,24 +47,26 @@ export function CandidateCard({ searchId, candidate, decisionState, onDecide }: 
   }
 
   return (
-    <article className="candidate-card" aria-labelledby={headingId}>
+    <article
+      className={`candidate-card${candidate.decision === "approved" ? " candidate-card--approved" : ""}`}
+      aria-labelledby={headingId}
+    >
       <div className="candidate-card__header">
         <Heading level={2} id={headingId} tabIndex={-1} className="candidate-card__name">
           {name}
         </Heading>
-        <DecisionBadge decision={candidate.decision} />
+        {candidate.score !== null && <MatchScore score={candidate.score} />}
       </div>
       <Paragraph className="candidate-card__meta">{candidateMeta(candidate)}</Paragraph>
 
-      {assessedByAi ? (
+      {assessedByAi && (
         <>
-          {candidate.score !== null && <MatchScore score={candidate.score} />}
           {candidate.explanation !== null && <AiText title="Waarom voorgesteld" text={candidate.explanation} />}
           {summary && (
             <section className="candidate-card__requirements" aria-labelledby={requirementsId}>
               <div className="ai-text__meta">
                 <Heading level={3} id={requirementsId} appearanceLevel={5}>
-                  Eisen uit de vacature: {summary.met} van {summary.total} voldaan
+                  Eisen: {summary.met} van {summary.total} voldaan
                 </Heading>
                 {/* Eén label voor het hele blok: de status per eis is ook een oordeel van de AI. */}
                 <AiLabel />
@@ -74,23 +75,19 @@ export function CandidateCard({ searchId, candidate, decisionState, onDecide }: 
             </section>
           )}
         </>
-      ) : (
-        <Paragraph className="candidate-card__no-ai">
-          Nog niet beoordeeld door AI. Kijk zelf naar de gegevens en de bron van het profiel.
-        </Paragraph>
       )}
 
-      {/* Zonder uitleg van de AI is de tekst van het profiel het beste wat er is: dan staat die er ook bij. */}
+      {/* Zonder uitleg van de AI is de tekst van de bron het beste wat er is: dan staat die er ook bij. */}
       <ProfileFacts
         details={candidate.details}
         sources={candidate.sources}
-        profileText={candidate.explanation === null ? candidate.profileText : undefined}
+        profileText={candidate.explanation === null ? profileSnippet(candidate) : undefined}
       />
 
       <div className="candidate-card__actions">
         <DecisionButtons candidateName={name} decision={candidate.decision} state={decisionState} onDecide={decide} />
         <Link href={candidateHref(searchId, candidate.id)} className="nl-link candidate-card__details-link">
-          Bekijk het hele profiel<VisuallyHidden> van {name}</VisuallyHidden>
+          Alle details<VisuallyHidden> van {name}</VisuallyHidden>
         </Link>
       </div>
 

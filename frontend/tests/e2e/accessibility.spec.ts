@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { admin, expectNoAxeViolations, login, recruiter } from "./helpers";
+import { admin, candidateCard, decisionButton, expectNoAxeViolations, login, openReview, recruiter } from "./helpers";
 
 // Issue #172: WCAG 2.2 AA op scherm 1 (inloggen), 2 (overzicht), 3 (vacature) en 8 (beheer). axe draait in elke
 // browser uit playwright.config.ts, dus ook op 320 px. Fouten en meldingen tellen mee: die zie je alleen na een actie.
@@ -114,5 +114,120 @@ test.describe("Toegankelijkheid vacature invoeren", () => {
     await page.getByRole("button", { name: "Zoeken starten" }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/searches\/zoek-001$/);
+  });
+});
+
+// Issue #172 (deel Joran): WCAG 2.2 AA op scherm 4 (zoekopdracht), 5 (beoordelen), 6 (kandidaat) en 7 (export).
+// Ook na een besluit: dan verschijnen het mailvoorstel, een melding op de plek van de kaart of het blok "afgewezen".
+test.describe("Toegankelijkheid kandidaatschermen", () => {
+  test("een klare zoekopdracht", async ({ page }) => {
+    await login(page);
+    await page.getByRole("link", { name: "Inspecteur voedselveiligheid" }).click();
+    await expect(page.getByRole("link", { name: "Kandidaten beoordelen" })).toBeVisible();
+    await expect(page).toHaveTitle("Zoekopdracht · Slimme Sourcing");
+    await expectNoAxeViolations(page);
+  });
+
+  test("de lijst met kandidaten, ook na goedkeuren en afwijzen", async ({ page }) => {
+    await openReview(page);
+    await expect(page).toHaveTitle("Kandidaten beoordelen · Slimme Sourcing");
+    await expectNoAxeViolations(page);
+
+    // Goedkeuren: het mailvoorstel klapt open.
+    const strongCard = candidateCard(page, "Lotte Voorbeeld");
+    await decisionButton(page, "Goedkeuren", "Lotte Voorbeeld").click();
+    await expect(strongCard.getByLabel("Mailvoorstel")).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // Afwijzen: op de plek van de kaart staat een melding.
+    await decisionButton(page, "Afwijzen", "Bram Bedenksel").click();
+    await expect(page.getByText("Bram Bedenksel is afgewezen en verwijderd.")).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test("het filter Te beoordelen", async ({ page }) => {
+    await openReview(page);
+    await page.getByRole("radio", { name: /^Te beoordelen/ }).check();
+    await expect(page.getByRole("radio", { name: /^Te beoordelen/ })).toBeChecked();
+    await expectNoAxeViolations(page);
+  });
+
+  test("de details van een kandidaat, ook na afwijzen", async ({ page }) => {
+    await openReview(page);
+    await page.getByRole("link", { name: "Alle details van Lotte Voorbeeld" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Lotte Voorbeeld" })).toBeVisible();
+    // Bij het wisselen van pagina zet Next de titel net na de inhoud; zonder te wachten meldt axe soms "geen titel".
+    await expect(page).toHaveTitle("Kandidaat · Slimme Sourcing");
+    await expectNoAxeViolations(page);
+
+    await decisionButton(page, "Afwijzen", "Lotte Voorbeeld").click();
+    await expect(page.getByText("Lotte Voorbeeld is afgewezen en verwijderd.")).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test("de details van een kandidaat zonder AI-velden", async ({ page }) => {
+    await openReview(page);
+    await page.getByRole("link", { name: "Alle details van Noor Neppers" }).click();
+    await expect(page.getByRole("heading", { level: 2, name: "Gegevens" })).toBeVisible();
+    await expect(page).toHaveTitle("Kandidaat · Slimme Sourcing");
+    await expectNoAxeViolations(page);
+  });
+
+  test("export met goedgekeurde kandidaten, voor en na de download", async ({ page }) => {
+    await openReview(page);
+    await decisionButton(page, "Goedkeuren", "Lotte Voorbeeld").click();
+    await page.getByRole("link", { name: "Naar export (1)" }).click();
+    await expect(page.getByRole("heading", { level: 2, name: /^Goedgekeurd: \d+ kandida/ })).toBeVisible();
+    await expect(page).toHaveTitle("Exporteren naar Word · Slimme Sourcing");
+    await expectNoAxeViolations(page);
+
+    await page.getByRole("button", { name: "Word-bestand downloaden" }).click();
+    await expect(page.getByText(/Het Word-bestand met 1 kandidaat is gedownload/)).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test("beoordelen is helemaal met het toetsenbord te doen", async ({ page, isMobile }) => {
+    test.skip(isMobile, "Een telefoon heeft geen Tab-toets.");
+    await openReview(page);
+
+    // Goedkeuren met Enter: de focus gaat naar "Goedgekeurd", zodat een schermlezer hoort dat het gelukt is.
+    await decisionButton(page, "Goedkeuren", "Lotte Voorbeeld").focus();
+    await page.keyboard.press("Enter");
+    await expect(candidateCard(page, "Lotte Voorbeeld").locator(".decision-buttons__status")).toBeFocused();
+
+    // De volgende Tab blijft bij dezelfde kandidaat: de knop om het besluit terug te draaien. Tijdens het opslaan
+    // staat die knop even uit; wacht daarop, anders slaat Tab hem over.
+    await expect(decisionButton(page, "Toch afwijzen", "Lotte Voorbeeld")).toBeEnabled();
+    await page.keyboard.press("Tab");
+    await expect(decisionButton(page, "Toch afwijzen", "Lotte Voorbeeld")).toBeFocused();
+
+    // Afwijzen met Enter: de kaart verdwijnt en de focus staat op de melding op die plek.
+    await decisionButton(page, "Afwijzen", "Bram Bedenksel").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Bram Bedenksel is afgewezen en verwijderd.")).toBeFocused();
+
+    // Het filter met de pijltjes (radiogroep).
+    await page.getByRole("radio", { name: /^Alle/ }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("radio", { name: /^Te beoordelen/ })).toBeChecked();
+  });
+
+  test("exporteren is helemaal met het toetsenbord te doen", async ({ page, isMobile }) => {
+    test.skip(isMobile, "Een telefoon heeft geen Tab-toets.");
+    await openReview(page);
+    await decisionButton(page, "Goedkeuren", "Lotte Voorbeeld").click();
+    await page.getByRole("link", { name: "Naar export (1)" }).focus();
+    await page.keyboard.press("Enter");
+
+    const names = page.getByRole("checkbox", { name: "Namen en links meenemen" });
+    await names.focus();
+    await page.keyboard.press("Space");
+    await expect(names).toBeChecked();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Word-bestand downloaden" })).toBeFocused();
+
+    const download = page.waitForEvent("download");
+    await page.keyboard.press("Enter");
+    expect((await download).suggestedFilename()).toMatch(/\.docx$/);
   });
 });

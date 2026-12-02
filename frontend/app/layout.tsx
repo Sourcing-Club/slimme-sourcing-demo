@@ -10,8 +10,10 @@ import "@rijkshuisstijl-community/design-tokens/dist/index.css";
 import "@rijkshuisstijl-community/components-css/dist/index.css";
 import "./globals.css";
 
+// Een eigen paginatitel per scherm (WCAG 2.4.2, issue #172): "Kandidaten beoordelen · Slimme Sourcing".
+// Een scherm zonder eigen titel houdt "Slimme Sourcing".
 export const metadata: Metadata = {
-  title: "Slimme Sourcing",
+  title: { default: "Slimme Sourcing", template: "%s · Slimme Sourcing" },
   description: "Kandidaten vinden voor moeilijk te vullen vacatures bij de NVWA",
 };
 

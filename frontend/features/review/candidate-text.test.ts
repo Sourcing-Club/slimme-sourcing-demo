@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { candidateDisplayName, candidateMeta, candidatePlace, sortByScore } from "./candidate-text";
+import { candidateDisplayName, candidateMeta, candidatePlace, cleanHeadline, profileSnippet, sortByScore, sourceName } from "./candidate-text";
 
 describe("candidateDisplayName", () => {
   it("geeft de naam van het profiel", () => {
@@ -55,5 +55,37 @@ describe("sortByScore", () => {
     const input = [{ score: 1 }, { score: 2 }];
     sortByScore(input);
     expect(input.map((c) => c.score)).toEqual([1, 2]);
+  });
+});
+
+describe("cleanHeadline", () => {
+  it("haalt een streepje of ander leesteken aan het begin weg", () => {
+    expect(cleanHeadline("- Data-analist")).toBe("Data-analist");
+    expect(cleanHeadline(" | Inspecteur")).toBe("Inspecteur");
+    expect(cleanHeadline("Data-analist - ministerie")).toBe("Data-analist - ministerie");
+  });
+
+  it("wordt gebruikt in de regel onder de naam", () => {
+    expect(candidateMeta({ headline: "- Data-analist", country: "Nederland" })).toBe("Data-analist · Nederland");
+  });
+});
+
+describe("profileSnippet", () => {
+  it("haalt de standaardzinnen van LinkedIn weg en houdt de rest", () => {
+    const profileText =
+      "Data-analist · Opleiding: Voorbeeldhogeschool · Locatie: Nederland · 28 connecties op LinkedIn. Bekijk het profiel van Testpersoon op LinkedIn, een professionele…";
+    expect(profileSnippet({ profileText })).toBe("Data-analist · Opleiding: Voorbeeldhogeschool · Locatie: Nederland");
+  });
+
+  it("laat een gewone tekst ongemoeid", () => {
+    expect(profileSnippet({ profileText: "Werkt bij een (fictief) inspectiebureau." })).toBe("Werkt bij een (fictief) inspectiebureau.");
+  });
+});
+
+describe("sourceName", () => {
+  it("toont de naam van de bron zonder '-profiel'", () => {
+    expect(sourceName("LinkedIn-profiel")).toBe("LinkedIn");
+    expect(sourceName("ORCID-profiel")).toBe("ORCID");
+    expect(sourceName("Publicatie")).toBe("Publicatie");
   });
 });

@@ -28,7 +28,7 @@ describe("ProfileFacts", () => {
     render(<ProfileFacts details={{}} sources={sources} />);
 
     const value = valueOf("Gevonden via");
-    expect(within(value).getByRole("link", { name: /LinkedIn-profiel/ })).toHaveAttribute(
+    expect(within(value).getByRole("link", { name: /^LinkedIn\W/ })).toHaveAttribute(
       "href",
       "https://linkedin.example/in/voorbeeld",
     );
@@ -44,10 +44,10 @@ describe("ProfileFacts", () => {
 
   it("toont de tekst van het profiel alleen als die is meegegeven, als platte tekst", () => {
     const { rerender } = render(<ProfileFacts sources={[]} />);
-    expect(screen.queryByText("Uit het profiel")).toBeNull();
+    expect(screen.queryByText("Beschrijving")).toBeNull();
 
     rerender(<ProfileFacts sources={[]} profileText={`Over mij: ${XSS_PAYLOAD}`} details={{ Opleiding: XSS_PAYLOAD }} />);
-    expect(valueOf("Uit het profiel")).toHaveTextContent(`Over mij: ${XSS_PAYLOAD}`);
+    expect(valueOf("Beschrijving")).toHaveTextContent(`Over mij: ${XSS_PAYLOAD}`);
     expect(valueOf("Opleiding")).toHaveTextContent(XSS_PAYLOAD);
     expect(document.querySelector("img, script")).toBeNull();
   });
