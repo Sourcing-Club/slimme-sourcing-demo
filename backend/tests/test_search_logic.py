@@ -205,7 +205,8 @@ async def test_search_ends_cleanly_when_the_database_is_gone(caplog: pytest.LogC
     )
 
     # Geen uitzondering naar buiten: de zoekopdracht blijft op 'running' tot het opruimen (fail_stalled).
-    await execute_search(runtime, uuid.uuid4(), plans=[])
+    vacancy = VacancyProfile(vacancy_title="Inspecteur natuur", job_title="Inspecteur natuur")
+    await execute_search(runtime, uuid.uuid4(), plans=[], vacancy=vacancy)
 
     events = [getattr(record, "fields", {}).get("event") for record in caplog.records]
     assert {"search.unhandled_error", "search.mark_failed_failed", "search.finished"} <= set(events)

@@ -9,7 +9,7 @@ import logging
 import time
 import uuid
 from collections.abc import Coroutine
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -22,6 +22,7 @@ from app.db import models
 from app.schemas.vacancies import VacancyProfile
 from app.services.cache import SourceCache
 from app.services.error_log import ErrorLog
+from app.services.matching import CandidateForMatching, Matcher, NullMatcher
 from app.services.merge import MergedProfile, country_of, merge_results
 from app.services.source_runner import run_source
 from app.sources.base import SearchContext, Source, SourceError, SourceOptions, SourceResult
@@ -70,6 +71,8 @@ class SearchRuntime:
     cache: SourceCache | None
     jobs: SearchJobs
     error_log: ErrorLog
+    # Beoordeelt de kandidaten op de eisen uit het zoekprofiel (app/services/matching.py).
+    matcher: Matcher = field(default_factory=NullMatcher)
 
 
 @dataclass(frozen=True)
@@ -119,22 +122,28 @@ async def start_search(
             }
         },
     )
-    runtime.jobs.start(execute_search(runtime, search.id, plans))
+    runtime.jobs.start(execute_search(runtime, search.id, plans, vacancy))
     return search
 
 
-async def execute_search(runtime: SearchRuntime, search_id: uuid.UUID, plans: list[SourcePlan]) -> None:
+async def execute_search(
+    runtime: SearchRuntime, search_id: uuid.UUID, plans: list[SourcePlan], vacancy: VacancyProfile
+) -> None:
     started = time.perf_counter()
+    stored: list[CandidateForMatching] = []
     try:
         outcomes = await asyncio.gather(*(_run_plan(runtime, search_id, plan) for plan in plans))
         found = [(plan.source.id, result) for plan, result in zip(plans, outcomes, strict=True) if result is not None]
-        status, count = await _store_candidates(runtime, search_id, merge_results(found), succeeded=bool(found))
+        status, stored = await _store_candidates(runtime, search_id, merge_results(found), succeeded=bool(found))
     except Exception as exc:
         logger.exception("Zoekopdracht mislukt", extra={"fields": {"event": "search.unhandled_error"}})
         await runtime.error_log.record(
             "search.unhandled_error", f"Zoekopdracht mislukt door een onverwachte fout ({type(exc).__name__})."
         )
-        status, count = await _mark_failed(runtime, search_id), 0
+        status, stored = await _mark_failed(runtime, search_id), []
+    count = len(stored)
+    if stored:
+        await _match(runtime, search_id, vacancy, stored)
     logger.info(
         "Zoekopdracht klaar",
         extra={
@@ -195,40 +204,83 @@ async def _run_plan(runtime: SearchRuntime, search_id: uuid.UUID, plan: SourcePl
 
 async def _store_candidates(
     runtime: SearchRuntime, search_id: uuid.UUID, merged: list[MergedProfile], *, succeeded: bool
-) -> tuple[str, int]:
+) -> tuple[str, list[CandidateForMatching]]:
+    """Slaat de kandidaten op en geeft ze terug in de vorm voor de matcher (zonder naam, woonplaats of links)."""
     now = datetime.now(UTC)
     expires_at = now + timedelta(days=runtime.settings.retention_candidate_days)
+    stored: list[CandidateForMatching] = []
     async with runtime.session_factory() as db:
         search = await db.get(models.Search, search_id)
         if search is None:  # intussen verwijderd
-            return "failed", 0
+            return "failed", []
         for position, item in enumerate(merged):
             profile = item.profile
-            candidate_id = uuid.uuid4()
-            db.add(
-                models.Candidate(
-                    id=candidate_id,
-                    search_id=search_id,
-                    position=position,
-                    name=profile.name[:200],
-                    job_title=profile.job_title[:200],
-                    company=profile.company[:200],
-                    location=profile.location[:200],
-                    country=country_of(profile)[:100],
-                    profile_text=profile.snippet,
-                    details=profile.details,
-                    decision="open",
-                    created_at=now,
-                    expires_at=expires_at,
+            candidate = models.Candidate(
+                id=uuid.uuid4(),
+                search_id=search_id,
+                position=position,
+                name=profile.name[:200],
+                job_title=profile.job_title[:200],
+                company=profile.company[:200],
+                location=profile.location[:200],
+                country=country_of(profile)[:100],
+                profile_text=profile.snippet,
+                details=profile.details,
+                decision="open",
+                created_at=now,
+                expires_at=expires_at,
+            )
+            db.add(candidate)
+            for source_id, url in item.sources:
+                db.add(models.CandidateSource(candidate_id=candidate.id, source_id=source_id, url=url[:2000]))
+            stored.append(
+                CandidateForMatching(
+                    candidate_id=candidate.id,
+                    job_title=candidate.job_title,
+                    company=candidate.company,
+                    profile_text=candidate.profile_text,
+                    details=dict(candidate.details),
                 )
             )
-            for source_id, url in item.sources:
-                db.add(models.CandidateSource(candidate_id=candidate_id, source_id=source_id, url=url[:2000]))
         search.candidate_count = len(merged)
         search.status = "done" if succeeded else "failed"
         search.finished_at = now
         await db.commit()
-        return search.status, len(merged)
+        return search.status, stored
+
+
+async def _match(
+    runtime: SearchRuntime, search_id: uuid.UUID, vacancy: VacancyProfile, candidates: list[CandidateForMatching]
+) -> None:
+    """Laat de matcher de opgeslagen kandidaten beoordelen.
+
+    Lukt dat niet, dan blijft de zoekopdracht gewoon bruikbaar: de recruiter ziet de kandidaten zonder beoordeling.
+    Het opslaan van de beoordeling volgt zodra de database er velden voor heeft.
+    """
+    started = time.perf_counter()
+    try:
+        results = await runtime.matcher.match(vacancy, candidates)
+    except Exception as exc:
+        logger.warning(
+            "Matching mislukt",
+            extra={"fields": {"event": "match.failed", "searchId": str(search_id), "errorType": type(exc).__name__}},
+        )
+        await runtime.error_log.record(
+            "match.failed", f"Kandidaten beoordelen mislukt door een onverwachte fout ({type(exc).__name__})."
+        )
+        return
+    logger.info(
+        "Matching klaar",
+        extra={
+            "fields": {
+                "event": "match.finished",
+                "searchId": str(search_id),
+                "candidateCount": len(candidates),
+                "matchedCount": len(results),
+                "durationMs": round((time.perf_counter() - started) * 1000, 1),
+            }
+        },
+    )
 
 
 async def _mark_failed(runtime: SearchRuntime, search_id: uuid.UUID) -> str:
