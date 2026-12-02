@@ -17,7 +17,7 @@ from uuid import UUID
 
 from fastapi import File, Form, Request, Response, UploadFile
 
-from app.ai.ollama import OllamaClient
+from app.ai.openai_client import OpenAIClient
 from app.ai.vacancy import refine_profile
 from app.api.deps import CurrentUser
 from app.api.routing import api_router
@@ -141,7 +141,7 @@ async def start_analysis(
     """
     text, profile = await read_vacancy(vacancy_text, vacancy_url, vacancy_file)
     analyses: VacancyAnalyses = request.app.state.vacancy_analyses
-    ai: OllamaClient = request.app.state.ai
+    ai: OpenAIClient = request.app.state.ai
     if ai.unavailable_reason():
         # Het taalmodel staat uit of is niet ingesteld (dan staat `ai-model` op scherm 8 op 'down'): alleen de regels.
         return _to_schema(analyses.create(user.id, profile))

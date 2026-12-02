@@ -21,7 +21,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from app.ai.ollama import AiError, AiErrorKind, ChatResult, OllamaClient
+from app.ai.openai_client import AiError, AiErrorKind, ChatResult, OpenAIClient
 from app.schemas.base import ApiModel
 from app.schemas.vacancies import EducationLevel, RequirementKind, VacancyProfile, VacancyRequirement
 from app.services.error_log import ErrorLog
@@ -261,10 +261,10 @@ def merge(rules: VacancyProfile, proposal: AiVacancyProfile, given: ModelInput) 
 # ---------- alles samen ----------
 
 
-async def ask_model(ai: OllamaClient, given: ModelInput) -> tuple[ChatResult, AiVacancyProfile]:
+async def ask_model(ai: OpenAIClient, given: ModelInput) -> tuple[ChatResult, AiVacancyProfile]:
     """Eén vraag aan het model. Gooit AiError als het niet lukt of als het antwoord niet de afgesproken vorm heeft."""
     try:
-        # Ook het wachten op een eerdere analyse telt mee (het model doet er één tegelijk).
+        # Ook het wachten op de limiet telt mee (een paar analyses tegelijk, app/services/rate_limit.py).
         async with asyncio.timeout(ai.timeout_seconds * 2):
             result = await ai.chat_json(
                 system=SYSTEM_PROMPT,
@@ -284,7 +284,7 @@ async def ask_model(ai: OllamaClient, given: ModelInput) -> tuple[ChatResult, Ai
         ) from None
 
 
-async def refine_profile(ai: OllamaClient, error_log: ErrorLog, text: str, rules: VacancyProfile) -> AiOutcome:
+async def refine_profile(ai: OpenAIClient, error_log: ErrorLog, text: str, rules: VacancyProfile) -> AiOutcome:
     """Vraagt het taalmodel om een beter zoekprofiel. Lukt dat niet, dan blijft het voorstel van de regels staan."""
     given = model_input(text, rules.vacancy_title)
     try:
