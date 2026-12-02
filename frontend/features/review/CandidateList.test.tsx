@@ -81,7 +81,7 @@ describe("CandidateList", () => {
       expect(screen.queryByRole("link", { name: /Naar export/ })).toBeNull();
     });
 
-    it("toont de knop naar de export zodra iemand is goedgekeurd, met het aantal", async () => {
+    it("telt een goedgekeurde kandidaat mee, zonder knop naar een export (de Word-export is eruit)", async () => {
       mockCandidates(["kand-sterk", "kand-twijfel"]);
       const user = userEvent.setup();
       renderWithQuery(<CandidateList searchId={SEARCH_ID} />);
@@ -89,7 +89,7 @@ describe("CandidateList", () => {
       await user.click(within(await card("Lotte Voorbeeld")).getByRole("button", { name: /Goedkeuren/ }));
 
       expect(await screen.findByText("1 te beoordelen · 1 goedgekeurd")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Naar export (1)" })).toHaveAttribute("href", `/searches/${SEARCH_ID}/export`);
+      expect(screen.queryByRole("link", { name: /export/i })).toBeNull();
     });
 
     it("zegt het als alle kandidaten zijn beoordeeld", async () => {
@@ -98,7 +98,7 @@ describe("CandidateList", () => {
       renderWithQuery(<CandidateList searchId={SEARCH_ID} />);
 
       await user.click(within(await card("Lotte Voorbeeld")).getByRole("button", { name: /Goedkeuren/ }));
-      expect(await screen.findByText("Alles beoordeeld. Je kunt nu exporteren.")).toBeInTheDocument();
+      expect(await screen.findByText("Alles beoordeeld.")).toBeInTheDocument();
     });
   });
 

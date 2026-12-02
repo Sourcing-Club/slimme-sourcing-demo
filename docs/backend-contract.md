@@ -7,6 +7,8 @@ De backend is gebouwd volgens dit document; wat anders ging staat onderaan bij
 backend (`/docs`); hier staat waarom een endpoint zo is en wat de backend moet bijhouden. Wil iemand iets veranderen?
 Pas dan in dezelfde PR dit document, de backend, `frontend/api/types.ts` en de nep-backend in `frontend/mocks/` aan.
 
+> **Niet meer gebruikt (26-11-2026):** de frontend roept endpoint 10 en 15 niet meer aan. De Word-export (scherm 7) en het exportblok op beheer zijn eruit: ze pasten niet bij de werkwijze van de HR-medewerker. De backend heeft de endpoints nog; opruimen is een vervolgtaak (Issam).
+
 ## Bericht voor Issam (04-11-2026, beantwoord onderaan)
 
 > Hoi Issam, de frontend van scherm 1, 2, 3 en 8 is klaar tegen een nep-backend. In `docs/backend-contract.md` staan
@@ -35,7 +37,7 @@ Pas dan in dezelfde PR dit document, de backend, `frontend/api/types.ts` en de n
 | 7 | `GET /health` | 8 Beheer | beheerder | **alleen systeem; zoekmethoden via 6** |
 | 8 | `GET /admin/model-quality` | 8 Beheer | beheerder | **nieuw** |
 | 9 | `GET /admin/errors` | 8 Beheer | beheerder | **nieuw** |
-| 10 | `GET /admin/exports` | 8 Beheer | beheerder | **nieuw** |
+| 10 | `GET /admin/exports` | ~~8 Beheer~~ | beheerder | **niet meer gebruikt** (26-11-2026) |
 
 De schermen 4 tot en met 7 (Joran) hebben hun eigen endpoints; zie [Endpoints van scherm 4 t/m 7](#endpoints-van-scherm-4-tm-7-joran).
 
@@ -199,7 +201,9 @@ De laatste 20 fouten, **nieuwste eerst**.
 - De frontend toont `message` altijd als platte tekst, dus HTML erin is geen risico.
 - De frontend toont standaard de nieuwste 5 en de rest na een klik. Stuur dus gewoon alle 20.
 
-### 10. `GET /admin/exports` (nieuw)
+### 10. `GET /admin/exports` (niet meer gebruikt)
+
+> **Niet meer gebruikt (26-11-2026):** de frontend roept endpoint 10 en 15 niet meer aan. De Word-export (scherm 7) en het exportblok op beheer zijn eruit: ze pasten niet bij de werkwijze van de HR-medewerker. De backend heeft de endpoints nog; opruimen is een vervolgtaak (Issam).
 
 Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laatste 50, **nieuwste eerst**.
 
@@ -234,7 +238,7 @@ Wie wanneer een kandidatenlijst exporteerde (AVG: verantwoordingsplicht). De laa
 | 12 | `PATCH /candidates/{id}` | 5 Beoordelen, 6 Kandidaat | ingelogd (eigen zoekopdracht) |
 | 13 | `GET /candidates/{id}` | 6 Kandidaat | ingelogd (eigen zoekopdracht) |
 | 14 | `GET /searches/{id}` | 4 Status | ingelogd (eigen zoekopdracht) |
-| 15 | `GET /searches/{id}/export` | 7 Word-export | ingelogd (eigen zoekopdracht) |
+| 15 | `GET /searches/{id}/export` | ~~7 Word-export~~ niet meer gebruikt (26-11-2026) | ingelogd (eigen zoekopdracht) |
 
 ### 11. `GET /searches/{id}/candidates`
 
@@ -332,7 +336,9 @@ Eén zoekopdracht: dezelfde velden als bij 4, plus de voortgang per zoekmethode.
 - De knop "Kandidaten beoordelen" komt als `status` `"done"` is en `candidateCount` groter dan 0.
 - `404` als de zoekopdracht niet bestaat, is verwijderd (na 30 dagen) of niet van deze gebruiker is.
 
-### 15. `GET /searches/{id}/export`
+### 15. `GET /searches/{id}/export` (niet meer gebruikt)
+
+> **Niet meer gebruikt (26-11-2026):** de frontend roept endpoint 10 en 15 niet meer aan. De Word-export (scherm 7) en het exportblok op beheer zijn eruit: ze pasten niet bij de werkwijze van de HR-medewerker. De backend heeft de endpoints nog; opruimen is een vervolgtaak (Issam).
 
 De goedgekeurde kandidaten van één zoekopdracht, als JSON. De browser maakt er het Word-bestand van (teambesluit
 27-10-2026); de backend maakt en bewaart geen bestand.

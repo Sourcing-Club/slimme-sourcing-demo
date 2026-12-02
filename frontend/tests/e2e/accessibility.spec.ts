@@ -58,7 +58,7 @@ test.describe("Toegankelijkheid overzicht en beheer", () => {
   test("het beheerscherm", async ({ page }) => {
     await login(page, admin);
     await page.getByRole("link", { name: "Beheer" }).click();
-    await expect(page.getByRole("heading", { level: 2, name: "Exports van kandidatenlijsten" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Laatste fouten" })).toBeVisible();
     // Wachten tot alle tabellen geladen zijn (de laadteksten eindigen op "…").
     await expect(page.getByRole("status").filter({ hasText: "…" })).toHaveCount(0);
     await expectNoAxeViolations(page);
@@ -117,7 +117,8 @@ test.describe("Toegankelijkheid vacature invoeren", () => {
   });
 });
 
-// Issue #172 (deel Joran): WCAG 2.2 AA op scherm 4 (zoekopdracht), 5 (beoordelen), 6 (kandidaat) en 7 (export).
+// Issue #172 (deel Joran): WCAG 2.2 AA op scherm 4 (zoekopdracht), 5 (beoordelen) en 6 (kandidaat).
+// Scherm 7 (export) is vervallen: de Word-export is eruit (26-11-2026).
 // Ook na een besluit: dan verschijnen het mailvoorstel, een melding op de plek van de kaart of het blok "afgewezen".
 test.describe("Toegankelijkheid kandidaatschermen", () => {
   test("een klare zoekopdracht", async ({ page }) => {
@@ -173,19 +174,6 @@ test.describe("Toegankelijkheid kandidaatschermen", () => {
     await expectNoAxeViolations(page);
   });
 
-  test("export met goedgekeurde kandidaten, voor en na de download", async ({ page }) => {
-    await openReview(page);
-    await decisionButton(page, "Goedkeuren", "Lotte Voorbeeld").click();
-    await page.getByRole("link", { name: "Naar export (1)" }).click();
-    await expect(page.getByRole("heading", { level: 2, name: /^Goedgekeurd: \d+ kandida/ })).toBeVisible();
-    await expect(page).toHaveTitle("Exporteren naar Word · Slimme Sourcing");
-    await expectNoAxeViolations(page);
-
-    await page.getByRole("button", { name: "Word-bestand downloaden" }).click();
-    await expect(page.getByText(/Het Word-bestand met 1 kandidaat is gedownload/)).toBeVisible();
-    await expectNoAxeViolations(page);
-  });
-
   test("beoordelen is helemaal met het toetsenbord te doen", async ({ page, isMobile }) => {
     test.skip(isMobile, "Een telefoon heeft geen Tab-toets.");
     await openReview(page);
@@ -212,22 +200,4 @@ test.describe("Toegankelijkheid kandidaatschermen", () => {
     await expect(page.getByRole("radio", { name: /^Te beoordelen/ })).toBeChecked();
   });
 
-  test("exporteren is helemaal met het toetsenbord te doen", async ({ page, isMobile }) => {
-    test.skip(isMobile, "Een telefoon heeft geen Tab-toets.");
-    await openReview(page);
-    await decisionButton(page, "Goedkeuren", "Lotte Voorbeeld").click();
-    await page.getByRole("link", { name: "Naar export (1)" }).focus();
-    await page.keyboard.press("Enter");
-
-    const names = page.getByRole("checkbox", { name: "Namen en links meenemen" });
-    await names.focus();
-    await page.keyboard.press("Space");
-    await expect(names).toBeChecked();
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Word-bestand downloaden" })).toBeFocused();
-
-    const download = page.waitForEvent("download");
-    await page.keyboard.press("Enter");
-    expect((await download).suggestedFilename()).toMatch(/\.docx$/);
-  });
 });

@@ -19,7 +19,7 @@ async function collectCspViolations(page: Page) {
 }
 
 test.describe("Beveiligingsheaders", () => {
-  for (const path of ["/login", "/searches/new", "/searches/zoek-001/review", "/searches/zoek-001/candidates/kand-sterk", "/searches/zoek-001/export"]) {
+  for (const path of ["/login", "/searches/new", "/searches/zoek-001/review", "/searches/zoek-001/candidates/kand-sterk"]) {
     test(`${path} stuurt de CSP mee en zegt niet welk framework we gebruiken`, async ({ request }) => {
       const response = await request.get(path);
       const headers = response.headers();
@@ -134,20 +134,16 @@ test.describe("XSS op de kandidaatschermen", () => {
     expect(dialogs).toEqual([]);
   });
 
-  test("de CSP blokkeert niets van beoordelen, details en export", async ({ page }) => {
+  test("de CSP blokkeert niets van beoordelen en details", async ({ page }) => {
     const violations = await collectCspViolations(page);
     await openReview(page);
     await decisionButton(page, "Goedkeuren", "Lotte Voorbeeld").click();
     await page.getByRole("link", { name: "Alle details van Lotte Voorbeeld" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Lotte Voorbeeld" })).toBeVisible();
     await page.getByRole("link", { name: "Kandidaten beoordelen" }).first().click();
-    await page.getByRole("link", { name: "Naar export (1)" }).click();
-
-    // De Word-bibliotheek wordt pas bij de klik geladen (los script): ook dat mag de CSP niet tegenhouden.
-    const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Word-bestand downloaden" }).click();
-    await download;
+    await expect(page.getByRole("heading", { level: 1, name: "Kandidaten beoordelen" })).toBeVisible();
 
     expect(violations).toEqual([]);
   });
+
 });

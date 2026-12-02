@@ -1,11 +1,10 @@
 import { http, HttpResponse } from "msw";
-import type { Candidate, CandidateUpdate, CreatedSearch, ExportData, LoginRequest, Search, User } from "@/api/types";
+import type { Candidate, CandidateUpdate, CreatedSearch, LoginRequest, Search, User } from "@/api/types";
 import {
   TEST_PASSWORD,
   runningSearchSteps,
   testCandidates,
   testErrorLog,
-  testExportLog,
   testHealth,
   testModelQuality,
   testSearchMethods,
@@ -95,7 +94,6 @@ export const handlers = [
   http.get(`${API}/health`, () => HttpResponse.json(testHealth)),
   http.get(`${API}/admin/model-quality`, () => HttpResponse.json(testModelQuality)),
   http.get(`${API}/admin/errors`, () => HttpResponse.json(testErrorLog)),
-  http.get(`${API}/admin/exports`, () => HttpResponse.json(testExportLog)),
 
   // Status en resultaten (#159). Een zoekopdracht die bezig is gaat bij elke keer ophalen een stap verder; de 3e keer is hij klaar.
   http.get(`${API}/searches/:searchId`, ({ params }) => {
@@ -153,23 +151,5 @@ export const handlers = [
     // Afgewezen kandidaten worden direct verwijderd (AOE §5.3). Het antwoord is de kandidaat zoals hij was.
     if (candidate.decision === "rejected") state.candidates.splice(index, 1);
     return HttpResponse.json(candidate);
-  }),
-
-  // Word-export (#163): alleen goedgekeurde kandidaten, als JSON. De echte backend legt deze aanroep vast (endpoint 10).
-  http.get(`${API}/searches/:searchId/export`, ({ params }) => {
-    const search = testSearches.find((s) => s.id === params.searchId);
-    if (!search) return problem(404, "Zoekopdracht niet gevonden");
-
-    const data: ExportData = {
-      searchId: search.id,
-      vacancyTitle: search.vacancyTitle,
-      generatedAt: new Date().toISOString(),
-      candidates: state.candidates
-        .filter((candidate) => candidate.searchId === search.id && candidate.decision === "approved")
-        .map(({ id, name, headline, country, score, explanation, requirements, sources, decision }) => ({
-          id, name, headline, country, score, explanation, requirements, sources, decision,
-        })),
-    };
-    return HttpResponse.json(data);
   }),
 ];

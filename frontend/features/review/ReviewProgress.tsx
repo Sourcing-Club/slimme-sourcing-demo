@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { Alert, Paragraph } from "@rijkshuisstijl-community/components-react";
-import { exportHref, reviewHref } from "@/features/search-nav/links";
+import { reviewHref } from "@/features/search-nav/links";
 import type { ReviewCounts } from "./review-stats";
 
 const PRIMARY_BUTTON_LINK = "utrecht-button-link utrecht-button-link--html-a utrecht-button-link--primary-action";
-const SECONDARY_BUTTON_LINK = "utrecht-button-link utrecht-button-link--html-a utrecht-button-link--secondary-action";
 
 type ReviewProgressProps = {
   searchId: string;
@@ -19,35 +18,24 @@ export function countsText({ open, approved }: ReviewCounts): string {
 }
 
 // Hoe ver is de recruiter, en wat is de volgende stap? Op scherm 4 (zoekopdracht) en bovenaan scherm 5 (beoordelen).
-// Afgewezen kandidaten zijn verwijderd en tellen niet mee. De knoppen zijn links (ze gaan naar een andere pagina).
+// Afgewezen kandidaten zijn verwijderd en tellen niet mee. De knop is een link (hij gaat naar een andere pagina).
+// Geen knop naar een export: de Word-export is eruit (26-11-2026), die paste niet bij de werkwijze van HR.
 export function ReviewProgress({ searchId, counts, showReviewLink = false }: ReviewProgressProps) {
   const allReviewed = counts.total > 0 && counts.open === 0;
-  const exportLink = counts.approved > 0 && (
-    <Link href={exportHref(searchId)} className={showReviewLink ? SECONDARY_BUTTON_LINK : PRIMARY_BUTTON_LINK}>
-      Naar export ({counts.approved})
-    </Link>
-  );
 
   return (
     <div className="review-progress">
       <Paragraph className="review-progress__counts">{countsText(counts)}</Paragraph>
       {allReviewed && (
         <Alert type="ok">
-          <Paragraph>
-            {counts.approved > 0
-              ? "Alles beoordeeld. Je kunt nu exporteren."
-              : "Alles beoordeeld."}
-          </Paragraph>
+          <Paragraph>Alles beoordeeld.</Paragraph>
         </Alert>
       )}
-      {(showReviewLink || exportLink) && (
+      {showReviewLink && (
         <div className="review-progress__actions">
-          {showReviewLink && (
-            <Link href={reviewHref(searchId)} className={PRIMARY_BUTTON_LINK}>
-              Kandidaten beoordelen
-            </Link>
-          )}
-          {exportLink}
+          <Link href={reviewHref(searchId)} className={PRIMARY_BUTTON_LINK}>
+            Kandidaten beoordelen
+          </Link>
         </div>
       )}
     </div>

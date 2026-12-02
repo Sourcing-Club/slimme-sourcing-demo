@@ -36,7 +36,7 @@ describe("SearchBreadcrumb", () => {
   });
 
   it("zet aria-current='page' alleen op de laatste stap: de pagina waar je bent", async () => {
-    renderWithQuery(<SearchBreadcrumb searchId={SEARCH_ID} trail={[{ label: "Exporteren", href: "/searches/zoek-001/export" }]} />);
+    renderWithQuery(<SearchBreadcrumb searchId={SEARCH_ID} trail={[{ label: "Kandidaten beoordelen", href: "/searches/zoek-001/review" }]} />);
     await screen.findByRole("link", { name: "Inspecteur voedselveiligheid" });
 
     // NL Design System zet op de andere stappen aria-current="false" (geldig ARIA: niet de huidige pagina).

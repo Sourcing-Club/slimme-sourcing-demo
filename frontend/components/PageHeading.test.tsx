@@ -4,9 +4,9 @@ import { PageHeading } from "./PageHeading";
 
 describe("PageHeading", () => {
   it("zet de context vóór de h1 in de HTML, in dezelfde volgorde als op het scherm", () => {
-    const { container } = render(<PageHeading context="Vacature: Data-analist" title="Exporteren naar Word" />);
+    const { container } = render(<PageHeading context="Vacature: Data-analist" title="Kandidaten beoordelen" />);
 
-    const heading = screen.getByRole("heading", { level: 1, name: "Exporteren naar Word" });
+    const heading = screen.getByRole("heading", { level: 1, name: "Kandidaten beoordelen" });
     const context = screen.getByText("Vacature: Data-analist");
     expect(context.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(container.querySelectorAll("h1")).toHaveLength(1);
