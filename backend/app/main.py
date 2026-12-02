@@ -27,6 +27,7 @@ from app.services.auth import LoginThrottle
 from app.services.cache import SourceCache
 from app.services.error_log import ErrorLog
 from app.services.http import build_http_client
+from app.services.matching import NullMatcher
 from app.services.rate_limit import RateLimiters
 from app.services.retention import retention_loop
 from app.services.searches import SearchJobs, SearchRuntime, recover_interrupted
@@ -49,6 +50,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             cache=SourceCache(state.session_factory, timedelta(days=state.settings.cache_ttl_days)),
             jobs=SearchJobs(),
             error_log=state.error_log,
+            # Kandidaten beoordelen op de eisen uit het zoekprofiel. Nog niemand: de AI-velden blijven leeg.
+            matcher=NullMatcher(),
         )
         # Het lokale taalmodel (staat uit tot AI_ENABLED=true) en de analyses van vacatures die nog lopen.
         state.ai = OllamaClient(state.settings, http, state.rate_limiters.get("ollama"))

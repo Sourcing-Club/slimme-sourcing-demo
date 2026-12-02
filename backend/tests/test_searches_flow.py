@@ -804,3 +804,64 @@ def test_model_quality_has_eight_weeks_with_the_decisions_of_this_week(client: T
         "modelVersion": None,
     }
     assert [week["reviewedCount"] for week in weeks[:-1]] == [0] * 7
+
+
+# ---------- matching ----------
+
+
+class RecordingMatcher:
+    """Onthoudt wat hij te beoordelen kreeg. Met `error` gooit hij die fout, zoals een kapot beslismodel."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.calls: list[tuple] = []
+        self.error = error
+
+    async def match(self, vacancy, candidates):
+        self.calls.append((vacancy, list(candidates)))
+        if self.error is not None:
+            raise self.error
+        return []
+
+
+def test_matcher_gets_the_stored_candidates_and_the_search_profile(client: TestClient, network: FakeNetwork) -> None:
+    matcher = RecordingMatcher()
+    client.app.state.search_runtime.matcher = matcher
+    search_id = _start(client)
+    _wait(client)
+
+    [(vacancy, candidates)] = matcher.calls
+    assert vacancy.vacancy_title == TITLE
+    stored = client.get(f"/api/v1/searches/{search_id}/candidates").json()
+    assert [str(candidate.candidate_id) for candidate in candidates] == [candidate["id"] for candidate in stored]
+    first = candidates[0]
+    assert (first.job_title, first.company, first.profile_text) == (
+        "Inspecteur natuur",
+        "Provincie Voorbeeld",
+        stored[0]["profileText"],
+    )
+
+
+def test_matcher_is_not_asked_when_there_are_no_candidates(client: TestClient, network: FakeNetwork) -> None:
+    matcher = RecordingMatcher()
+    client.app.state.search_runtime.matcher = matcher
+    network.searxng_down = True
+    _start(client)
+    _wait(client)
+
+    assert matcher.calls == []
+
+
+def test_search_stays_usable_when_the_matcher_fails(
+    client: TestClient, admin: TestClient, network: FakeNetwork
+) -> None:
+    client.app.state.search_runtime.matcher = RecordingMatcher(error=RuntimeError("Fout bij Testpersoon Een"))
+    search_id = _start(client)
+    _wait(client)
+
+    search = client.get(f"/api/v1/searches/{search_id}").json()
+    assert (search["status"], search["candidateCount"]) == ("done", 3)
+    candidates = client.get(f"/api/v1/searches/{search_id}/candidates").json()
+    assert [candidate["score"] for candidate in candidates] == [None, None, None]
+    # Voor de beheerder: een eigen Nederlandse melding, zonder de tekst van de fout.
+    [error] = admin.get("/api/v1/admin/errors").json()
+    assert error["message"] == "Kandidaten beoordelen mislukt door een onverwachte fout (RuntimeError)."
