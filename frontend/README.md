@@ -25,7 +25,7 @@ npm run dev:mock          # Zonder backend of Docker: MSW antwoordt met fictieve
 | `api/` | Communicatie met de backend (`/api/v1`): client, endpoints, types, query-keys |
 | `auth/` | Inloggen en routes afschermen |
 | `features/` | Onderdelen van één scherm, per scherm een map (bijv. `features/search-overview/` voor scherm 2, `features/new-search/` voor scherm 3, `features/admin/` voor scherm 8). `features/search-nav/` is de navigatie binnen één zoekopdracht (scherm 4 t/m 7) |
-| `mocks/` | Nep-backend (MSW) met **alleen verzonnen** gegevens, voor Vitest, de e2e-tests, tests en (tijdelijk) `dev:mock` |
+| `mocks/` | Nep-backend (MSW) met **alleen verzonnen** gegevens, voor Vitest, de e2e-tests en `dev:mock` |
 | `test/` | Hulpjes voor tests (`renderWithQuery`) |
 
 ## Schermen
@@ -161,11 +161,7 @@ Zolang de backend geen AI-model gebruikt, zijn `averageScore` en `modelVersion` 
 
 ## Nep-backend (MSW)
 
-De inlog-endpoints met de twee testaccounts hierboven, 3 zoekopdrachten (klaar, bezig, fout; met zoekgebied) voor het overzicht (#157),
-de zoekmethoden (met status) en het starten van een zoekopdracht (#158), en voor beheer (#162) de status, 8 weken modeldrift (de laatste week zakt, na een nieuw model), 7 fouten en 3 exports (één ouder dan 4 weken), zodat je de knoppen "Toon meer" ziet. Voor scherm 4 t/m 7: 9 verzonnen kandidaten (met plaats en gegevens zoals opleiding,
-net als de echte backend), waaronder één zonder AI-velden zoals de zoekbackend ze nu stuurt. Nepdata voor een nieuw scherm komt mee met dat scherm.
-Altijd verzonnen; links alleen op het gereserveerde domein `.example`. Zet er ook de lastige gevallen uit
-[05-testen-met-ai.md](../docs/ai-workflow/05-testen-met-ai.md) in (XSS, prompt-injectie, onveilige links).
+Dezelfde handlers (`mocks/handlers.ts`) en verzonnen data (`mocks/data.ts`) gebruiken we op drie plekken:
 
 | Waar | Hoe | Waarom |
 |---|---|---|
@@ -181,7 +177,7 @@ pas dan in dezelfde PR `api/types.ts`, `mocks/` en [docs/backend-contract.md](..
 frontend en backend echt op elkaar aansluiten, testen de integratietests (`tests/integration/`).
 
 Wat erin staat: de inlog-endpoints met de twee testaccounts hierboven, 3 zoekopdrachten (klaar, bezig, fout) voor het overzicht (#157),
-de zoekmethoden (met status) en het starten van een zoekopdracht (#158), en voor beheer (#162) de status, 8 weken modeldrift (de laatste week zakt, na een nieuw model), 7 fouten en 3 exports (één ouder dan 4 weken), zodat je de knoppen "Toon meer" ziet. Nepdata voor een nieuw scherm komt mee met dat scherm.
+de zoekmethoden (met status) en het starten van een zoekopdracht (#158), en voor beheer (#162) de status, 8 weken modeldrift (de laatste week zakt, na een nieuw model), 7 fouten en 3 exports (één ouder dan 4 weken), zodat je de knoppen "Toon meer" ziet. Voor scherm 4 t/m 7: 9 verzonnen kandidaten (met plaats en gegevens zoals opleiding, net als de echte backend), waaronder één zonder AI-velden zoals de zoekbackend ze nu stuurt. Nepdata voor een nieuw scherm komt mee met dat scherm.
 Altijd verzonnen; links alleen op het gereserveerde domein `.example`. Zet er ook de lastige gevallen uit
 [05-testen-met-ai.md](../docs/ai-workflow/05-testen-met-ai.md) in (XSS, prompt-injectie, onveilige links).
 
@@ -199,6 +195,9 @@ de pipeline. Het rapport staat daarna in `coverage/index.html`.
 **E2e (Playwright, `tests/e2e/`):** de kernflow in de echte Chrome en Edge, en als telefoon op 320 px breed
 (`playwright.config.ts`). Playwright maakt zelf een build met de nep-backend in de browser en start die op poort 3100.
 Na `page.goto` ben je in de nep-backend weer uitgelogd; log in met `login()` uit `tests/e2e/helpers.ts` en klik verder.
+Voor scherm 5 t/m 7: `openReview()` logt in en klikt door naar kandidaten beoordelen; `candidateCard()` en
+`decisionButton()` vinden een kaart en de knoppen van een kandidaat. `export.spec.ts` downloadt het Word-bestand echt en
+kijkt in de tekst (geanonimiseerd of met namen, alleen goedgekeurden, HTML als tekst).
 Zonder `--project` draaien alle drie de projecten: dan moeten Chrome én Edge geïnstalleerd zijn. Heb je alleen Chrome,
 draai dan `npm run test:e2e -- --project=chrome --project=mobile-320` (de telefoon draait ook in Chrome); met alleen
 Edge `npm run test:e2e -- --project=edge`.

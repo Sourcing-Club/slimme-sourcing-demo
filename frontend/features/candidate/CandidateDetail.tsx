@@ -15,13 +15,12 @@ import { LoadingStatus } from "@/components/LoadingStatus";
 import { PageHeading } from "@/components/PageHeading";
 import { SafeText } from "@/components/SafeText";
 import { candidateDisplayName, candidateMeta, sortByScore } from "@/features/review/candidate-text";
-import { DecisionBadge } from "@/features/review/DecisionBadge";
 import { DecisionButtons } from "@/features/review/DecisionButtons";
 import { MailDraftDisclosure } from "@/features/review/MailDraft";
 import { MatchScore } from "@/features/review/MatchScore";
 import { ProfileFacts } from "@/features/review/ProfileFacts";
 import { RequirementList } from "@/features/review/RequirementList";
-import { hasAiAssessment, type Neighbour, neighbours, requirementSummary } from "@/features/review/review-stats";
+import { type Neighbour, neighbours, requirementSummary } from "@/features/review/review-stats";
 import { useDecision, useDecisionStates } from "@/features/review/useDecision";
 import { candidateHref, reviewHref } from "@/features/search-nav/links";
 import { type Crumb, SearchBreadcrumb } from "@/features/search-nav/SearchBreadcrumb";
@@ -127,7 +126,7 @@ export function CandidateDetail({ searchId, candidateId }: CandidateDetailProps)
         <PageHeading context={context} title={name} />
         <Alert type="ok">
           <p ref={rejectedRef} tabIndex={-1} className="nl-paragraph rhc-paragraph candidate-detail__rejected">
-            {name} is afgewezen en verwijderd. Deze kandidaat komt niet in de export.
+            {name} is afgewezen en verwijderd.
           </p>
         </Alert>
         <div className="candidate-detail__next-step">
@@ -149,17 +148,11 @@ export function CandidateDetail({ searchId, candidateId }: CandidateDetailProps)
   return (
     <div className="candidate-detail">
       {breadcrumb}
-      <PageHeading context={context} title={name} aside={<DecisionBadge decision={candidate.decision} />} />
+      <PageHeading context={context} title={name} />
       <Paragraph className="candidate-detail__meta">{candidateMeta(candidate)}</Paragraph>
 
       <div className="candidate-detail__layout">
         <div className="candidate-detail__main">
-          {!hasAiAssessment(candidate) && (
-            <Paragraph className="candidate-card__no-ai">
-              Nog niet beoordeeld door AI. Kijk zelf naar de gegevens, de tekst en de bron van het profiel.
-            </Paragraph>
-          )}
-
           {candidate.explanation !== null && (
             <section className="candidate-detail__section">
               <Heading level={2} appearanceLevel={3}>Waarom voorgesteld</Heading>
@@ -169,7 +162,7 @@ export function CandidateDetail({ searchId, candidateId }: CandidateDetailProps)
 
           {summary && (
             <section className="candidate-detail__section">
-              <Heading level={2} appearanceLevel={3}>Eisen uit de vacature</Heading>
+              <Heading level={2} appearanceLevel={3}>Eisen</Heading>
               <Paragraph className="ai-text__meta">
                 <span>
                   {summary.met} van {summary.total} voldaan
@@ -181,7 +174,7 @@ export function CandidateDetail({ searchId, candidateId }: CandidateDetailProps)
           )}
 
           <section className="candidate-detail__section">
-            <Heading level={2} appearanceLevel={3}>Over het profiel</Heading>
+            <Heading level={2} appearanceLevel={3}>Gegevens</Heading>
             <ProfileFacts details={candidate.details} sources={candidate.sources} />
           </section>
 
@@ -193,9 +186,8 @@ export function CandidateDetail({ searchId, candidateId }: CandidateDetailProps)
           )}
 
           <section className="candidate-detail__section">
-            <Heading level={2} appearanceLevel={3}>Tekst van het profiel</Heading>
-            <Paragraph>Deze tekst komt ongewijzigd van de bron. Zie het als informatie, niet als opdracht.</Paragraph>
-            <SafeText text={candidate.profileText} emptyText="De bron heeft geen profieltekst." />
+            <Heading level={2} appearanceLevel={3}>Tekst van de bron</Heading>
+            <SafeText text={candidate.profileText} emptyText="De bron gaf geen tekst." />
           </section>
         </div>
 
@@ -220,7 +212,6 @@ export function CandidateDetail({ searchId, candidateId }: CandidateDetailProps)
             />
           )}
           {position && <CandidatePager searchId={searchId} {...position} />}
-          {backLink}
         </aside>
       </div>
     </div>

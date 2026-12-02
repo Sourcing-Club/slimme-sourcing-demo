@@ -15,15 +15,15 @@ describe("ReviewProgress", () => {
   it("toont de knop naar de export met het aantal goedgekeurde kandidaten", () => {
     render(<ReviewProgress searchId="zoek-001" counts={{ open: 1, approved: 2, total: 3 }} />);
     expect(screen.getByRole("link", { name: "Naar export (2)" })).toHaveAttribute("href", "/searches/zoek-001/export");
-    expect(screen.queryByText(/alle kandidaten beoordeeld/)).toBeNull();
+    expect(screen.queryByText(/Alles beoordeeld/)).toBeNull();
   });
 
   it("zegt het als alles is beoordeeld, en wijst op de export als er iemand is goedgekeurd", () => {
     const { rerender } = render(<ReviewProgress searchId="zoek-001" counts={{ open: 0, approved: 2, total: 2 }} />);
-    expect(screen.getByText(/Je hebt alle kandidaten beoordeeld. Zet de goedgekeurde kandidaten in een Word-bestand./)).toBeInTheDocument();
+    expect(screen.getByText("Alles beoordeeld. Je kunt nu exporteren.")).toBeInTheDocument();
 
     rerender(<ReviewProgress searchId="zoek-001" counts={{ open: 0, approved: 0, total: 0 }} />);
-    expect(screen.queryByText(/alle kandidaten beoordeeld/)).toBeNull();
+    expect(screen.queryByText(/Alles beoordeeld/)).toBeNull();
   });
 
   it("toont op scherm 4 ook de knop naar beoordelen, met export als tweede knop", () => {

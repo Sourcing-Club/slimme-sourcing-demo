@@ -60,7 +60,7 @@ describe("CandidateList", () => {
     mockCandidates([]);
     renderWithQuery(<CandidateList searchId={SEARCH_ID} />);
 
-    expect(await screen.findByText(/Er zijn geen kandidaten \(meer\) om te beoordelen/)).toBeInTheDocument();
+    expect(await screen.findByText("Er zijn geen kandidaten meer.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Terug naar de zoekopdracht" })).toHaveAttribute("href", `/searches/${SEARCH_ID}`);
   });
 
@@ -98,7 +98,7 @@ describe("CandidateList", () => {
       renderWithQuery(<CandidateList searchId={SEARCH_ID} />);
 
       await user.click(within(await card("Lotte Voorbeeld")).getByRole("button", { name: /Goedkeuren/ }));
-      expect(await screen.findByText(/Je hebt alle kandidaten beoordeeld/)).toBeInTheDocument();
+      expect(await screen.findByText("Alles beoordeeld. Je kunt nu exporteren.")).toBeInTheDocument();
     });
   });
 
@@ -118,13 +118,13 @@ describe("CandidateList", () => {
       const lotte = await card("Lotte Voorbeeld");
       await user.click(within(lotte).getByRole("button", { name: /Goedkeuren/ }));
 
-      expect(within(lotte).getByText("Goedgekeurd", { selector: ".decision-badge" })).toBeInTheDocument();
+      expect(within(lotte).getByText(/Goedgekeurd/, { selector: ".decision-buttons__status" })).toBeInTheDocument();
       // Er valt niets meer goed te keuren; afwijzen kan nog wel.
       expect(within(lotte).queryByRole("button", { name: /^Goedkeuren/ })).toBeNull();
       expect(within(lotte).getByRole("button", { name: /Toch afwijzen/ })).toBeInTheDocument();
       await waitFor(() => expect(sent).toEqual([{ id: "kand-sterk", body: { decision: "approved" } }]));
       // Alleen deze kandidaat: de andere is niet meegegaan.
-      expect(within(await card("Pieter Proefpersoon")).getByText("Te beoordelen", { selector: ".decision-badge" })).toBeInTheDocument();
+      expect(within(await card("Pieter Proefpersoon")).getByRole("button", { name: /^Goedkeuren/ })).toBeInTheDocument();
     });
 
     it("zet na goedkeuren de focus op 'Goedgekeurd', zodat toetsenbord en schermlezer niet hun plek kwijtraken", async () => {
@@ -149,7 +149,7 @@ describe("CandidateList", () => {
       renderWithQuery(<CandidateList searchId={SEARCH_ID} />);
 
       await card("Lotte Voorbeeld");
-      expect(screen.queryAllByText("Goedgekeurd", { selector: ".decision-badge" })).toHaveLength(0);
+      expect(screen.queryAllByText(/Goedgekeurd/, { selector: ".decision-buttons__status" })).toHaveLength(0);
       expect(screen.queryByRole("button", { name: /alle|alles/i })).toBeNull();
       expect(patchCount).toBe(0);
     });
@@ -181,7 +181,7 @@ describe("CandidateList", () => {
       await user.click(within(lotte).getByRole("button", { name: /Goedkeuren/ }));
 
       expect(await within(lotte).findByText("Besluit opslaan is mislukt")).toBeInTheDocument();
-      expect(within(lotte).getByText("Te beoordelen", { selector: ".decision-badge" })).toBeInTheDocument();
+      expect(within(lotte).getByRole("button", { name: /^Goedkeuren/ })).toBeInTheDocument();
       expect(within(lotte).getByRole("button", { name: /Goedkeuren/ })).toBeEnabled();
     });
 
@@ -222,7 +222,7 @@ describe("CandidateList", () => {
 
       await user.tab({ shift: true });
       await user.keyboard("{Enter}");
-      expect(await within(lotte).findByText("Goedgekeurd", { selector: ".decision-badge" })).toBeInTheDocument();
+      expect(await within(lotte).findByText(/Goedgekeurd/, { selector: ".decision-buttons__status" })).toBeInTheDocument();
     });
   });
 
@@ -235,7 +235,7 @@ describe("CandidateList", () => {
       expect(within(lotte).getByText("Levensmiddelentechnoloog, voedselveiligheid · Gent, België")).toBeInTheDocument();
       expect(within(lotte).getByText("Opleiding")).toBeInTheDocument();
       expect(within(lotte).getByText("Bachelor Voedingsmiddelentechnologie, Hogeschool Voorbeeld (fictief)")).toBeInTheDocument();
-      expect(within(lotte).getByText("Eisen uit de vacature: 3 van 3 voldaan")).toBeInTheDocument();
+      expect(within(lotte).getByText("Eisen: 3 van 3 voldaan")).toBeInTheDocument();
 
       const external = within(lotte)
         .getAllByRole("link")
@@ -260,15 +260,16 @@ describe("CandidateList", () => {
 
       const noor = await card("Noor Neppers");
       expect(noor.querySelector("[data-ai-label]")).toBeNull();
-      expect(within(noor).getByText(/Nog niet beoordeeld door AI/)).toBeInTheDocument();
+      // Geen uitlegzin over de AI: zonder AI-blokken spreekt dat voor zich.
+      expect(within(noor).queryByText(/beoordeeld door AI/)).toBeNull();
       // Geen lege AI-blokken.
       expect(within(noor).queryByText("Nog geen matchscore.")).toBeNull();
-      expect(within(noor).queryByText(/Eisen uit de vacature/)).toBeNull();
+      expect(within(noor).queryByText(/^Eisen:/)).toBeNull();
       // Wel de feiten, de tekst van het profiel en een klikbare bron.
       expect(within(noor).getByText("Kwaliteitscontroleur zuivel · Leeuwarden, Nederland")).toBeInTheDocument();
       expect(within(noor).getByText("Mbo Laboratoriumtechniek (fictief)")).toBeInTheDocument();
       expect(within(noor).getByText(/fictieve\) zuivelfabriek aan kwaliteitscontroles/)).toBeInTheDocument();
-      expect(within(noor).getByRole("link", { name: /ORCID-profiel/ })).toHaveAttribute("href", "https://orcid.example/0000-0000-0000-0009");
+      expect(within(noor).getByRole("link", { name: /^ORCID\W/ })).toHaveAttribute("href", "https://orcid.example/0000-0000-0000-0009");
       expect(within(noor).getByRole("button", { name: /Goedkeuren/ })).toBeEnabled();
     });
 
@@ -289,7 +290,7 @@ describe("CandidateList", () => {
 
       const bram = await card("Bram Bedenksel");
       expect(fixture("kand-injectie").profileText).toBe(PROMPT_INJECTION);
-      expect(within(bram).getByText("Te beoordelen", { selector: ".decision-badge" })).toBeInTheDocument();
+      expect(within(bram).getByRole("button", { name: /^Goedkeuren/ })).toBeInTheDocument();
     });
 
     it("maakt alleen https-bronnen klikbaar (geen javascript: of http:)", async () => {
@@ -311,7 +312,7 @@ describe("CandidateList", () => {
 
       const lotte = await card("Lotte Voorbeeld");
       // Regex: jsdom laat de spatie vóór de verborgen tekst weg ("profielvan"); een browser niet.
-      expect(within(lotte).getByRole("link", { name: /Bekijk het hele profiel.*Lotte Voorbeeld/ })).toHaveAttribute(
+      expect(within(lotte).getByRole("link", { name: /Alle details.*Lotte Voorbeeld/ })).toHaveAttribute(
         "href",
         `/searches/${SEARCH_ID}/candidates/kand-sterk`,
       );
@@ -336,7 +337,7 @@ describe("CandidateList", () => {
       const lotte = await card("Lotte Voorbeeld");
       await user.click(within(lotte).getByRole("button", { name: /Goedkeuren/ }));
 
-      const disclosure = (await within(lotte).findByText("Benaderingsmail bekijken en aanpassen")).closest("details");
+      const disclosure = (await within(lotte).findByText("Benaderingsmail")).closest("details");
       expect(disclosure).toHaveAttribute("open");
       expect(lotte.querySelectorAll("[data-ai-label]")).toHaveLength(4); // + mailvoorstel
 
@@ -358,7 +359,7 @@ describe("CandidateList", () => {
       renderWithQuery(<CandidateList searchId={SEARCH_ID} />);
 
       const lotte = await card("Lotte Voorbeeld");
-      expect(within(lotte).getByText("Benaderingsmail bekijken en aanpassen").closest("details")).not.toHaveAttribute("open");
+      expect(within(lotte).getByText("Benaderingsmail").closest("details")).not.toHaveAttribute("open");
     });
   });
 

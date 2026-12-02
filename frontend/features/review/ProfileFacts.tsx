@@ -2,12 +2,13 @@ import { DataSummary, DataSummaryItem } from "@rijkshuisstijl-community/componen
 import type { SourceRef } from "@/api/types";
 import { SafeText } from "@/components/SafeText";
 import { SourceLink } from "@/components/SourceLink";
+import { sourceName } from "./candidate-text";
 
 type ProfileFactsProps = {
   /** Overige gegevens van de bron (bijv. opleiding, eerdere functies). Kan ontbreken bij een oudere backend. */
   details?: Record<string, string>;
   sources: SourceRef[];
-  /** Tekst van het profiel. Alleen meegeven als er geen andere uitleg op de pagina staat (kaart zonder AI). */
+  /** Tekst van de bron. Alleen meegeven als er geen andere uitleg op de pagina staat (kaart zonder AI). */
   profileText?: string;
 };
 
@@ -32,7 +33,7 @@ export function ProfileFacts({ details, sources, profileText }: ProfileFactsProp
       ))}
       {text && (
         <div className="rhc-data-summary__item">
-          <dt className="rhc-data-summary__item-key">Uit het profiel</dt>
+          <dt className="rhc-data-summary__item-key">Beschrijving</dt>
           <dd className="rhc-data-summary__item-value profile-facts__quote">
             <SafeText text={text} />
           </dd>
@@ -47,7 +48,7 @@ export function ProfileFacts({ details, sources, profileText }: ProfileFactsProp
             <ul className="profile-facts__sources">
               {sources.map((source) => (
                 <li key={source.id}>
-                  <SourceLink url={source.url}>{source.label}</SourceLink>
+                  <SourceLink url={source.url}>{sourceName(source.label)}</SourceLink>
                 </li>
               ))}
             </ul>
