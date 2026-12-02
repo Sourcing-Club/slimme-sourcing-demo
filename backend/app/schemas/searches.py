@@ -13,6 +13,8 @@ from app.schemas.vacancies import VacancyProfile
 SearchStatus = Literal["running", "done", "failed"]
 # Nederland, of de hele EU (mensen die voor de baan naar Nederland kunnen verhuizen).
 Region = Literal["nl", "eu"]
+# Het beoordelen van de kandidaten: staat uit, is bezig, is klaar, of lukte niet (dan kandidaten zonder beoordeling).
+MatchStatus = Literal["off", "running", "done", "failed"]
 
 
 class SearchSummary(ApiModel):
@@ -46,6 +48,8 @@ class Search(SearchSummary):
     """Status en voortgang van één zoekopdracht (scherm 4). Zolang hij loopt, antwoordt de backend met 202."""
 
     sources: list[SourceProgress]
+    # Zolang de kandidaten beoordeeld worden, is `status` nog 'running' (202).
+    match_status: MatchStatus = "off"
     # Extra: het zoekprofiel waarop gezocht is (functie, eisen), zodat de recruiter ziet waarop de bronnen zochten.
     # Leeg bij een zoekopdracht van vóór 13-11-2026.
     criteria: VacancyProfile | None = None

@@ -254,13 +254,14 @@ De kandidaten van één zoekopdracht. Afgewezen kandidaten zitten er niet in: di
     "country": "België",
     "location": "Gent, België",
     "details": { "Opleiding": "Bachelor Voedingsmiddelentechnologie (fictief)", "Sinds": "2018-09 - heden" },
-    "score": 91,
+    "score": 100,
+    "matchGroup": "proposed",
     "decision": "open",
-    "explanation": "Voldoet aan alle harde eisen …",
-    "summary": "Levensmiddelentechnoloog met ervaring in hygiëne-inspecties …",
+    "explanation": "1 van 1 harde eisen gehaald.",
+    "summary": null,
     "profileText": "Levensmiddelentechnoloog sinds 2018 …",
     "requirements": [
-      { "id": "eis-ervaring", "label": "Minstens 3 jaar ervaring met inspecties", "status": "met", "explanation": "6 jaar ervaring volgens het profiel.", "sourceId": "bron-sterk-2" }
+      { "id": "eis-1", "label": "Minstens 3 jaar ervaring met inspecties", "mustHave": true, "status": "met", "explanation": "Volgens de beoordeling wel (91% zeker).", "sourceId": null }
     ],
     "sources": [{ "id": "bron-sterk-2", "methodId": "github", "label": "GitHub-profiel", "url": "https://github.example/lotte-voorbeeld" }],
     "mailDraft": "Beste kandidaat, …",
@@ -270,10 +271,21 @@ De kandidaten van één zoekopdracht. Afgewezen kandidaten zitten er niet in: di
 ```
 
 - `decision`: `"open"` of `"approved"`. (`"rejected"` komt alleen terug als antwoord op endpoint 12.)
-- `score` (0–100), `explanation`, `summary`, `requirements` en `mailDraft` komen van de AI en mogen **`null`** zijn zolang
-  de AI-dienst er niet is (plan zoekbackend, besluit 1). De frontend toont dan "nog geen matchscore/uitleg" en zet zulke
-  kandidaten achteraan.
-- `requirements[].status`: `"met"`, `"partial"`, `"unknown"` of `"not_met"`. `sourceId` wijst naar een `id` in `sources`, of is `null`.
+- **Matching (veranderd 02-12-2026).** De backend beoordeelt elke kandidaat op de eisen uit het zoekprofiel
+  (`criteria.requirements`). Dat is AI: toon `score`, `explanation`, `matchGroup` en de `requirements` met een AI-label.
+  - `matchGroup`: `"proposed"` (alle harde eisen gehaald), `"little_info"` (een harde eis is onbekend of maar deels
+    gehaald) of `"fails_requirement"` (een harde eis is niet gehaald). Niemand valt weg: de recruiter kan elke groep
+    openen. Advies: alleen `"proposed"` standaard open.
+  - `score` (0–100): het percentage gehaalde harde eisen (zonder harde eisen: van alle eisen).
+  - `explanation`: korte samenvatting, bijv. "2 van 3 harde eisen gehaald, 1 onbekend."
+  - De lijst komt **gesorteerd**: per groep (in de volgorde hierboven), dan op score, dan op gehaalde pluspunten, dan
+    in de volgorde waarin de bronnen de kandidaten vonden. Houd die volgorde aan.
+  - Staat de matching uit of lukte die niet (zie `matchStatus` bij 14), dan zijn `score`, `matchGroup` en
+    `explanation` **`null`** en is `requirements` leeg. De lijst staat dan in de volgorde van de bronnen.
+- `summary` en `mailDraft` maakt de backend (nog) niet: **`null`**.
+- `requirements[]`: `mustHave` is `true` bij een harde eis en `false` bij een pré. `status`: `"met"`, `"partial"`,
+  `"unknown"` of `"not_met"`. `explanation` zegt hoe zeker de beoordeling is. `sourceId` is (nog) `null`: de
+  recruiter controleert de beoordeling met de hele `profileText`.
 - `sources[].methodId` is het `id` van de zoekmethode uit endpoint 6 (advies Levi). `url` alleen `https:`; al het andere
   toont de frontend als "bron niet te openen".
 - **Geen e-mailadres** van de kandidaat (dataminimalisatie).
@@ -323,9 +335,15 @@ Eén zoekopdracht: dezelfde velden als bij 4, plus de voortgang per zoekmethode.
   "sources": [
     { "methodId": "orcid", "name": "ORCID", "status": "done", "candidateCount": 4 },
     { "methodId": "github", "name": "GitHub", "status": "failed", "candidateCount": 0, "message": "De bron reageerde niet op tijd." }
-  ]
+  ],
+  "matchStatus": "running"
 }
 ```
+
+- **`matchStatus` (nieuw, 02-12-2026):** `"off"` (matching staat uit), `"running"` (kandidaten worden beoordeeld),
+  `"done"` of `"failed"`. Zolang de kandidaten beoordeeld worden (max. 60 s), blijft `status` `"running"`, ook als alle
+  bronnen klaar zijn. Bij `"failed"` is de zoekopdracht toch `"done"`: toon dan de kandidaten zonder beoordeling, met
+  een melding zoals "Kandidaten beoordelen lukte nu niet".
 
 - Zolang `status` `"running"` is, vraagt de frontend dit elke 3 s opnieuw. Bij `"done"` of `"failed"` stopt dat. Het
   antwoord mag `200` of `202` zijn: de frontend kijkt naar `status` in de JSON.
@@ -430,7 +448,8 @@ De goedgekeurde kandidaten van één zoekopdracht, als JSON. De browser maakt er
 
 **Wat anders gaat (graag reageren):**
 
-- **Geen AI-score in de zoekbackend.** De backend zoekt en verzamelt, maar geeft geen geschiktheidsscore (opdracht,
+- **Vervallen op 02-12-2026:** de backend geeft nu wel een score; zie endpoint 11 en 14. Oude tekst:
+  **Geen AI-score in de zoekbackend.** De backend zoekt en verzamelt, maar geeft geen geschiktheidsscore (opdracht,
   AI-verordening hoog risico). Daarom: `score` (Joran) en `averageScore` zijn `null`, `modelVersion` is `null`
   (graag het type in de frontend naar `string | null`), en `/api/v1/health` heeft geen check `ai-model` zolang de
   backend geen AI-model gebruikt. `reviewedCount` en `approvedCount` werken wel.
