@@ -1,7 +1,8 @@
 """Kandidaten, in de vorm die de frontend verwacht (scherm 5 en 6, branch feat/160-beoordelen).
 
-De zoekbackend geeft geen geschiktheidsscore (besluit 1 in docs/plannen/issam-zoekbackend.md). De AI-velden
-`score`, `explanation`, `summary` en `mailDraft` zijn daarom leeg, en `requirements` is een lege lijst.
+De beoordeling op de eisen (`score`, `explanation`, `requirements`, `matchGroup`) komt van de matcher
+(services/matching.py). Staat die uit of lukte het beoordelen niet, dan zijn die velden leeg. `summary` en `mailDraft`
+maakt de backend (nog) niet.
 """
 
 from typing import Literal
@@ -14,6 +15,9 @@ from app.schemas.base import ApiModel
 # Een afgewezen kandidaat wordt direct verwijderd; 'rejected' zie je alleen in het antwoord op dat besluit.
 Decision = Literal["open", "approved", "rejected"]
 RequirementStatus = Literal["met", "partial", "unknown", "not_met"]
+# De groep op scherm 5: voorgesteld (alle harde eisen gehaald), weinig informatie (een harde eis is onbekend of maar
+# deels gehaald) of haalt een harde eis niet. Niemand valt weg: de recruiter kan elke groep openen.
+MatchGroup = Literal["proposed", "little_info", "fails_requirement"]
 
 
 class SourceRef(ApiModel):
@@ -29,10 +33,12 @@ class SourceRef(ApiModel):
 
 
 class Requirement(ApiModel):
-    """Een eis uit de vacature met de beoordeling van het taalmodel. Deze backend vult dit niet."""
+    """Een eis uit het zoekprofiel met de beoordeling van de matcher (AI: in de interface met AI-label)."""
 
     id: str
     label: str
+    # True bij een harde eis, False bij een pré.
+    must_have: bool
     status: RequirementStatus
     explanation: str
     source_id: str | None = None
@@ -46,7 +52,9 @@ class Candidate(ApiModel):
     headline: str
     country: str
     location: str
+    # Percentage gehaalde harde eisen (0–100). Leeg zonder beoordeling.
     score: int | None = None
+    match_group: MatchGroup | None = None
     explanation: str | None = None
     summary: str | None = None
     requirements: list[Requirement] = []
