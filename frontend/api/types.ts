@@ -119,19 +119,7 @@ export type ErrorLogEntry = {
   correlationId: string;
 };
 
-/** Eén export uit GET /admin/exports (AVG: wie heeft welke kandidatenlijst meegenomen). Geen gegevens van kandidaten. */
-export type ExportLogEntry = {
-  id: string;
-  exportedAt: string; // ISO 8601
-  /** De medewerker die de export maakte. */
-  userEmail: string;
-  searchId: string;
-  vacancyTitle: string;
-  /** Aantal (goedgekeurde) kandidaten in de export. */
-  candidateCount: number;
-};
-
-// ── Scherm 4 t/m 7 (Joran: #159, #160, #161, #163). ──
+// ── Scherm 4 t/m 6 (Joran: #159, #160, #161). ──
 
 /** Voortgang van één zoekmethode binnen een zoekopdracht (scherm 4). */
 export type SourceProgress = {
@@ -219,18 +207,4 @@ export type Candidate = {
 export type CandidateUpdate = {
   decision?: Exclude<Decision, "open">;
   mailDraft?: string;
-};
-
-/** Eén kandidaat in de export (scherm 7). De backend stuurt alleen goedgekeurde kandidaten. */
-export type ExportCandidate = Pick<
-  Candidate,
-  "id" | "name" | "headline" | "country" | "score" | "explanation" | "requirements" | "sources" | "decision"
->;
-
-/** Antwoord van GET /searches/{id}/export: alleen data. De frontend maakt het Word-bestand (teambesluit 27-10-2026). */
-export type ExportData = {
-  searchId: string;
-  vacancyTitle: string;
-  generatedAt: string; // ISO 8601
-  candidates: ExportCandidate[];
 };

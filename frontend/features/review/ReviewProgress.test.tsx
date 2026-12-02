@@ -7,32 +7,28 @@ describe("ReviewProgress", () => {
     expect(countsText({ open: 7, approved: 2, total: 9 })).toBe("7 te beoordelen · 2 goedgekeurd");
   });
 
-  it("toont geen knop naar de export zolang niemand is goedgekeurd", () => {
-    render(<ReviewProgress searchId="zoek-001" counts={{ open: 3, approved: 0, total: 3 }} />);
-    expect(screen.queryByRole("link")).toBeNull();
-  });
-
-  it("toont de knop naar de export met het aantal goedgekeurde kandidaten", () => {
+  it("toont op scherm 5 geen knoppen, ook niet als er iemand is goedgekeurd (de Word-export is eruit)", () => {
     render(<ReviewProgress searchId="zoek-001" counts={{ open: 1, approved: 2, total: 3 }} />);
-    expect(screen.getByRole("link", { name: "Naar export (2)" })).toHaveAttribute("href", "/searches/zoek-001/export");
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByText(/export/i)).toBeNull();
     expect(screen.queryByText(/Alles beoordeeld/)).toBeNull();
   });
 
-  it("zegt het als alles is beoordeeld, en wijst op de export als er iemand is goedgekeurd", () => {
+  it("zegt het als alles is beoordeeld, zonder te wijzen op een export", () => {
     const { rerender } = render(<ReviewProgress searchId="zoek-001" counts={{ open: 0, approved: 2, total: 2 }} />);
-    expect(screen.getByText("Alles beoordeeld. Je kunt nu exporteren.")).toBeInTheDocument();
+    expect(screen.getByText("Alles beoordeeld.")).toBeInTheDocument();
+    expect(screen.queryByText(/export/i)).toBeNull();
 
     rerender(<ReviewProgress searchId="zoek-001" counts={{ open: 0, approved: 0, total: 0 }} />);
     expect(screen.queryByText(/Alles beoordeeld/)).toBeNull();
   });
 
-  it("toont op scherm 4 ook de knop naar beoordelen, met export als tweede knop", () => {
+  it("toont op scherm 4 alleen de knop naar beoordelen", () => {
     render(<ReviewProgress searchId="zoek-001" counts={{ open: 1, approved: 2, total: 3 }} showReviewLink />);
 
     const links = screen.getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["Kandidaten beoordelen", "Naar export (2)"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Kandidaten beoordelen"]);
     expect(links[0]).toHaveAttribute("href", "/searches/zoek-001/review");
     expect(links[0]).toHaveClass("utrecht-button-link--primary-action");
-    expect(links[1]).toHaveClass("utrecht-button-link--secondary-action");
   });
 });

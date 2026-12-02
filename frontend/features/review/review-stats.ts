@@ -1,7 +1,7 @@
 import type { Candidate, Requirement } from "@/api/types";
 import { candidateDisplayName } from "./candidate-text";
 
-// Rekenwerk voor de flow van scherm 4 t/m 7: hoe ver is de recruiter, wat heeft de AI al beoordeeld, wie is de volgende.
+// Rekenwerk voor de flow van scherm 4 t/m 6: hoe ver is de recruiter, wat heeft de AI al beoordeeld, wie is de volgende.
 // Afgewezen kandidaten zijn verwijderd (AOE §5.3): die staan niet meer in de lijst en tellen dus niet mee.
 
 export type ReviewCounts = {

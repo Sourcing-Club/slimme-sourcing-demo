@@ -12,7 +12,7 @@ type SearchPageHeaderProps = {
   title: string;
 };
 
-/** Kruimelpad + kop met de vacature erboven, voor scherm 5 (beoordelen) en 7 (exporteren). */
+/** Kruimelpad + kop met de vacature erboven, voor scherm 5 (beoordelen). */
 export function SearchPageHeader({ searchId, trail, title }: SearchPageHeaderProps) {
   const { data } = useSearchStatus(searchId);
 

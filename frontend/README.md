@@ -24,7 +24,7 @@ npm run dev:mock          # Zonder backend of Docker: MSW antwoordt met fictieve
 | `components/` | Gedeelde componenten die op meerdere schermen terugkomen |
 | `api/` | Communicatie met de backend (`/api/v1`): client, endpoints, types, query-keys |
 | `auth/` | Inloggen en routes afschermen |
-| `features/` | Onderdelen van één scherm, per scherm een map (bijv. `features/search-overview/` voor scherm 2, `features/new-search/` voor scherm 3, `features/admin/` voor scherm 8). `features/search-nav/` is de navigatie binnen één zoekopdracht (scherm 4 t/m 7) |
+| `features/` | Onderdelen van één scherm, per scherm een map (bijv. `features/search-overview/` voor scherm 2, `features/new-search/` voor scherm 3, `features/admin/` voor scherm 8). `features/search-nav/` is de navigatie binnen één zoekopdracht (scherm 4 t/m 6) |
 | `mocks/` | Nep-backend (MSW) met **alleen verzonnen** gegevens, voor Vitest, de e2e-tests en `dev:mock` |
 | `test/` | Hulpjes voor tests (`renderWithQuery`) |
 
@@ -38,7 +38,7 @@ npm run dev:mock          # Zonder backend of Docker: MSW antwoordt met fictieve
 | 4 | `/searches/[id]` | #159 (Joran) |
 | 5 | `/searches/[id]/review` | #160 (Joran) |
 | 6 | `/searches/[id]/candidates/[candidateId]` | #161 (Joran) |
-| 7 | `/searches/[id]/export` | #163 (Joran) |
+| 7 | Vervallen: de Word-export is eruit (26-11-2026), die paste niet bij de werkwijze van HR | #163 (Joran) |
 | 8 | `/admin` | #162 |
 
 ## Componenten
@@ -62,17 +62,17 @@ we zelf samenstellen:
 Let op bij `TableHeaderCell`: die zet `scope` niet op de `<th>`. Een rijkop (`scope="row"`) maak je met een gewone
 `<th>` en de classes `utrecht-table__header-cell utrecht-table__header--cell-row` (zie `features/search-overview/`).
 
-## Kandidaatschermen: flow en info (scherm 4 t/m 7, #175)
+## Kandidaatschermen: flow en info (scherm 4 t/m 6, #175)
 
 Plan en keuzes: [docs/plannen/joran-ux-kandidaatschermen.md](../docs/plannen/joran-ux-kandidaatschermen.md).
-De recruiter loopt per vacature: zoekopdracht (4) → beoordelen (5) → kandidaat (6) → exporteren (7).
+De recruiter loopt per vacature: zoekopdracht (4) → beoordelen (5) → kandidaat (6). Scherm 7 (Word-export) is vervallen.
 
 | Onderdeel | Bestand | Wat |
 |---|---|---|
-| Links | `features/search-nav/links.ts` | Alle routes binnen een zoekopdracht op één plek (`searchHref`, `reviewHref`, `candidateHref`, `exportHref`) |
+| Links | `features/search-nav/links.ts` | Alle routes binnen een zoekopdracht op één plek (`searchHref`, `reviewHref`, `candidateHref`) |
 | Kruimelpad | `features/search-nav/SearchBreadcrumb.tsx` | NL Design System `BreadcrumbNav` met `next/link`. Mijn zoekopdrachten › vacature › … ; de laatste stap krijgt `aria-current="page"`. De vacature komt uit `GET /searches/{id}` (zelfde query als scherm 4) |
-| Kop met vacature | `features/search-nav/SearchPageHeader.tsx` | Kruimelpad + `PageHeading` met "Vacature: …" erboven (scherm 5 en 7; scherm 4 doet hetzelfde in `SearchStatus`) |
-| Stand en volgende stap | `features/review/ReviewProgress.tsx`, `review-stats.ts` | "7 te beoordelen · 2 goedgekeurd", knop "Naar export (2)", melding als alles is beoordeeld. Op scherm 4 en 5. Afgewezen kandidaten zijn verwijderd en tellen niet mee |
+| Kop met vacature | `features/search-nav/SearchPageHeader.tsx` | Kruimelpad + `PageHeading` met "Vacature: …" erboven (scherm 5; scherm 4 doet hetzelfde in `SearchStatus`) |
+| Stand en volgende stap | `features/review/ReviewProgress.tsx`, `review-stats.ts` | "7 te beoordelen · 2 goedgekeurd" en een melding als alles is beoordeeld. Op scherm 4 (met de knop "Kandidaten beoordelen") en 5. Afgewezen kandidaten zijn verwijderd en tellen niet mee |
 | Filter | `features/review/ReviewFilter.tsx` | Keuzerondjes Alle / Te beoordelen / Goedgekeurd met aantallen. Alleen in `sessionStorage` (`review-filter:<id>`) |
 | Kaart (scherm 5) | `features/review/CandidateCard.tsx` | Naam + status-label, functie · plaats, oordeel van de AI (score, waarom, eisen als blok met één AI-label), feiten van het profiel, knoppen, link naar scherm 6. Zonder AI-velden één zin uitleg en de profieltekst |
 | Feiten van het profiel | `features/review/ProfileFacts.tsx` | `location` en `details` (opleiding, sinds, eerdere functies) en "Gevonden via" met klikbare bronnen (`SourceLink`). Geen AI-tekst |
@@ -80,7 +80,6 @@ De recruiter loopt per vacature: zoekopdracht (4) → beoordelen (5) → kandida
 | Melding na een besluit | `features/review/CandidateList.tsx` | Verdwijnt een kaart (afgewezen, of goedgekeurd bij filter "Te beoordelen"), dan staat er op die plek een melding met de focus erop |
 | Mailvoorstel | `features/review/MailDraft.tsx` (`MailDraftDisclosure`) | Pas na goedkeuren, als uitklapblok (`<details>`). Klapt open direct na goedkeuren |
 | Kandidaat (scherm 6) | `features/candidate/CandidateDetail.tsx`, `CandidatePager.tsx` | Inhoud links, "Jouw besluit" rechts (vanaf 1024 px; smaller eronder). Vorige/volgende in de volgorde van scherm 5. Na afwijzen: melding en "Volgende kandidaat" |
-| Export (scherm 7) | `features/export/ExportOverview.tsx` | Waarschuwing als er nog kandidaten open staan, "Pas je besluiten aan" onder de lijst, na downloaden terug naar Mijn zoekopdrachten |
 
 **Opmaak van alinea's:** de CSS van NL Design System laadt na `globals.css`. Een eigen class op een `Paragraph` die
 `font-weight`, `color` of `margin` zet, verliest daardoor. Zet daarom de tokens: `--nl-paragraph-font-weight`,
@@ -146,14 +145,13 @@ uitleg "Plak voorlopig de tekst van de vacature" (docs/backend-contract.md, antw
 |---|---|---|
 | Alleen beheerder | `auth/AdminGuard.tsx`, `app/admin/layout.tsx` | Binnen `AuthGuard`. Een recruiter krijgt een melding in plaats van de pagina. De backend moet een recruiter zelf ook weigeren (403) |
 | Link in de kop | `auth/UserMenu.tsx` | "Beheer" staat alleen in de kop als de beheerder is ingelogd. Een link die eruitziet als knop (net als "Uitloggen"), met `aria-current="page"` op `/admin` |
-| Pagina | `app/admin/page.tsx`, `features/admin/AdminSection.tsx` | Vier blokken onder elkaar, elk een `<section>` met kop. Niet naast elkaar zoals in de wireframe: dan passen de tabellen niet |
+| Pagina | `app/admin/page.tsx`, `features/admin/AdminSection.tsx` | Drie blokken onder elkaar, elk een `<section>` met kop. Niet naast elkaar zoals in de wireframe: dan passen de tabellen niet |
 | Status | `features/admin/SystemStatus.tsx` | Systeem (`GET /health`) en zoekmethoden (`GET /search-methods`, **zelfde functie en query-key als scherm 3**) als kaarten met "Werkt"/"Storing". Eén zin bovenaan met wat stuk is. Knop "Opnieuw controleren". Mislukt één van de twee, dan daar een foutmelding en geen samenvatting |
 | Modeldrift | `features/admin/ModelQuality.tsx` | `GET /admin/model-quality`. Staafdiagram van het percentage goedgekeurd per week, en een tabel met "Beoordeelde kandidaten" (goedgekeurd + afgewezen), "Gemiddelde matchscore" (als percentage) en model. Geen normlijn en geen waarschuwing: de norm voor matchkwaliteit is nog niet vastgesteld (AOE §3.2, taak #132). De grafiek is `aria-hidden`; de tabel heeft dezelfde cijfers. Standaard de laatste 4 weken, de rest met "Toon meer" |
 | Laatste fouten | `features/admin/ErrorLog.tsx` | `GET /admin/errors`: tijd, melding en foutcode (`correlationId`). Melding altijd als platte tekst. Standaard de nieuwste 5, de rest met "Toon meer" |
-| Exports (AVG) | `features/admin/ExportLog.tsx` | `GET /admin/exports`: wie wanneer welke kandidatenlijst exporteerde, met het aantal kandidaten. Geen gegevens van kandidaten. Standaard de laatste 4 weken, de rest met "Toon meer" |
 | Tabel op een telefoon | `.stack-table` in `app/globals.css`, `test/stack-table.ts` | Tot 768 px wordt elke rij een blokje met "kolomnaam – waarde": niets schuift opzij. Elke cel heeft de kolomnaam als `data-label`, en de rollen (`role="row"`, `role="cell"` …) staan er expliciet op, want Safari vergeet anders dat het een tabel is. `expectStackTable` in de tests controleert beide |
-| Meer of minder | `features/admin/ShowMoreButton.tsx` | Eén knop voor de drie blokken hierboven: "Toon meer" / "Toon minder", bewust zonder aantal. Voor een schermlezer staat er onzichtbaar bij waarvan ("Toon meer fouten"). Met `aria-expanded` en `aria-controls` naar de tabel. Alleen te zien als er meer is |
-| Rekenen en datums | `features/admin/format.ts` | Percentage (afgerond), "wk 45", datum en tijd in Nederlandse tijd, "binnen de laatste X dagen" |
+| Meer of minder | `features/admin/ShowMoreButton.tsx` | Eén knop voor de twee blokken hierboven (modeldrift en fouten): "Toon meer" / "Toon minder", bewust zonder aantal. Voor een schermlezer staat er onzichtbaar bij waarvan ("Toon meer fouten"). Met `aria-expanded` en `aria-controls` naar de tabel. Alleen te zien als er meer is |
+| Rekenen en datums | `features/admin/format.ts` | Percentage (afgerond), "wk 45", datum en tijd in Nederlandse tijd |
 
 Alle blokken halen bij elk bezoek opnieuw op (`staleTime: 0`) en hebben een laad-, leeg- en foutstatus.
 Zolang de backend geen AI-model gebruikt, zijn `averageScore` en `modelVersion` `null` (het scherm toont "–") en heeft
@@ -177,7 +175,7 @@ pas dan in dezelfde PR `api/types.ts`, `mocks/` en [docs/backend-contract.md](..
 frontend en backend echt op elkaar aansluiten, testen de integratietests (`tests/integration/`).
 
 Wat erin staat: de inlog-endpoints met de twee testaccounts hierboven, 3 zoekopdrachten (klaar, bezig, fout) voor het overzicht (#157),
-de zoekmethoden (met status) en het starten van een zoekopdracht (#158), en voor beheer (#162) de status, 8 weken modeldrift (de laatste week zakt, na een nieuw model), 7 fouten en 3 exports (één ouder dan 4 weken), zodat je de knoppen "Toon meer" ziet. Voor scherm 4 t/m 7: 9 verzonnen kandidaten (met plaats en gegevens zoals opleiding, net als de echte backend), waaronder één zonder AI-velden zoals de zoekbackend ze nu stuurt. Nepdata voor een nieuw scherm komt mee met dat scherm.
+de zoekmethoden (met status) en het starten van een zoekopdracht (#158), en voor beheer (#162) de status, 8 weken modeldrift (de laatste week zakt, na een nieuw model) en 7 fouten, zodat je de knoppen "Toon meer" ziet. Voor scherm 4 t/m 6: 9 verzonnen kandidaten (met plaats en gegevens zoals opleiding, net als de echte backend), waaronder één zonder AI-velden zoals de zoekbackend ze nu stuurt. Nepdata voor een nieuw scherm komt mee met dat scherm.
 Altijd verzonnen; links alleen op het gereserveerde domein `.example`. Zet er ook de lastige gevallen uit
 [05-testen-met-ai.md](../docs/ai-workflow/05-testen-met-ai.md) in (XSS, prompt-injectie, onveilige links).
 
@@ -195,9 +193,9 @@ de pipeline. Het rapport staat daarna in `coverage/index.html`.
 **E2e (Playwright, `tests/e2e/`):** de kernflow in de echte Chrome en Edge, en als telefoon op 320 px breed
 (`playwright.config.ts`). Playwright maakt zelf een build met de nep-backend in de browser en start die op poort 3100.
 Na `page.goto` ben je in de nep-backend weer uitgelogd; log in met `login()` uit `tests/e2e/helpers.ts` en klik verder.
-Voor scherm 5 t/m 7: `openReview()` logt in en klikt door naar kandidaten beoordelen; `candidateCard()` en
-`decisionButton()` vinden een kaart en de knoppen van een kandidaat. `export.spec.ts` downloadt het Word-bestand echt en
-kijkt in de tekst (geanonimiseerd of met namen, alleen goedgekeurden, HTML als tekst).
+Voor scherm 5 en 6: `openReview()` logt in en klikt door naar kandidaten beoordelen; `candidateCard()` en
+`decisionButton()` vinden een kaart en de knoppen van een kandidaat. `review.spec.ts` controleert ook dat er geen weg
+meer is naar de vervallen Word-export (geen knop, `/searches/{id}/export` geeft 404).
 Zonder `--project` draaien alle drie de projecten: dan moeten Chrome én Edge geïnstalleerd zijn. Heb je alleen Chrome,
 draai dan `npm run test:e2e -- --project=chrome --project=mobile-320` (de telefoon draait ook in Chrome); met alleen
 Edge `npm run test:e2e -- --project=edge`.

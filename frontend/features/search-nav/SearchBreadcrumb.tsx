@@ -27,7 +27,7 @@ type SearchBreadcrumbProps = {
 };
 
 /**
- * Kruimelpad op scherm 4 t/m 7: Mijn zoekopdrachten › vacature › … . Zo weet de recruiter altijd bij welke vacature hij
+ * Kruimelpad op scherm 4 t/m 6: Mijn zoekopdrachten › vacature › … . Zo weet de recruiter altijd bij welke vacature hij
  * is en kan hij met één klik terug. De vacature komt uit GET /searches/{id}: dezelfde query als scherm 4, dus geen
  * extra verzoek als die al geladen is. De titel komt van de recruiter zelf en wordt als platte tekst getoond.
  */

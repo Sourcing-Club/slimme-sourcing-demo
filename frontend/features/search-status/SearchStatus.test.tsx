@@ -81,7 +81,7 @@ describe("SearchStatus", () => {
     expect(sourceItems()).toEqual(["ORCID: Klaar, 2 kandidaten", "GitHub: Bezig"]);
   });
 
-  it("zet de vacature boven de kop (zoals scherm 5 en 7), met wanneer hij startte, waar gezocht is en hoe lang hij bewaard blijft", async () => {
+  it("zet de vacature boven de kop (zoals scherm 5), met wanneer hij startte, waar gezocht is en hoe lang hij bewaard blijft", async () => {
     answerInOrder(search({ region: "eu" }));
     renderWithQuery(<SearchStatus searchId={SEARCH_ID} />);
 
@@ -299,7 +299,7 @@ describe("SearchStatus met de nep-backend (zoals in npm run dev:mock)", () => {
     expect(within(summary).queryByRole("link", { name: /Naar export/ })).toBeNull();
   });
 
-  it("toont de knop naar de export als er al iemand is goedgekeurd", async () => {
+  it("toont geen knop naar een export, ook niet als er al iemand is goedgekeurd (de Word-export is eruit)", async () => {
     server.use(
       http.get("*/api/v1/searches/zoek-001/candidates", () =>
         HttpResponse.json([{ ...testCandidates[0], decision: "approved" }, testCandidates[1]]),
@@ -309,7 +309,7 @@ describe("SearchStatus met de nep-backend (zoals in npm run dev:mock)", () => {
 
     const summary = await screen.findByRole("region", { name: "Kandidaten" });
     expect(await within(summary).findByText("1 te beoordelen · 1 goedgekeurd")).toBeInTheDocument();
-    expect(within(summary).getByRole("link", { name: "Naar export (1)" })).toHaveAttribute("href", "/searches/zoek-001/export");
+    expect(within(summary).getAllByRole("link").map((link) => link.textContent)).toEqual(["Kandidaten beoordelen"]);
   });
 
   it("zet een zoekopdracht die bezig is bij elke poll een stap verder, tot hij klaar is met één uitgevallen bron", async () => {

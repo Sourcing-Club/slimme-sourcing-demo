@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { candidateCard, decisionButton, expectNoHorizontalScroll, login, openReview } from "./helpers";
 
 // Scherm 5 (featurekaart scherm-5-beoordelen, issue #171 deel Joran). De kernflow in Chrome, Edge en op 320 px:
-// de lijst, goedkeuren en afwijzen, het filter en de weg naar de export. De nep-backend verwijdert een afgewezen
+// de lijst, goedkeuren en afwijzen en het filter. De nep-backend verwijdert een afgewezen
 // kandidaat direct, net als de echte backend (AOE §5.3).
 test.describe("Kandidaten beoordelen", () => {
   test("komt vanaf de zoekopdracht bij de lijst, de hoogste matchscore bovenaan", async ({ page }) => {
@@ -62,13 +62,16 @@ test.describe("Kandidaten beoordelen", () => {
     await expect(card.getByRole("button", { name: "Wijziging opslaan" })).toBeDisabled();
   });
 
-  test("zonder goedgekeurde kandidaten is er geen knop naar de export", async ({ page }) => {
+  // De Word-export is eruit (26-11-2026): ook na goedkeuren geen knop ernaartoe, en de oude route bestaat niet meer.
+  test("na goedkeuren is er geen weg naar een Word-export", async ({ page, request }) => {
     await openReview(page);
-    await expect(page.getByRole("link", { name: /^Naar export/ })).toHaveCount(0);
-
     await decisionButton(page, "Goedkeuren", "Pieter Proefpersoon").click();
-    await expect(page.getByRole("link", { name: "Naar export (1)" })).toBeVisible();
+    await expect(page.getByText("8 te beoordelen · 1 goedgekeurd")).toBeVisible();
+    await expect(page.getByRole("link", { name: /export/i })).toHaveCount(0);
+
+    expect((await request.get("/searches/zoek-001/export")).status()).toBe(404);
   });
+
 });
 
 // Scherm 6 (featurekaart scherm-6-kandidaat).

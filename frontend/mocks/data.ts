@@ -1,7 +1,6 @@
 import type {
   Candidate,
   ErrorLogEntry,
-  ExportLogEntry,
   Health,
   ModelQualityWeek,
   SearchMethod,
@@ -118,19 +117,6 @@ export const testErrorLog: ErrorLogEntry[] = [
   { id: "fout-003", occurredAt: "2026-11-03T11:02:00Z", message: "Zoekmethode niet bereikbaar: ORCID", correlationId: "51be-0f3a-6d4" },
   { id: "fout-002", occurredAt: "2026-11-02T09:30:00Z", message: "Bestand kon niet worden gelezen (geen tekst gevonden)", correlationId: "a7e2-93c5-118" },
   { id: "fout-001", occurredAt: "2026-11-01T14:15:00Z", message: "Database niet bereikbaar", correlationId: "0d6f-2b88-c31" },
-];
-
-/** Moment een aantal dagen geleden, zodat "de laatste 4 weken" in `dev:mock` altijd hetzelfde uitvalt. */
-function daysAgo(days: number) {
-  return new Date(Date.now() - days * DAY_MS).toISOString();
-}
-
-// Verzonnen medewerkers (domein example.org). Geen gegevens van kandidaten.
-// De oudste valt buiten de laatste 4 weken: die zie je pas na "Toon meer".
-export const testExportLog: ExportLogEntry[] = [
-  { id: "export-003", exportedAt: daysAgo(1), userEmail: "recruiter@example.org", searchId: "zoek-001", vacancyTitle: "Inspecteur voedselveiligheid", candidateCount: 4 },
-  { id: "export-002", exportedAt: daysAgo(5), userEmail: "hr-medewerker@example.org", searchId: "zoek-000", vacancyTitle: "Toezichthouder slachthuizen", candidateCount: 2 },
-  { id: "export-001", exportedAt: daysAgo(40), userEmail: "recruiter@example.org", searchId: "zoek-004", vacancyTitle: "Dierenarts toezicht", candidateCount: 3 },
 ];
 
 // ── Kandidaten (scherm 5 en 6, #160 en #161) ───────────────────────────────────────────────────

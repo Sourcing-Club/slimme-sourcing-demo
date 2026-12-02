@@ -384,7 +384,7 @@ body {
   text-align: center;
 }
 
-/* Kruimelpad binnen een zoekopdracht (features/search-nav, scherm 4 t/m 7). Lange namen breken af op 320 px. */
+/* Kruimelpad binnen een zoekopdracht (features/search-nav, scherm 4 t/m 6). Lange namen breken af op 320 px. */
 .search-breadcrumb {
   margin-block-end: var(--rhc-space-max-md, 1rem);
   overflow-wrap: anywhere;
@@ -848,32 +848,4 @@ body {
 /* De lijst met bronnen zonder extra ruimte erboven en eronder: het blok regelt de ruimte al. */
 .source-status-list {
   margin-block: 0;
-}
-
-/* Exporteren naar Word (features/export): overzicht en knop onder elkaar. */
-.export-overview {
-  display: grid;
-  justify-items: start;
-  gap: var(--rhc-space-max-md, 1rem);
-  max-inline-size: 48rem;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.export-overview > .nl-paragraph {
-  --nl-paragraph-margin-block-start: 0;
-  --nl-paragraph-margin-block-end: 0;
-}
-
-.export-overview > :is(.utrecht-alert, .utrecht-form-field) {
-  justify-self: stretch;
-}
-
-.export-overview__list {
-  margin-block: 0;
-}
-
-.export-overview__note {
-  --nl-paragraph-color: var(--rhc-color-foreground-subtle);
-  --nl-paragraph-font-size: 0.875rem;
 }

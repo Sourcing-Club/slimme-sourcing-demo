@@ -50,7 +50,7 @@ flowchart TD
 |---|---|---|
 | **Issam** | Backend-skelet, database, Docker Compose, backend-pipeline | API en zoeklogica, database en opschonen, AI en bronnen, export-endpoint (data), monitoring |
 | **Levi** | Frontend-skelet, NL Design System, gedeelde componenten, frontend-pipeline | Inloggen, scherm 2, 3 en 8 |
-| **Joran** | Eisen-check van alle voorstellen, bewaakt deze workflow, basis voor eigen componenten | Scherm 4 (status), scherm 5 (beoordelen), scherm 6 (kandidaat), scherm 7 (Word-export in de frontend) |
+| **Joran** | Eisen-check van alle voorstellen, bewaakt deze workflow, basis voor eigen componenten | Scherm 4 (status), scherm 5 (beoordelen), scherm 6 (kandidaat), scherm 7 (Word-export in de frontend, vervallen 26-11-2026) |
 
 Iedereen houdt een eigen AI-gebruikslog bij. Dat is het bewijs voor FAD 6, AIC 6 en DEV 1–6.
 

@@ -96,7 +96,7 @@ export function SearchStatus({ searchId }: { searchId: string }) {
   return (
     <>
       {breadcrumb}
-      {/* Zelfde opbouw als scherm 5 en 7: de vacature klein boven de kop. De titel komt uit de vacature van de
+      {/* Zelfde opbouw als scherm 5: de vacature klein boven de kop. De titel komt uit de vacature van de
           recruiter; React toont hem als platte tekst. */}
       <PageHeading context={`Vacature: ${search.vacancyTitle}`} title={TITLE} />
       <div className="search-status">
