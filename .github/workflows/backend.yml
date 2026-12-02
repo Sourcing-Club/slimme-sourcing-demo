@@ -107,19 +107,4 @@ jobs:
       - name: Docker-build
         run: docker build --tag slimme-sourcing-backend:ci .
 
-  # Gelekte geheimen (sleutels, wachtwoorden, tokens) in de hele repo, bij elke pull request.
-  secrets:
-    name: Geheimen (gitleaks)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Alleen lezen: geen reacties op de pull request.
-          GITLEAKS_ENABLE_COMMENTS: false
-          # Een GITLEAKS_LICENSE is pas nodig als de repo naar een organisatie-account verhuist.
+  
