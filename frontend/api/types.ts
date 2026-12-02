@@ -41,6 +41,8 @@ export type SearchSummary = {
   createdAt: string; // ISO 8601
   /** Na deze datum verwijdert de backend de zoekopdracht (max. 30 dagen, AOE §5.2). */
   expiresAt: string; // ISO 8601
+  /** Zoekgebied uit scherm 3. De backend stuurt het mee (contract, antwoord 10-11-2026); optioneel voor oudere testdata. */
+  region?: SearchRegion;
 };
 
 /** Zoekgebied (#158): alleen Nederland, of de hele EU (mensen die voor de baan naar Nederland kunnen verhuizen). */
@@ -174,8 +176,16 @@ export type Candidate = {
   searchId: string;
   /** Naam zoals op het openbare profiel. In testdata altijd verzonnen. */
   name: string;
+  /** Functie en werkgever, bijv. "Inspecteur bij Provincie Voorbeeld". */
   headline: string;
   country: string;
+  /** Plaats of regio zoals op het profiel, bijv. "Gent, België". Leeg als de bron het niet noemt. */
+  location: string;
+  /**
+   * Overige gegevens van de bron met een Nederlands label, bijv. { "Opleiding": "…", "Eerdere functies": "…" }.
+   * Komt van buiten: altijd als platte tekst tonen. Geen AI-tekst.
+   */
+  details: Record<string, string>;
   /** Matchscore 0–100, door AI gemaakt. */
   score: number | null;
   decision: Decision;

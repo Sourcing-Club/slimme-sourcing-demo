@@ -2,6 +2,23 @@
 
 Bewijs voor: FAD 6, AIC 6. Format: [07-ai-gebruikslog.md](../ai-workflow/07-ai-gebruikslog.md). Nieuwste bovenaan.
 
+### 2026-11-24 · #175 UX en flow van de kandidaatschermen (scherm 4 t/m 7) · stap 2 t/m 4 (plan, bouwen, controleren)
+- **Fase:** ontwerp + code + test
+- **Indicator:** FAD 1, FAD 2, FAD 6 (bewijs voor FAD 4, FAD 5)
+- **Tool + model:** Claude Code (agent met toegang tot de repo) · model: _invullen_ · sessie: https://claude.ai/code/session_019EKctz86cQTgrakPv3ysvB
+- **Context meegegeven:** AGENTS.md, 01-projectcontext, featurekaarten 4 t/m 7, plan `joran-scherm-4-7.md`, `docs/backend-contract.md` (antwoord backend 10-11-2026), backend-schema's van kandidaten, mijn open issues
+- **Prompt:** "Kijk naar de taken/issues die op mijn naam staan. We werken op de iteratie 2-branch. Ik moet de user flow, UI en UX van alle kandidatenpagina's verbeteren, dus info laten zien die logisch is en een logische user flow."
+- **Output:** plan `docs/plannen/joran-ux-kandidaatschermen.md` (eerst doorloop in `dev:mock` op 1280 en 375 px, 12 knelpunten), na mijn akkoord (scope 4 t/m 7, mail pas na goedkeuren) gebouwd: kruimelpad op 4 t/m 7, kortere kandidaatkaart met feiten van het profiel en klikbare bron, stand + knop naar export, filter met aantallen, besluit naast de inhoud op scherm 6 met vorige/volgende, waarschuwing bij open kandidaten op scherm 7. 64 tests erbij (360 totaal).
+- **Overgenomen:** _invullen_
+- **Aangepast:** _invullen (wat en waarom)_
+- **Afgewezen:** _invullen_
+- **Fouten van de AI:** (1) de AI schreef eerst een dubbele functie voor "1 kandidaat / 3 kandidaten" terwijl `candidateCountText` al bestond; zelf gezien en weggehaald. (2) Eerst een aparte melding-store (Zustand) gepland; bij het bouwen bleek een melding op de plek zelf eenvoudiger en beter, het plan is bijgewerkt. (3) In een test liet de AI eerst een ongebruikte `userEvent` staan; weggehaald. (4) De AI maakte eerst de vacature de kop van scherm 4; bij het nalopen van de e2e-branch van Levi (`test/171`) bleek dat die tests op "Vacature: …" zoeken. Teruggezet naar hetzelfde patroon als scherm 5 en 7. _Aanvullen na eigen review._
+- **Gevonden bugs (bestonden al):** (1) mislukt afwijzen op scherm 5: de kaart kwam terug zónder foutmelding (met een echte netwerkvertraging; de oude test zag het niet omdat de nep-backend direct antwoordde). (2) Vet/kleur/marge via een eigen class op een NL Design System-alinea werkte niet (CSS-volgorde), o.a. de vette voortgangszin op scherm 4.
+- **Keuzes van de AI die ik moet nakijken:** (1) op de kaart één AI-label boven het blok "Eisen" in plaats van één per eis (de status per eis is ook AI); op scherm 6 heeft elke uitleg nog een eigen label; (2) de uitleg per eis staat alleen op scherm 6; (3) na goedkeuren verdwijnt de knop "Goedkeuren" en komt er "Toch afwijzen"; (4) vorige/volgende volgt de volgorde van scherm 5 (hoogste score eerst), ook langs goedgekeurde kandidaten; (5) de stand op scherm 4 haalt de kandidatenlijst op (zelfde cache als scherm 5); lukt dat niet, dan alleen de knop zonder foutmelding; (6) sectiekoppen zijn h2 maar zien eruit als h3; (7) `ErrorMessage` heeft een optioneel kopniveau gekregen (gedeeld bestand, standaard blijft h2); (8) na afwijzen haalt de app het overzicht en de status opnieuw op, omdat het aantal kandidaten daalt.
+- **Gecontroleerd met:** lint, typecheck, 360 tests en build groen (door de AI gedraaid). 13 keer de code expres kapotgemaakt (o.a. fout na afwijzen weg, mail bij open kandidaat, AI-label weg, filter niet in sessionStorage, focus weg, bron zonder https-controle, verkeerde volgorde vorige/volgende, geen waarschuwing bij export): alle 13 gevangen. In de browser (`dev:mock`) de hele flow op 1280, 375 en 320 px: 0 axe-fouten (WCAG 2.2 AA), geen horizontale scroll. _Nog zelf doen: code lezen, met toetsenbord en schermlezer door scherm 5 en 6, de flow met de echte backend proberen, review door een teamgenoot._
+- **Tijd:** _invullen_
+- **Les:** _invullen_
+
 ### 2026-11-10 · #163 Scherm 7 Word-export (frontend-deel) · stap 3 (bouwen)
 - **Fase:** code + test
 - **Indicator:** FAD 2, FAD 3, FAD 6 (bewijs voor FAD 4)

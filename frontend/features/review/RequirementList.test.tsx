@@ -29,7 +29,7 @@ describe("RequirementList", () => {
 
   it("maakt de bron klikbaar als sourceId een bekende bron heeft", () => {
     render(<RequirementList requirements={requirements} sources={sources} />);
-    expect(screen.getByRole("link", { name: /ORCID-profiel/ })).toHaveAttribute("href", "https://orcid.example/1");
+    expect(screen.getByRole("link", { name: /^ORCID\W/ })).toHaveAttribute("href", "https://orcid.example/1");
   });
 
   it("toont 'Geen bron bekend' zonder sourceId, zonder een link te verzinnen", () => {
@@ -47,7 +47,7 @@ describe("RequirementList", () => {
     const unsafe: SourceRef[] = [{ id: "bron-2", methodId: "github", label: "GitHub-profiel", url: "javascript:alert(1)" }];
     render(<RequirementList requirements={[{ ...requirements[0], sourceId: "bron-2" }]} sources={unsafe} />);
     expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.getByText(/GitHub-profiel/)).toBeInTheDocument();
+    expect(screen.getByText("GitHub", { exact: false, selector: ".source-link--unavailable" })).toBeInTheDocument();
   });
 
   it("toont een XSS-payload in de uitleg als platte tekst, nooit als HTML", () => {
@@ -55,6 +55,17 @@ describe("RequirementList", () => {
     render(<RequirementList requirements={[{ ...requirements[0], explanation: payload }]} sources={sources} />);
     expect(screen.getByText(payload)).toBeInTheDocument();
     expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("toont kort (kaart op scherm 5) per eis de status, de eis en de bron, zonder uitleg en zonder eigen AI-label", () => {
+    const { container } = render(<RequirementList compact requirements={requirements} sources={sources} />);
+
+    expect(screen.getByText("Passend diploma")).toBeInTheDocument();
+    expect(screen.getByText("Niet voldaan")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^ORCID\W/ })).toHaveAttribute("href", "https://orcid.example/1");
+    expect(screen.queryByText("Staat op het profiel.")).toBeNull();
+    // Het label staat één keer boven het blok (CandidateCard), niet per eis.
+    expect(container.querySelectorAll("[data-ai-label]")).toHaveLength(0);
   });
 
   it("toont een melding als er geen eisen zijn, ook als de AI-dienst ze nog niet heeft beoordeeld (null)", () => {
