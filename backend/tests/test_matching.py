@@ -23,7 +23,7 @@ from app.services.searches import SearchJobs, SearchRuntime, _match
 from tests.helpers import source_settings
 
 # Verzonnen vacature en kandidaat.
-VACANCY = VacancyProfile(vacancy_title="Dierenarts toezicht", job_title="Dierenarts")
+VACANCY = VacancyProfile(vacancy_title="Dierenarts toezicht", search_terms=["Dierenarts"])
 CANDIDATE = CandidateForMatching(
     candidate_id=uuid.uuid4(),
     job_title="Dierenarts",

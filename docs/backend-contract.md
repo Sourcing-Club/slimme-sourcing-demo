@@ -124,6 +124,8 @@ Alleen de zoekopdrachten van de ingelogde gebruiker; de backend filtert.
 
 - `202 Accepted` met `{ "id": "zoek-004" }`. De zoekopdracht loopt daarna op de achtergrond.
 - `400`/`422` bij foute invoer. De frontend controleert hetzelfde, maar de backend is leidend.
+- **Veranderd op 08-12-2026:** de vacaturevelden gaan nu naar `POST /vacancies/analyses`; `POST /searches` krijgt
+  alleen het gecontroleerde profiel in `criteria`. Zie "stap 3" onderaan.
 
 ### 6. `GET /search-methods` (veranderd: `state` erbij)
 
@@ -551,3 +553,55 @@ De goedgekeurde kandidaten van één zoekopdracht, als JSON. De browser maakt er
 
 - LinkedIn X-ray zoekt ook op `alternativeTitles` (OF). Zo vindt hij ook profielen met de Engelse functietitel.
 - Met het taalmodel aan heeft `GET /health` (`/api/v1/health`) ook de check `ai-model`. Uit: geen check, zoals nu.
+
+**Zoeken op een hele vacature, stap 3: alleen het taalmodel, met zoektermen (08-12-2026).** Vervangt stap 1 en 2
+waar ze verschillen. Vacatures hebben geen vaste opbouw, dus de vaste regels (regex) zijn weg: één service met het
+taalmodel maakt van elke vacature de eisen en de zoektermen.
+
+1. **Analyseren:** `POST /vacancies/analyses` (multipart), precies één van:
+   - `vacancyText`: geplakte tekst;
+   - `vacancyFile`: pdf of docx, max. 5 MB (zoals stap 1);
+   - `vacancyUrl`: **alleen** een vacature op werkenvoornederland.nl, bijv.
+     `https://www.werkenvoornederland.nl/vacatures/directiesecretaris-NVWA-2026-5774`. De backend haalt de pagina op en
+     geeft alles behalve scripts, menu's, footer en cookiemelding aan het taalmodel. Een andere site of een
+     overzichtspagina geeft `422`, een vacature die niet (meer) bestaat `422`, een site die niet antwoordt `502`; steeds
+     met `{ "name": "vacancyUrl", "reason": "…" }` in `invalidParams`.
+
+   Antwoord `202` met `{ "id": "8d3c…", "status": "running", "profile": null, "modelVersion": null, "message": null }`.
+   Staat het taalmodel uit (of niet ingesteld): **`503`**, er is geen terugval meer. `429` bij twee lopende analyses.
+2. **Pollen:** `GET /vacancies/analyses/{id}`: `202` zolang het model bezig is, daarna `200` met:
+   - `status: "done"` en het voorstel in `profile`, of
+   - `status: "failed"`, `profile: null` en de reden in `message` (bijv. "Het taalmodel vond geen eisen in de
+     vacature."). De recruiter kan het dan opnieuw proberen.
+
+```json
+{
+  "id": "8d3c…",
+  "status": "done",
+  "profile": {
+    "vacancyTitle": "Inspecteur natuur (36 uur)",
+    "searchTerms": ["Inspecteur natuur", "Toezichthouder natuur", "Nature inspector"],
+    "requirements": [{ "label": "Je hebt een hbo-opleiding Bos- en natuurbeheer.", "kind": "education", "mustHave": true }],
+    "educationLevel": "hbo"
+  },
+  "modelVersion": "ministral-3:3b · vacancy_profile_v2",
+  "message": null
+}
+```
+
+   - `searchTerms`: 1 tot 5 zoektermen, **de beste eerst**. `[0]` is de functietitel zoals mensen die op hun profiel
+     zetten; daarna synoniemen en de Engelse titel. Elke bron kiest zelf hoeveel hij er gebruikt: LinkedIn X-ray alle
+     (OF), Exa de eerste twee plus het opleidingsniveau.
+   - `requirements`: de eisen (max. 20) met `kind` en `mustHave`. Daarop beoordeelt de matching straks elke kandidaat.
+   - Weg: `jobTitle`, `alternativeTitles`, `keywords` en `aiGenerated`. Het profiel komt altijd van het taalmodel,
+     dus er hoort altijd een AI-label bij. Certificaten staan als eis met `kind: "certification"`.
+3. **Controleren en zoeken:** de recruiter bewerkt de eisen (en zo nodig de zoektermen) op scherm 3 en de frontend
+   stuurt het profiel mee met `POST /searches` als `criteria`, naast `region` en `methodIds`. **`criteria` is nu
+   verplicht**: `vacancyText`, `vacancyUrl` en `vacancyFile` kan `POST /searches` niet meer lezen (zonder `criteria`:
+   `422` met `{ "name": "criteria", "reason": "verplicht" }`). Een fout in het profiel geeft bijv.
+   `{ "name": "criteria.searchTerms", "reason": "te weinig waarden" }`.
+
+- `GET /searches/{id}` geeft `criteria` in de nieuwe vorm. Oudere zoekopdrachten (met `jobTitle`) krijgen
+  `searchTerms` = `jobTitle` + `alternativeTitles`.
+- **Voor Levi:** de frontend stuurt nu nog `vacancyText` naar `POST /searches`; dat geeft `422` tot scherm 3 de
+  analyse gebruikt.

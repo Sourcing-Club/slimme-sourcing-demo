@@ -11,7 +11,6 @@ from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, DbSession
 from app.api.routing import api_router
-from app.api.v1.vacancies import VacancyFileField, VacancyText, VacancyUrl, has_vacancy, read_vacancy
 from app.core.errors import AppError, InvalidParam, reason_for
 from app.core.text import minutes_text
 from app.db import models
@@ -20,7 +19,7 @@ from app.schemas.searches import CreatedSearch, Region, Search, SearchSummary, S
 from app.schemas.vacancies import VacancyProfile
 from app.services.candidates import load_candidates, to_schema
 from app.services.searches import SearchRuntime, SourcePlan, start_search
-from app.services.vacancy import VacancyTextError, sanitize_profile
+from app.services.vacancy_profile import normalize_profile
 from app.sources import ALL_SOURCES, enabled_sources
 from app.sources.base import Source
 
@@ -28,7 +27,9 @@ logger = logging.getLogger(__name__)
 
 router = api_router("/searches", tag="zoekopdrachten")
 
-CRITERIA_OR_VACANCY = "Stuur het gecontroleerde zoekprofiel (criteria) of de vacature, niet allebei."
+NO_CRITERIA = (
+    "Stuur het gecontroleerde zoekprofiel mee (criteria). Analyseer de vacature eerst met POST /vacancies/analyses."
+)
 
 
 async def own_search(db: DbSession, search_id: UUID, user: models.User) -> models.Search:
@@ -57,42 +58,29 @@ async def create_search(
     db: DbSession,
     region: Annotated[Region, Form()],
     method_ids: Annotated[list[str], Form(alias="methodIds")],
-    vacancy_text: VacancyText = None,
-    vacancy_url: VacancyUrl = None,
-    vacancy_file: VacancyFileField = None,
     criteria: Annotated[str | None, Form(max_length=30_000)] = None,
 ) -> CreatedSearch:
     """Start een zoekopdracht (scherm 3): 202 met het id. De zoekopdracht loopt daarna op de achtergrond.
 
-    Twee manieren:
-    - `criteria`: het zoekprofiel dat de recruiter heeft gecontroleerd (JSON, de vorm van `profile` uit
-      POST /vacancies/analyses). De vacature zelf stuur je dan niet mee.
-    - of precies één van `vacancyText` en `vacancyFile` (pdf of docx, max. 5 MB). De backend haalt het zoekprofiel
-      er dan met vaste regels uit. Een link (`vacancyUrl`) kan nog niet.
-
-    Elke gekozen methode zoekt op het profiel. Het staat daarna bij de zoekopdracht (`criteria` in
-    GET /searches/{id}).
+    `criteria` is het zoekprofiel dat de recruiter heeft gecontroleerd en bewerkt (JSON, de vorm van `profile` uit
+    GET /vacancies/analyses/{id}). Elke gekozen methode zoekt op de zoektermen; het profiel staat daarna bij de
+    zoekopdracht (`criteria` in GET /searches/{id}) en de matching beoordeelt kandidaten op de eisen.
     """
+    if not criteria:
+        raise AppError(422, detail=NO_CRITERIA, invalid_params=[InvalidParam(name="criteria", reason="verplicht")])
+    vacancy = _checked_profile(criteria)
     sources = _chosen_sources(request, method_ids)
     runtime: SearchRuntime = request.app.state.search_runtime
     await _check_search_limit(db, user, runtime.settings.searches_per_hour)
-    if criteria:
-        if has_vacancy(vacancy_text, vacancy_url, vacancy_file):
-            raise AppError(422, detail=CRITERIA_OR_VACANCY)
-        vacancy = _checked_profile(criteria)
-    else:
-        _, vacancy = await read_vacancy(vacancy_text, vacancy_url, vacancy_file)
     plans = [SourcePlan(source=source, options=source.options_for_vacancy(vacancy, region)) for source in sources]
-    search = await start_search(
-        runtime, db, user, vacancy, region, plans, profile_source="checked" if criteria else "rules"
-    )
+    search = await start_search(runtime, db, user, vacancy, region, plans)
     return CreatedSearch(id=search.id)
 
 
 def _checked_profile(raw: str) -> VacancyProfile:
     """Het zoekprofiel dat scherm 3 meestuurt. Het komt van buiten: dus opnieuw controleren en opschonen."""
     try:
-        return sanitize_profile(VacancyProfile.model_validate_json(raw))
+        return normalize_profile(VacancyProfile.model_validate_json(raw))
     except ValidationError as exc:
         invalid = [
             InvalidParam(name=".".join(["criteria", *map(str, error["loc"])]), reason=reason_for(error["type"]))
@@ -101,10 +89,6 @@ def _checked_profile(raw: str) -> VacancyProfile:
         names = ", ".join(dict.fromkeys(param.name for param in invalid))
         raise AppError(
             422, detail=f"Het zoekprofiel klopt niet. Controleer: {names}.", invalid_params=invalid
-        ) from None
-    except VacancyTextError as exc:
-        raise AppError(
-            422, detail=str(exc), invalid_params=[InvalidParam(name="criteria.jobTitle", reason="te kort")]
         ) from None
 
 

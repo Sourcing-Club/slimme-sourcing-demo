@@ -117,31 +117,30 @@ Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van Joran voor 
 
 | Endpoint | Wat |
 |---|---|
-| `POST /api/v1/vacancies/analyses` | Formulier (multipart): `vacancyText` of `vacancyFile`. `202` met een id en meteen het voorstel van de vaste regels (functie, eisen, opleidingsniveau, certificaten). Met het taalmodel aan is `status` nog `running` |
-| `GET /api/v1/vacancies/analyses/{id}` | `202` zolang het taalmodel bezig is, daarna `200` met het voorstel; `aiGenerated` zegt of het model meewerkte (AI-label). Van een ander of na een kwartier: `404` |
+| `POST /api/v1/vacancies/analyses` | Formulier (multipart): precies één van `vacancyText`, `vacancyFile` (pdf of docx) of `vacancyUrl` (alleen een vacature op werkenvoornederland.nl). `202` met een id en `status: running`; het taalmodel maakt op de achtergrond de eisen en zoektermen. Taalmodel uit: `503` |
+| `GET /api/v1/vacancies/analyses/{id}` | `202` zolang het taalmodel bezig is, daarna `200` met `status: done` en het voorstel in `profile` (`searchTerms`, de beste eerst, en `requirements`), of `status: failed` met een `message`. Van een ander of na een kwartier: `404` |
 | `GET /api/v1/searches` | De eigen zoekopdrachten, nieuwste eerst |
-| `POST /api/v1/searches` | Formulier (multipart): `region` (`nl`/`eu`), `methodIds` (één of meer), en óf `criteria` (het gecontroleerde zoekprofiel als JSON), óf `vacancyText` of `vacancyFile` (pdf of docx, max. 5 MB). `202` met `{id}`; de zoekopdracht loopt op de achtergrond. `429` boven `SEARCHES_PER_HOUR` |
+| `POST /api/v1/searches` | Formulier (multipart): `region` (`nl`/`eu`), `methodIds` (één of meer) en `criteria` (verplicht: het gecontroleerde zoekprofiel als JSON, de vorm van `profile` uit de analyse). `202` met `{id}`; de zoekopdracht loopt op de achtergrond. `429` boven `SEARCHES_PER_HOUR` |
 | `GET /api/v1/searches/{id}` | Status, met per zoekmethode `methodId`, `name`, `status`, `candidateCount` en (bij een fout of waarschuwing) een Nederlandse `message`, plus het zoekprofiel (`criteria`). `202` zolang hij loopt, daarna `200` |
 | `GET /api/v1/searches/{id}/candidates` | De kandidaten die nog niet zijn afgewezen |
 | `GET /api/v1/candidates/{id}` | Eén kandidaat |
 | `PATCH /api/v1/candidates/{id}` | `{decision?: "approved" \| "rejected", mailDraft?}`. Afwijzen verwijdert de kandidaat direct |
 
-- **Vacature lezen** (`services/vacancy_file.py`): geplakte tekst, of een pdf of docx van max. 5 MB, herkend aan de
-  inhoud. Max. 20 pagina's en 50.000 tekens; een zip-bom, een pdf met wachtwoord of een scan zonder tekst geeft een
-  nette melding (`413`, `415` of `422`, met `vacancyFile` in `invalidParams`). Een link kan nog niet (`422`).
-- **Van vacature naar zoekprofiel** (`services/vacancy.py`, vaste regels): de titel na `Functie:` of de eerste
-  regel die op een titel lijkt; daaruit de functie (zonder `(36 uur)` en zonder wat na ` - ` of ` bij ` komt). De eisen
-  onder kopjes als "Wat vragen wij" en "Functie-eisen", met het soort eis en of het een pré is; het opleidingsniveau
-  (ook uit "Opleidingsniveau: HBO") en certificaten zoals BOA. Werkt het best bij de opbouw van Werken voor Nederland.
-  Een regel die in een pdf midden in een zin afbreekt, plakt de backend weer aan de vorige vast. Staat het taalmodel
-  aan, dan verbetert dat het voorstel (zie "Taalmodel" hieronder).
-- **Gecontroleerd profiel:** de recruiter controleert het voorstel op scherm 3 en stuurt het mee als `criteria`. De
-  backend controleert het opnieuw (vorm, lengtes) en haalt er contactgegevens en dubbele titels uit.
-- **Per bron** (`options_for_vacancy()`): LinkedIn X-ray zoekt op de functie (en andere namen ervoor, OF); eisen
-  maken een X-ray-zoekopdracht te smal. Exa krijgt ook het niveau en de certificaten, bijv. "Inspecteur natuur die
-  werkt in Nederland, met hbo-niveau en BOA".
-- **Privacy:** de vacaturetekst en het bestand bewaren en loggen we niet (er kan een contactpersoon in staan). Het
-  zoekprofiel staat bij de zoekopdracht, zonder e-mailadressen, telefoonnummers en links.
+- **Vacature lezen:** geplakte tekst; een pdf of docx van max. 5 MB, herkend aan de inhoud
+  (`services/vacancy_file.py`; max. 20 pagina's en 50.000 tekens, een zip-bom, een pdf met wachtwoord of een scan
+  zonder tekst geeft `413`, `415` of `422` met `vacancyFile` in `invalidParams`); of een link naar een vacature op
+  werkenvoornederland.nl (`services/vacancy_page.py`). Van die pagina gaat alles behalve scripts, stijlen, menu's,
+  footer en cookiemelding naar het taalmodel. Een andere site geeft `422`, een site die niet antwoordt `502` (met
+  `vacancyUrl` in `invalidParams`).
+- **Van vacature naar zoekprofiel:** alleen met het taalmodel (zie "Taalmodel" hieronder), geen vaste regels meer.
+  Het profiel heeft `searchTerms` (1–5, de beste eerst), `requirements` (eisen met soort en of het een pré is) en
+  `educationLevel`.
+- **Gecontroleerd profiel:** de recruiter controleert en bewerkt het voorstel op scherm 3 en stuurt het mee als
+  `criteria`. De backend controleert het opnieuw (vorm, lengtes) en haalt dubbele zoektermen en eisen eruit.
+- **Per bron** (`options_for_vacancy()`): LinkedIn X-ray zoekt op alle zoektermen (OF); eisen maken een
+  X-ray-zoekopdracht te smal. Exa krijgt de beste twee zoektermen en het niveau, bijv. "Inspecteur natuur of
+  Toezichthouder natuur die werkt in Nederland, met hbo-niveau".
+- **Bewaren:** de vacaturetekst en het bestand bewaren en loggen we niet. Het zoekprofiel staat bij de zoekopdracht.
 - **Uitvoeren:** alle gekozen bronnen tegelijk, elk met `SOURCE_TIMEOUT_SECONDS`. Een bron die faalt krijgt `failed`
   en een melding; de andere resultaten blijven. Alleen als alle bronnen falen, is de zoekopdracht `failed`.
 - **Samenvoegen** op de profiellink (bij LinkedIn de slug), nooit op naam (`services/merge.py`).
@@ -165,9 +164,9 @@ Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van Joran voor 
 
 ## Taalmodel: vacature analyseren (#167)
 
-Een lokaal taalmodel via Ollama verbetert het voorstel van de vaste regels: een nettere functietitel, andere namen voor
-de functie (ook de Engelse, voor zoeken in de EU) en eisen uit een vacature zonder vaste opbouw. Het model draait op
-de eigen computer; er gaat niets naar een externe AI-dienst (AGENTS.md §3). Het staat standaard uit.
+Een lokaal taalmodel via Ollama maakt van elke vacature (tekst, bestand of link) de eisen en de zoektermen. Er is
+geen terugval op vaste regels: zonder taalmodel geeft de analyse `503`. Het model draait op de eigen computer; er gaat
+niets naar een externe AI-dienst (AGENTS.md §3). Het staat standaard uit.
 
 ```bash
 docker compose --profile ai up -d                          # start ook Ollama
@@ -187,20 +186,21 @@ Zet daarna in `.env`: `AI_ENABLED=true` en `OLLAMA_MODEL=ministral-3:3b` (het vo
 - **Lange taak:** een analyse geeft `202` en loopt op de achtergrond (`services/vacancy_analyses.py`). Alleen in het
   geheugen, max. een kwartier, alleen voor de eigen gebruiker. Het model doet één vacature tegelijk; per gebruiker
   lopen er max. twee (daarboven `429`).
-- **Invoer** (`app/ai/vacancy.py`): naar het model gaan alleen de titel, de inleiding, de taken en de eisen. Delen over
-  contact, sollicitatie, organisatie en arbeidsvoorwaarden vallen weg; e-mailadressen, telefoonnummers en links ook.
+- **Invoer** (`app/ai/vacancy.py`): de hele vacature (max. 24.000 tekens, een hele vacaturepagina), zonder lege
+  regels en dubbele spaties.
 - **Prompt-injectie** (OWASP LLM01): de vacature staat tussen `<vacancy>`-tekens, de prompt zegt dat opdrachten erin
-  genegeerd worden, en het antwoord moet JSON zijn volgens een vast schema. Een functietitel moet bovenaan de
-  vacature staan en een eis of certificaat bij de eisen; anders valt hij af.
-- **Terugval:** mislukt het (model weg, te traag, geen geldig antwoord), dan blijft het voorstel van de regels staan,
-  met een melding voor de recruiter. De reden staat in het foutenlog van scherm 8.
-- **Prompt met versie:** `app/ai/prompts/vacancy_profile_v1.md`. Een nieuwe prompt = een nieuw bestand. Model en
+  genegeerd worden, en het antwoord moet JSON zijn volgens een vast schema.
+- **Uitvoer:** zoektermen (max. 5, max. 6 woorden, zonder dubbelen, in de volgorde van het model) en eisen (max. 20).
+  Geen zoekterm of geen eisen: de analyse mislukt.
+- **Als het mislukt** (model weg, te traag, geen geldig antwoord): `status: failed` met een melding voor de recruiter.
+  De reden staat in het foutenlog van scherm 8.
+- **Prompt met versie:** `app/ai/prompts/vacancy_profile_v2.md`. Een nieuwe prompt = een nieuw bestand. Model en
   promptversie staan in de log en in het antwoord (`modelVersion`).
 - **Log:** model, duur, aantallen tokens en eisen. Nooit tekst uit de vacature of uit het antwoord van het model.
 - **Status:** met het taalmodel aan heeft `GET /api/v1/health` de check `ai-model` (draait Ollama en is het model
   gedownload; kost geen rekentijd, 30 seconden onthouden).
 - **Modellen vergelijken:** `python -m scripts.compare_models --models <model> <model>` meet op zes verzonnen vacatures
-  (`tests/fixtures/vacatures/`) of functie, niveau en eisen kloppen, en hoe lang het duurt.
+  (`tests/fixtures/vacatures/`) of de beste zoekterm, het niveau en de eisen kloppen, en hoe lang het duurt.
 
 ## Export (scherm 7, #163)
 

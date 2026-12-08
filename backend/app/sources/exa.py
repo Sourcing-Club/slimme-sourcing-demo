@@ -190,13 +190,12 @@ class ExaSource(Source):
         return self.unavailable_reason(context.settings) or closed_reason(context.limiters.get("exa"), "Exa")
 
     def options_for_vacancy(self, vacancy: VacancyProfile, region: str) -> ExaOptions:
-        # Zoals kandidaten_bulk.py: "{functie} die werkt in Nederland", aangevuld met het niveau en certificaten uit de
-        # harde eisen. Exa zoekt op betekenis: extra uitleg helpt bij het ordenen, zonder iemand uit te sluiten.
+        # Zoals kandidaten_bulk.py: "{functie} die werkt in Nederland", met de twee beste zoektermen en het niveau.
+        # Exa zoekt op betekenis: extra uitleg helpt bij het ordenen, zonder iemand uit te sluiten.
         # Voor de EU zonder landfilter.
         place = "Nederland" if region == "nl" else "Europa"
-        titles = " of ".join(dict.fromkeys([vacancy.job_title, *vacancy.alternative_titles[:1]]))
+        titles = " of ".join(vacancy.search_terms[:2])
         extras = [f"{vacancy.education_level}-niveau"] if vacancy.education_level else []
-        extras += vacancy.keywords[:2]
         query = f"{titles} die werkt in {place}" + (f", met {_and_list(extras)}" if extras else "")
         return ExaOptions(query=query[:500], country="NL" if region == "nl" else "all")
 

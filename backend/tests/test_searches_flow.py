@@ -16,12 +16,11 @@ import time
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, insert, select
+from sqlalchemy import create_engine, insert, select, update
 
 from app.core.logging import JsonFormatter
 from app.core.security import hash_password
@@ -31,7 +30,7 @@ from app.services.candidates import iso_week, recent_weeks
 from app.services.matching import MatchResult, RequirementMatch
 from app.services.rate_limit import RateLimiters
 from app.services.searches import INTERRUPTED
-from tests.helpers import FakeTime, fixture_json, make_docx
+from tests.helpers import FakeTime, fixture_json
 
 pytestmark = pytest.mark.db
 
@@ -39,9 +38,17 @@ PASSWORD = "test-wachtwoord"
 RECRUITER = "recruiter@example.org"
 OTHER = "ander@example.org"
 ADMIN = "beheerder@example.org"
-# Verzonnen vacature. De functietitel staat op de eerste regel.
-VACANCY = "Vacature: Inspecteur natuur (36 uur) - Provincie Voorbeeld\n\nWij zoeken een inspecteur natuur (verzonnen)."
 TITLE = "Inspecteur natuur (36 uur) - Provincie Voorbeeld"
+# Het zoekprofiel zoals de recruiter het op scherm 3 heeft gecontroleerd (vorm van `profile` uit de analyse).
+PROFILE = {
+    "vacancyTitle": TITLE,
+    "searchTerms": ["Inspecteur natuur"],
+    "requirements": [
+        {"label": "Je hebt een hbo-opleiding Bos- en natuurbeheer.", "kind": "education", "mustHave": True}
+    ],
+    "educationLevel": None,
+}
+CRITERIA = json.dumps(PROFILE)
 
 
 class FakeNetwork:
@@ -118,7 +125,7 @@ def admin(make_settings, db_url: str, network: FakeNetwork) -> Iterator[TestClie
 
 def _start(client: TestClient, methods: tuple[str, ...] = ("linkedin-xray",), region: str = "nl") -> str:
     response = client.post(
-        "/api/v1/searches", data={"vacancyText": VACANCY, "region": region, "methodIds": list(methods)}
+        "/api/v1/searches", data={"criteria": CRITERIA, "region": region, "methodIds": list(methods)}
     )
     assert response.status_code == 202, response.text
     return response.json()["id"]
@@ -235,95 +242,55 @@ def test_failing_source_keeps_the_results_of_the_other(make_settings, db_url: st
     assert json.loads(exa_request.content)["query"] == "Inspecteur natuur die werkt in Nederland"
 
 
-FILE_VACANCY = (Path(__file__).parent / "fixtures" / "vacatures" / "inspecteur_natuur.txt").read_text(encoding="utf-8")
-DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+# Een profiel met meer zoektermen en een niveau.
+CHECKED_PROFILE = {
+    "vacancyTitle": TITLE,
+    "searchTerms": ["Inspecteur natuur", "Toezichthouder natuur", "Nature inspector"],
+    "requirements": [
+        {"label": "Je hebt een hbo-opleiding Bos- en natuurbeheer.", "kind": "education", "mustHave": True},
+        {"label": "Ervaring met dierenwelzijn is een pré.", "kind": "experience", "mustHave": False},
+    ],
+    "educationLevel": "hbo",
+}
 
 
-def test_search_with_a_vacancy_file_searches_on_the_profile(make_settings, db_url: str, network: FakeNetwork) -> None:
+def _start_checked(client: TestClient, profile: dict, methods: tuple[str, ...] = ("linkedin-xray",)):
+    return client.post(
+        "/api/v1/searches", data={"region": "nl", "methodIds": list(methods), "criteria": json.dumps(profile)}
+    )
+
+
+def test_each_source_searches_on_the_search_terms_of_the_checked_profile(
+    make_settings, db_url: str, network: FakeNetwork
+) -> None:
     client = _client(make_settings, db_url, network, enabled_sources=["linkedin-xray", "exa"], exa_key="nep-sleutel")
     try:
-        started = client.post(
-            "/api/v1/searches",
-            data={"region": "nl", "methodIds": ["linkedin-xray", "exa"]},
-            files={"vacancyFile": ("vacature.docx", make_docx(FILE_VACANCY.splitlines()), DOCX)},
-        )
+        started = _start_checked(client, CHECKED_PROFILE, ("linkedin-xray", "exa"))
         assert started.status_code == 202, started.text
         _wait(client)
         search = client.get(f"/api/v1/searches/{started.json()['id']}").json()
     finally:
         client.__exit__(None, None, None)
 
-    assert search["vacancyTitle"] == "Inspecteur natuur (36 uur) - Provincie Voorbeeld"
     # Het zoekprofiel staat bij de zoekopdracht: de recruiter ziet waarop is gezocht.
-    criteria = search["criteria"]
-    assert (criteria["jobTitle"], criteria["educationLevel"], criteria["keywords"]) == (
-        "Inspecteur natuur",
-        "hbo",
-        ["BOA"],
-    )
-    assert len(criteria["requirements"]) == 6
-    # X-ray zoekt op de functie; Exa krijgt ook het niveau en het certificaat.
-    xray_query = next(r for r in network.requests if r.url.host == "searxng.test").url.params["q"]
-    assert xray_query.startswith('"Inspecteur natuur" -intitle')
-    exa_request = next(r for r in network.requests if r.url.host == "api.exa.ai")
-    assert json.loads(exa_request.content)["query"] == "Inspecteur natuur die werkt in Nederland, met hbo-niveau en BOA"
-
-
-def test_profile_of_the_search_has_no_contact_details(client: TestClient, db_url: str) -> None:
-    started = client.post(
-        "/api/v1/searches", data={"vacancyText": FILE_VACANCY, "region": "nl", "methodIds": ["linkedin-xray"]}
-    )
-    _wait(client)
-
-    [(criteria,)] = _sql(
-        db_url, select(models.Search.criteria).where(models.Search.id == uuid.UUID(started.json()["id"]))
-    )
-    for forbidden in ("Contactpersoon", "06-12345678", "voorbeeld.example"):
-        assert forbidden not in json.dumps(criteria), forbidden
-
-
-# Het zoekprofiel zoals de recruiter het op scherm 3 heeft gecontroleerd (vorm van `profile` uit de analyse).
-CHECKED_PROFILE = {
-    "vacancyTitle": "Inspecteur natuur (36 uur) - Provincie Voorbeeld",
-    "jobTitle": "Inspecteur natuur",
-    "alternativeTitles": ["Toezichthouder natuur", "Nature inspector"],
-    "keywords": ["BOA"],
-    "requirements": [
-        {"label": "Je hebt een hbo-opleiding Bos- en natuurbeheer.", "kind": "education", "mustHave": True}
-    ],
-    "educationLevel": "hbo",
-}
-
-
-def _start_checked(client: TestClient, profile: dict, **extra: str):
-    return client.post(
-        "/api/v1/searches",
-        data={"region": "nl", "methodIds": ["linkedin-xray"], "criteria": json.dumps(profile), **extra},
-    )
-
-
-def test_search_with_a_checked_profile_also_searches_on_the_other_titles(
-    client: TestClient, network: FakeNetwork
-) -> None:
-    started = _start_checked(client, CHECKED_PROFILE)
-    assert started.status_code == 202, started.text
-    _wait(client)
-
-    search = client.get(f"/api/v1/searches/{started.json()['id']}").json()
-
     assert search["criteria"] == CHECKED_PROFILE
-    assert search["vacancyTitle"] == CHECKED_PROFILE["vacancyTitle"]
-    query = next(r for r in network.requests if r.url.host == "searxng.test").url.params["q"]
-    assert query.startswith('("Inspecteur natuur" OR "Toezichthouder natuur" OR "Nature inspector") ')
+    assert search["vacancyTitle"] == TITLE
+    # X-ray zoekt op alle zoektermen (OF); Exa op de beste twee, met het niveau.
+    xray_query = next(r for r in network.requests if r.url.host == "searxng.test").url.params["q"]
+    assert xray_query.startswith('("Inspecteur natuur" OR "Toezichthouder natuur" OR "Nature inspector") ')
+    exa_request = next(r for r in network.requests if r.url.host == "api.exa.ai")
+    assert json.loads(exa_request.content)["query"] == (
+        "Inspecteur natuur of Toezichthouder natuur die werkt in Nederland, met hbo-niveau"
+    )
 
 
-def test_checked_profile_is_cleaned_before_it_is_stored(client: TestClient, db_url: str) -> None:
-    # Een recruiter kan van alles typen op scherm 3: contactgegevens gaan eruit, dubbele titels ook.
+def test_checked_profile_is_normalized_before_it_is_stored(client: TestClient, db_url: str) -> None:
     profile = {
         **CHECKED_PROFILE,
-        "alternativeTitles": ["Toezichthouder natuur", "toezichthouder natuur", "Inspecteur natuur"],
+        "searchTerms": ["Inspecteur  natuur", "Toezichthouder natuur", "inspecteur natuur"],
         "requirements": [
-            {"label": "Vragen? Bel 06-12345678 of mail info@voorbeeld.example", "kind": "other", "mustHave": True}
+            {"label": "Rijbewijs  B", "kind": "certification", "mustHave": True},
+            {"label": "rijbewijs b", "kind": "certification", "mustHave": True},
         ],
     }
 
@@ -333,42 +300,20 @@ def test_checked_profile_is_cleaned_before_it_is_stored(client: TestClient, db_u
     [(criteria,)] = _sql(
         db_url, select(models.Search.criteria).where(models.Search.id == uuid.UUID(started.json()["id"]))
     )
-    assert criteria["alternativeTitles"] == ["Toezichthouder natuur"]
-    assert criteria["requirements"][0]["label"] == "Vragen? Bel of mail"
-    assert "12345678" not in json.dumps(criteria) and "voorbeeld.example" not in json.dumps(criteria)
+    assert criteria["searchTerms"] == ["Inspecteur natuur", "Toezichthouder natuur"]
+    assert [r["label"] for r in criteria["requirements"]] == ["Rijbewijs B"]
 
 
-@pytest.mark.parametrize(
-    ("criteria", "extra", "detail", "invalid"),
-    [
-        ("{geen json", {}, "Het zoekprofiel klopt niet", {"name": "criteria", "reason": "geen geldige JSON"}),
-        (
-            json.dumps({**CHECKED_PROFILE, "jobTitle": "x"}),
-            {},
-            "Het zoekprofiel klopt niet",
-            {"name": "criteria.jobTitle", "reason": "te kort"},
-        ),
-        (
-            json.dumps({**CHECKED_PROFILE, "educationLevel": "promotie"}),
-            {},
-            "Het zoekprofiel klopt niet",
-            {"name": "criteria.educationLevel", "reason": "geen geldige keuze"},
-        ),
-        (json.dumps(CHECKED_PROFILE), {"vacancyText": VACANCY}, "niet allebei", None),
-    ],
-)
-def test_wrong_checked_profile_is_refused(
-    client: TestClient, criteria: str, extra: dict, detail: str, invalid: dict | None
-) -> None:
-    response = client.post(
-        "/api/v1/searches", data={"region": "nl", "methodIds": ["linkedin-xray"], "criteria": criteria, **extra}
-    )
+def test_search_of_before_the_search_terms_is_still_shown(client: TestClient, db_url: str) -> None:
+    search_id = _start(client)
+    _wait(client)
+    # Zo bewaarde een zoekopdracht het profiel vóór de zoektermen.
+    old = {"vacancyTitle": TITLE, "jobTitle": "Inspecteur natuur", "alternativeTitles": ["Boswachter"], "keywords": []}
+    _sql(db_url, update(models.Search).where(models.Search.id == uuid.UUID(search_id)).values(criteria=old))
 
-    assert response.status_code == 422
-    assert detail in response.json()["detail"]
-    if invalid:
-        assert invalid in response.json()["invalidParams"]
-    assert client.get("/api/v1/searches").json() == []
+    search = client.get(f"/api/v1/searches/{search_id}").json()
+
+    assert search["criteria"]["searchTerms"] == ["Inspecteur natuur", "Boswachter"]
 
 
 def test_search_fails_when_every_source_fails(client: TestClient, network: FakeNetwork) -> None:
@@ -406,50 +351,62 @@ def test_same_person_from_two_sources_becomes_one_candidate(make_settings, db_ur
 
 
 @pytest.mark.parametrize(
-    ("data", "files", "expected"),
+    ("data", "detail", "invalid"),
     [
-        ({"region": "nl", "methodIds": ["linkedin-xray"]}, None, "Vul precies één"),
-        (
-            {
-                "vacancyText": VACANCY,
-                "vacancyUrl": "https://werkenbij.example/1",
-                "region": "nl",
-                "methodIds": ["linkedin-xray"],
-            },
-            None,
-            "Vul precies één",
-        ),
-        (
-            {"vacancyUrl": "https://werkenbij.example/1", "region": "nl", "methodIds": ["linkedin-xray"]},
-            None,
-            "Een link kan de backend nog niet lezen",
-        ),
         (
             {"region": "nl", "methodIds": ["linkedin-xray"]},
-            {"vacancyFile": ("vacature.pdf", b"%PDF-1.7 verzonnen", "application/pdf")},
-            "Dit bestand kan de backend niet lezen",
+            "Stuur het gecontroleerde zoekprofiel mee",
+            {"name": "criteria", "reason": "verplicht"},
         ),
-        ({"vacancyText": "x", "region": "nl", "methodIds": ["linkedin-xray"]}, None, "Zet de functietitel bovenaan"),
-        ({"vacancyText": VACANCY, "region": "nl", "methodIds": ["bestaat-niet"]}, None, "Onbekende zoekmethode"),
+        (
+            {"region": "nl", "methodIds": ["linkedin-xray"], "criteria": "{geen json"},
+            "Het zoekprofiel klopt niet",
+            {"name": "criteria", "reason": "geen geldige JSON"},
+        ),
+        (
+            {"region": "nl", "methodIds": ["linkedin-xray"], "criteria": json.dumps({**PROFILE, "searchTerms": []})},
+            "Het zoekprofiel klopt niet",
+            {"name": "criteria.searchTerms", "reason": "te weinig waarden"},
+        ),
+        (
+            {"region": "nl", "methodIds": ["linkedin-xray"], "criteria": json.dumps({**PROFILE, "searchTerms": ["x"]})},
+            "Het zoekprofiel klopt niet",
+            {"name": "criteria.searchTerms.0", "reason": "te kort"},
+        ),
+        (
+            {
+                "region": "nl",
+                "methodIds": ["linkedin-xray"],
+                "criteria": json.dumps({**PROFILE, "educationLevel": "promotie"}),
+            },
+            "Het zoekprofiel klopt niet",
+            {"name": "criteria.educationLevel", "reason": "geen geldige keuze"},
+        ),
+        (
+            {"region": "nl", "methodIds": ["bestaat-niet"], "criteria": CRITERIA},
+            "Onbekende zoekmethode",
+            {"name": "methodIds", "reason": "onbekende zoekmethode"},
+        ),
     ],
 )
 def test_invalid_search_is_refused_with_a_dutch_message(
-    client: TestClient, data: dict, files: dict | None, expected: str
+    client: TestClient, data: dict, detail: str, invalid: dict
 ) -> None:
-    response = client.post("/api/v1/searches", data=data, files=files)
+    response = client.post("/api/v1/searches", data=data)
 
     assert response.status_code == 422
     assert response.headers["content-type"].startswith("application/problem+json")
-    assert expected in response.json()["detail"]
+    assert detail in response.json()["detail"]
+    assert invalid in response.json()["invalidParams"]
     assert client.get("/api/v1/searches").json() == []
 
 
 @pytest.mark.parametrize(
     ("data", "param"),
     [
-        ({"vacancyText": VACANCY, "region": "nl"}, {"name": "methodIds", "reason": "verplicht"}),
+        ({"criteria": CRITERIA, "region": "nl"}, {"name": "methodIds", "reason": "verplicht"}),
         (
-            {"vacancyText": VACANCY, "region": "us", "methodIds": ["linkedin-xray"]},
+            {"criteria": CRITERIA, "region": "us", "methodIds": ["linkedin-xray"]},
             {"name": "region", "reason": "geen geldige keuze"},
         ),
     ],
@@ -464,7 +421,7 @@ def test_missing_or_invalid_fields_are_named(client: TestClient, data: dict, par
 def test_method_that_is_on_but_not_configured_is_refused(make_settings, db_url: str, network: FakeNetwork) -> None:
     client = _client(make_settings, db_url, network, enabled_sources=["linkedin-xray", "exa"])
     try:
-        response = client.post("/api/v1/searches", data={"vacancyText": VACANCY, "region": "nl", "methodIds": ["exa"]})
+        response = client.post("/api/v1/searches", data={"criteria": CRITERIA, "region": "nl", "methodIds": ["exa"]})
     finally:
         client.__exit__(None, None, None)
 
@@ -481,7 +438,7 @@ def test_a_user_can_start_a_limited_number_of_searches_per_hour(
         _start(client)
         _start(client)
         refused = client.post(
-            "/api/v1/searches", data={"vacancyText": VACANCY, "region": "nl", "methodIds": ["linkedin-xray"]}
+            "/api/v1/searches", data={"criteria": CRITERIA, "region": "nl", "methodIds": ["linkedin-xray"]}
         )
         # Een andere gebruiker heeft een eigen grens.
         _start(other)
@@ -503,7 +460,7 @@ def test_searches_need_login(make_settings, db_url: str, network: FakeNetwork) -
     client = _client(make_settings, db_url, network, login_as=None)
     try:
         started = client.post(
-            "/api/v1/searches", data={"vacancyText": VACANCY, "region": "nl", "methodIds": ["linkedin-xray"]}
+            "/api/v1/searches", data={"criteria": CRITERIA, "region": "nl", "methodIds": ["linkedin-xray"]}
         )
         listed = client.get("/api/v1/searches")
     finally:
@@ -764,7 +721,7 @@ def test_failing_source_is_in_the_error_log_with_the_correlation_id(
 ) -> None:
     network.searxng_down = True
     started = client.post(
-        "/api/v1/searches", data={"vacancyText": VACANCY, "region": "nl", "methodIds": ["linkedin-xray"]}
+        "/api/v1/searches", data={"criteria": CRITERIA, "region": "nl", "methodIds": ["linkedin-xray"]}
     )
     _wait(client)
 

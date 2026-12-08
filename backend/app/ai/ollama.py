@@ -19,8 +19,8 @@ from app.core.text import minutes_text
 from app.services.http import send_with_retry
 from app.services.rate_limit import ServiceLimiter
 
-# Ruim genoeg voor de opdracht, een vacature (max. 6.000 tekens) en het antwoord.
-CONTEXT_TOKENS = 8192
+# Ruim genoeg voor de opdracht, een hele vacaturepagina (max. 24.000 tekens) en het antwoord.
+CONTEXT_TOKENS = 16384
 # Zo lang blijft het model in het geheugen na een aanroep: een tweede vacature hoeft dan niet opnieuw te laden.
 KEEP_ALIVE = "10m"
 HEALTH_TIMEOUT_SECONDS = 3.0

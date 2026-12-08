@@ -47,7 +47,7 @@ class _FakeSource(Source):
         return None
 
     def options_for_vacancy(self, vacancy: VacancyProfile, region: str) -> _Options:
-        return _Options(term=vacancy.job_title)
+        return _Options(term=vacancy.search_terms[0])
 
     async def search(self, options: _Options, context: SearchContext) -> SourceResult:
         self.calls += 1

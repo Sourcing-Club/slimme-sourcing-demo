@@ -1,4 +1,4 @@
-"""Logica van zoekopdrachten zonder database: vacature naar zoekterm, samenvoegen, week tellen en invoer."""
+"""Logica van zoekopdrachten zonder database: zoekprofiel naar zoekopdracht, samenvoegen, week tellen en invoer."""
 
 import logging
 import uuid
@@ -13,43 +13,56 @@ from app.services.candidates import iso_week, recent_weeks
 from app.services.error_log import ErrorLog
 from app.services.merge import country_of, headline, merge_results, source_label
 from app.services.searches import SearchJobs, SearchRuntime, execute_search
-from app.services.vacancy import search_term, vacancy_title
+from app.services.vacancy_profile import normalize_profile
 from app.sources.base import Profile, SourceResult
 from app.sources.exa import ExaSource
 from app.sources.linkedin_xray import LinkedInXraySource, build_query
 from tests.helpers import source_settings
 
-# ---------- vacature naar zoekterm ----------
+# ---------- zoekprofiel naar zoekopdracht ----------
 
 
-@pytest.mark.parametrize(
-    ("text", "title"),
-    [
-        ("Vacature: Inspecteur natuur (36 uur)\n\nWij zoeken...", "Inspecteur natuur (36 uur)"),
-        ("\n\n   Dierenarts   toezicht \nTekst", "Dierenarts toezicht"),
-        ("functie - Groene boa", "Groene boa"),
-        ("   \n  ", ""),
-    ],
-)
-def test_vacancy_title_is_the_first_line_with_text(text: str, title: str) -> None:
-    assert vacancy_title(text) == title
+def _profile(*terms: str, **values) -> VacancyProfile:
+    return VacancyProfile(vacancy_title=terms[0], search_terms=list(terms), **values)
 
 
-@pytest.mark.parametrize(
-    ("title", "term"),
-    [
-        ("Inspecteur natuur (36 uur) - Provincie Voorbeeld", "Inspecteur natuur"),
-        ("Dierenarts (m/v/x) bij de NVWA", "Dierenarts"),
-        ("Toezichthouder | Utrecht", "Toezichthouder"),
-        ("Senior data-analist", "Senior data-analist"),
-    ],
-)
-def test_search_term_drops_hours_organisation_and_place(title: str, term: str) -> None:
-    assert search_term(title) == term
+def test_profile_needs_at_least_one_search_term() -> None:
+    with pytest.raises(ValidationError):
+        VacancyProfile(vacancy_title="Inspecteur natuur", search_terms=[])
 
 
-def _profile(job_title: str, **values) -> VacancyProfile:
-    return VacancyProfile(vacancy_title=job_title, job_title=job_title, **values)
+def test_stored_profile_from_before_the_search_terms_is_still_read() -> None:
+    # Zo bewaarde een zoekopdracht het profiel vóór de zoektermen (searches.criteria).
+    old = {
+        "vacancyTitle": "Inspecteur natuur (36 uur)",
+        "jobTitle": "Inspecteur natuur",
+        "alternativeTitles": ["Toezichthouder natuur"],
+        "keywords": ["BOA"],
+        "requirements": [{"label": "Hbo-opleiding", "kind": "education", "mustHave": True}],
+        "educationLevel": "hbo",
+    }
+
+    profile = VacancyProfile.model_validate(old)
+
+    assert profile.search_terms == ["Inspecteur natuur", "Toezichthouder natuur"]
+    assert (len(profile.requirements), profile.education_level) == (1, "hbo")
+
+
+def test_checked_profile_is_normalized_but_keeps_the_order() -> None:
+    profile = _profile(
+        "Inspecteur  natuur",
+        "Toezichthouder natuur",
+        "inspecteur natuur",
+        requirements=[
+            {"label": "Rijbewijs  B", "kind": "certification"},
+            {"label": "rijbewijs b", "kind": "certification"},
+        ],
+    )
+
+    normalized = normalize_profile(profile)
+
+    assert normalized.search_terms == ["Inspecteur natuur", "Toezichthouder natuur"]
+    assert [r.label for r in normalized.requirements] == ["Rijbewijs B"]
 
 
 def test_each_source_turns_the_profile_and_region_into_its_own_options() -> None:
@@ -64,26 +77,25 @@ def test_each_source_turns_the_profile_and_region_into_its_own_options() -> None
     assert (exa_eu.query, exa_eu.country) == ("Dierenarts die werkt in Europa", "all")
 
 
-def test_xray_searches_on_the_titles_only_and_exa_also_on_level_and_certificates() -> None:
+def test_xray_searches_on_all_search_terms_and_exa_on_the_best_two_with_the_level() -> None:
     profile = _profile(
         "Inspecteur natuur",
-        alternative_titles=["Toezichthouder natuur", "Inspecteur natuur"],
-        keywords=["BOA", "VCA", "BIG-registratie"],
+        "Toezichthouder natuur",
+        "Nature inspector",
+        requirements=[{"label": "BOA-bevoegdheid", "kind": "certification"}],
         education_level="hbo",
     )
 
     xray = LinkedInXraySource().options_for_vacancy(profile, "nl")
     exa = ExaSource().options_for_vacancy(profile, "nl")
 
-    # Eisen maken een X-ray-zoekopdracht te smal: alleen de titels (OF), elk één keer.
+    # Eisen maken een X-ray-zoekopdracht te smal: alleen de zoektermen (OF), in volgorde.
     assert (xray.job_titles, xray.keywords, xray.certifications) == (
-        ["Inspecteur natuur", "Toezichthouder natuur"],
+        ["Inspecteur natuur", "Toezichthouder natuur", "Nature inspector"],
         [],
         [],
     )
-    assert exa.query == (
-        "Inspecteur natuur of Toezichthouder natuur die werkt in Nederland, met hbo-niveau, BOA en VCA"
-    )
+    assert exa.query == "Inspecteur natuur of Toezichthouder natuur die werkt in Nederland, met hbo-niveau"
 
 
 # ---------- samenvoegen ----------
@@ -205,7 +217,7 @@ async def test_search_ends_cleanly_when_the_database_is_gone(caplog: pytest.LogC
     )
 
     # Geen uitzondering naar buiten: de zoekopdracht blijft op 'running' tot het opruimen (fail_stalled).
-    vacancy = VacancyProfile(vacancy_title="Inspecteur natuur", job_title="Inspecteur natuur")
+    vacancy = VacancyProfile(vacancy_title="Inspecteur natuur", search_terms=["Inspecteur natuur"])
     await execute_search(runtime, uuid.uuid4(), plans=[], vacancy=vacancy)
 
     events = [getattr(record, "fields", {}).get("event") for record in caplog.records]

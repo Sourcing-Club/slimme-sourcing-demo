@@ -51,8 +51,10 @@ class SearchJobs:
 
     async def wait(self) -> None:
         """Wacht tot alles klaar is (voor tests)."""
-        while self._tasks:
-            await asyncio.gather(*list(self._tasks), return_exceptions=True)
+        # Alleen op taken die nog lopen: gather op taken die al klaar zijn geeft de loop niet vrij, dus dan zou de
+        # callback die ze uit _tasks haalt nooit draaien.
+        while pending := [task for task in self._tasks if not task.done()]:
+            await asyncio.gather(*pending, return_exceptions=True)
 
     async def stop(self) -> None:
         """Bij afsluiten: lopende zoekopdrachten afbreken. Bij de volgende start staan ze op 'failed'."""
@@ -88,8 +90,6 @@ async def start_search(
     vacancy: VacancyProfile,
     region: str,
     plans: list[SourcePlan],
-    *,
-    profile_source: str = "rules",
 ) -> models.Search:
     """Slaat de zoekopdracht op (status 'running', per bron ook) met het zoekprofiel, en start hem op de achtergrond."""
     now = datetime.now(UTC)
@@ -117,8 +117,8 @@ async def start_search(
                 "userId": str(user.id),
                 "region": region,
                 "methodIds": [plan.source.id for plan in plans],
-                # 'checked' = door de recruiter gecontroleerd op scherm 3; 'rules' = vaste regels.
-                "profileSource": profile_source,
+                "searchTermCount": len(vacancy.search_terms),
+                "requirementCount": len(vacancy.requirements),
             }
         },
     )

@@ -5,7 +5,6 @@
     "educationLevel": "hbo",
     "mustHave": ["hbo-opleiding", "3 jaar ervaring", "BOA-bevoegdheid", "rijbewijs B", "communiceert helder"],
     "niceToHave": ["dierenwelzijn"],
-    "keywords": ["BOA"],
     "alternativeHints": ["inspector", "toezichthouder", "handhaver", "ranger", "boa"],
     "forbidden": []
   },
@@ -15,7 +14,6 @@
     "educationLevel": "wo",
     "mustHave": ["masteropleiding Diergeneeskunde", "diergeneeskunderegister", "Nederlandse taal", "rijbewijs B", "stressbestendig"],
     "niceToHave": ["vleeskeuring"],
-    "keywords": [],
     "alternativeHints": ["veterinar"],
     "forbidden": []
   },
@@ -25,7 +23,6 @@
     "educationLevel": "hbo",
     "mustHave": ["hbo- of wo-opleiding", "drie jaar", "Python en SQL", "analisten"],
     "niceToHave": ["Azure of Databricks"],
-    "keywords": [],
     "alternativeHints": ["data-engineer", "etl", "data developer", "analytics engineer", "data-ingenieur", "big data"],
     "forbidden": []
   },
@@ -35,7 +32,6 @@
     "educationLevel": "wo",
     "mustHave": ["master's degree", "five years of experience", "Python and SQL", "Fluent in English"],
     "niceToHave": ["Dutch"],
-    "keywords": [],
     "alternativeHints": ["data scientist", "machine learning", "datawetenschapper", "data-analist", "data analyst"],
     "forbidden": []
   },
@@ -52,7 +48,6 @@
     "educationLevel": "mbo",
     "mustHave": ["Mbo-diploma", "boa-akte", "2 jaar werkervaring", "avonden en weekenden"],
     "niceToHave": [],
-    "keywords": ["BOA"],
     "alternativeHints": ["boa", "handhaver", "toezichthouder", "ranger", "enforcement"],
     "forbidden": []
   },
@@ -62,7 +57,6 @@
     "educationLevel": "wo",
     "mustHave": ["wo-opleiding", "5 jaar ervaring", "schrijft helder"],
     "niceToHave": [],
-    "keywords": [],
     "alternativeHints": ["policy", "beleidsmedewerker", "adviseur"],
     "forbidden": ["Directeur", "Geen diploma"]
   }

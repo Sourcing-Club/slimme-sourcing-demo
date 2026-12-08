@@ -317,10 +317,10 @@ class LinkedInXraySource(Source):
         return None
 
     def options_for_vacancy(self, vacancy: VacancyProfile, region: str) -> LinkedInXrayOptions:
-        # Zoals kandidaten_bulk.py: de functie (en andere namen ervoor, OF) als zoekterm. Geen eisen erbij: een
-        # zoekmachine ziet maar een stukje van het profiel, dus elke extra term maakt de zoekopdracht veel smaller.
+        # Zoals kandidaten_bulk.py: alle zoektermen (OF). Geen eisen erbij: een zoekmachine ziet maar een stukje van
+        # het profiel, dus elke extra term maakt de zoekopdracht veel smaller.
         # Nederland = nl.linkedin.com, EU = alle landen.
-        titles = list(dict.fromkeys([vacancy.job_title, *vacancy.alternative_titles]))[:5]
+        titles = list(dict.fromkeys(vacancy.search_terms))[:5]
         return LinkedInXrayOptions(job_titles=titles, country="nl" if region == "nl" else "all")
 
     def cache_scope(self, options: LinkedInXrayOptions, settings: Settings) -> str:
