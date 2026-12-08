@@ -56,6 +56,12 @@ services:
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
       AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-180}
+      # Kev beoordeelt kandidaten (zie backend/README.md). Niet gezet: de Kev-container hieronder. KEV_URL= (leeg): uit.
+      # Geen depends_on: de backend start ook als Kev nog bezig is met laden; het beoordelen mislukt dan netjes.
+      KEV_URL: ${KEV_URL-http://kev:8009}
+      KEV_API_KEY: ${KEV_API_KEY:-}
+      KEV_MODEL: ${KEV_MODEL:-kev-0.8b}
+      MATCHING_TIMEOUT_SECONDS: ${MATCHING_TIMEOUT_SECONDS:-60}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     depends_on:
@@ -111,6 +117,23 @@ services:
       - "127.0.0.1:${OLLAMA_HOST_PORT:-11434}:11434"
     restart: unless-stopped
 
+  # Kev: beoordeelt kandidaten op de eisen. Draait lokaal en start standaard mee. De eerste keer duurt lang: het image
+  # bouwen (PyTorch) en het model downloaden (in het volume kev-models). Uitzetten: KEV_URL= (leeg) in .env.
+  kev:
+    build: ./kev
+    environment:
+      # Hugging Face-id van het model: jaredpalmer/kev-0.8b (laptop) of jaredpalmer/kev-4b (videokaart of 32 GB Mac).
+      KEV_RUN: ${KEV_RUN:-jaredpalmer/kev-0.8b}
+      # Zonder sleutel staat Kev open binnen het Compose-netwerk. Zet hem in .env (dezelfde als voor de backend).
+      KEV_API_KEY: ${KEV_API_KEY:-}
+    volumes:
+      - kev-models:/home/kev/.cache/huggingface
+    # Alleen op deze computer, voor een backend buiten Docker (KEV_URL=http://localhost:8009).
+    ports:
+      - "127.0.0.1:${KEV_HOST_PORT:-8009}:8009"
+    restart: unless-stopped
+
 volumes:
   postgres-data:
   ollama-data:
+  kev-models:

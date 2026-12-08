@@ -32,6 +32,8 @@ SERVICE_LIMITS: dict[str, RateLimit] = {
     "orcid": RateLimit(min_interval=0.1, max_concurrency=4),
     # Het lokale taalmodel: één aanroep tegelijk. Zonder videokaart wordt meer tegelijk alleen maar trager.
     "ollama": RateLimit(min_interval=0.0),
+    # Kev (beoordelen): twee kandidaten tegelijk. Kev zet de vragen van één kandidaat zelf in batches.
+    "kev": RateLimit(min_interval=0.0, max_concurrency=2),
 }
 DEFAULT_LIMIT = RateLimit(min_interval=1.0)
 

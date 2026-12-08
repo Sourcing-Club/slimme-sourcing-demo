@@ -14,6 +14,7 @@ import httpx2
 from fastapi import FastAPI
 
 from app import __version__
+from app.ai.kev import KevMatcher
 from app.ai.ollama import OllamaClient
 from app.api import health, v1
 from app.core.body_limit import BodySizeLimitMiddleware
@@ -27,7 +28,7 @@ from app.services.auth import LoginThrottle
 from app.services.cache import SourceCache
 from app.services.error_log import ErrorLog
 from app.services.http import build_http_client
-from app.services.matching import NullMatcher
+from app.services.matching import Matcher, NullMatcher
 from app.services.rate_limit import RateLimiters
 from app.services.retention import retention_loop
 from app.services.searches import SearchJobs, SearchRuntime, recover_interrupted
@@ -37,6 +38,13 @@ from app.sources import unknown_source_ids
 from app.sources.base import SearchContext
 
 logger = logging.getLogger(__name__)
+
+
+def build_matcher(settings: Settings, http: httpx2.AsyncClient, limiters: RateLimiters) -> Matcher:
+    """Kev als KEV_URL is ingesteld, anders niemand (de matching staat uit)."""
+    if settings.kev_url:
+        return KevMatcher(settings, http, limiters.get("kev"))
+    return NullMatcher()
 
 
 @asynccontextmanager
@@ -50,8 +58,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             cache=SourceCache(state.session_factory, timedelta(days=state.settings.cache_ttl_days)),
             jobs=SearchJobs(),
             error_log=state.error_log,
-            # Kandidaten beoordelen op de eisen uit het zoekprofiel. Nog niemand: de AI-velden blijven leeg.
-            matcher=NullMatcher(),
+            # Kandidaten beoordelen op de eisen uit het zoekprofiel. Zonder KEV_URL niemand: de AI-velden blijven leeg.
+            matcher=build_matcher(state.settings, http, state.rate_limiters),
         )
         # Het lokale taalmodel (staat uit tot AI_ENABLED=true) en de analyses van vacatures die nog lopen.
         state.ai = OllamaClient(state.settings, http, state.rate_limiters.get("ollama"))

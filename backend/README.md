@@ -82,7 +82,7 @@ TEST_DATABASE_URL=postgresql+psycopg://sourcing:<wachtwoord>@localhost:5432/sour
 | `app/db/` | Databaseverbinding, modellen en Alembic-migraties |
 | `app/schemas/` | Wat de API in- en uitgaat (Pydantic, JSON in camelCase) |
 | `app/sources/` | De bronnen: één bestand per bron, met dezelfde interface (`base.py`) |
-| `app/ai/` | Het lokale taalmodel: client voor Ollama (`ollama.py`), de vacature-analyse met bewaking (`vacancy.py`) en de prompts met versie (`prompts/`) |
+| `app/ai/` | Het lokale taalmodel: client voor Ollama (`ollama.py`), de matcher met Kev (`kev.py`), de vacature-analyse met bewaking (`vacancy.py`) en de prompts met versie (`prompts/`) |
 | `app/services/` | Gedeelde limiet per dienst, HTTP-client, cache, vacature lezen en analyseren, zoekopdrachten uitvoeren, samenvoegen, export, foutenlog, status per bron en opruimen |
 | `tests/` | pytest, alleen met verzonnen gegevens; voorbeeldantwoorden van diensten in `tests/fixtures/`, verzonnen vacatures in `tests/fixtures/vacatures/` |
 | `scripts/` | Hulpjes voor ontwikkelaars, niet in het Docker-image. `compare_models.py` vergelijkt taalmodellen |
@@ -201,6 +201,31 @@ Zet daarna in `.env`: `AI_ENABLED=true` en `OLLAMA_MODEL=ministral-3:3b` (het vo
   gedownload; kost geen rekentijd, 30 seconden onthouden).
 - **Modellen vergelijken:** `python -m scripts.compare_models --models <model> <model>` meet op zes verzonnen vacatures
   (`tests/fixtures/vacatures/`) of de beste zoekterm, het niveau en de eisen kloppen, en hoe lang het duurt.
+
+## Kev: kandidaten beoordelen (matching)
+
+Kev (github.com/jaredpalmer/kev, Apache-2.0) is een lokaal beslismodel. Het beoordeelt elke kandidaat op elke eis uit
+het zoekprofiel: per eis één keuzevraag met `met`, `partial`, `unknown` of `not_met`. Het meest waarschijnlijke
+antwoord wordt de status, Kev's `confidence` de zekerheid. Groep, score en uitleg volgen daaruit met vaste regels
+(`app/services/matching.py`). Kev ziet alleen beroepsgegevens: geen naam, woonplaats of links.
+
+Kev start standaard mee met `docker compose up -d --build`. De eerste keer bouwt Compose een groot image (PyTorch) en
+downloadt Kev het model; volg dat met `docker compose logs -f kev`. Zet wel een zelfverzonnen `KEV_API_KEY` in `.env`.
+Matching uit: `KEV_URL=` (leeg) in `.env`.
+
+| Variabele | Standaard | Betekenis |
+|---|---|---|
+| `KEV_URL` | Compose: `http://kev:8009` | Adres van Kev (buiten Docker: `http://localhost:8009`). Leeg: de matching staat uit en de AI-velden van een kandidaat blijven leeg |
+| `KEV_API_KEY` | – | Sleutel voor Kev (`Authorization: Bearer`). Dezelfde voor backend en container |
+| `KEV_MODEL` | `kev-0.8b` | De modelversie die de backend bij de zoekopdracht opslaat (scherm 8) |
+| `KEV_RUN` | `jaredpalmer/kev-0.8b` | Welk model de container laadt. `jaredpalmer/kev-4b` is beter maar wil een videokaart (±14 GB) |
+| `KEV_HOST_PORT` | `8009` | Poort van Kev op deze computer (alleen 127.0.0.1) |
+| `MATCHING_TIMEOUT_SECONDS` | `60` | Zo lang mag het beoordelen van één zoekopdracht duren; daarna zonder beoordeling |
+
+- **Taal:** Kev is in het Engels getraind. De vaste vraagtekst is Engels, de eisen en profielen gaan in hun eigen
+  taal mee. Hoe goed dat werkt op Nederlands is nog niet gemeten (`docs/referentie/modelkeuze-taalmodel.md`).
+- **Fout of te traag:** de zoekopdracht is toch klaar, met kandidaten zonder beoordeling (`matchStatus: failed`). Op
+  een cpu kan 60 seconden krap zijn bij veel kandidaten: Kev krijgt er 2 tegelijk (`app/services/rate_limit.py`).
 
 ## Export (scherm 7, #163)
 

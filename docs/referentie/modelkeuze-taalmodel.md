@@ -82,4 +82,26 @@ voor de functie (de regels vinden er nooit een).
 > **AI-model.** Lokaal open-weight model via Ollama (vaste versie 0.40.13 in Docker Compose): `<model>` van `<maker>`,
 > licentie `<licentie>`. Gekozen op `<datum>` uit drie kandidaten op zes verzonnen vacatures
 > (`docs/referentie/modelkeuze-taalmodel.md`): `<korte reden>`. Het model maakt alleen een voorstel voor het
-> zoekprofiel van een vacature; de recruiter controleert dat (AI-label). Het beoordeelt geen kandidaten.
+> zoekprofiel van een vacature; de recruiter controleert dat (AI-label). Kandidaten beoordeelt Kev (hieronder).
+
+## Kandidaten beoordelen: Kev (besluit 08-12-2026)
+
+Voor de matching gebruiken we geen Ollama-model maar **Kev** (github.com/jaredpalmer/kev, Apache-2.0; Qwen3.5 als
+basis). Kev schrijft geen tekst. Het geeft per vraag een kansverdeling over vaste antwoorden. Dat past bij de taak:
+per eis kiezen uit `met`, `partial`, `unknown` en `not_met`, met een zekerheid erbij.
+
+- **Afwijking van AGENTS.md §4.** Daar staat "lokaal model via Ollama". Kev draait niet in Ollama maar als eigen
+  container in Docker Compose (`kev/Dockerfile`, vastgezet op tag `kev-1.0`) die standaard meestart. Het blijft lokaal: er gaat niets naar
+  een externe AI-dienst en de data blijft in de EU.
+- **Model:** standaard Kev-0.8B (draait op een laptop). Kev-4B is beter maar wil een videokaart (±14 GB) of een Mac
+  met 32 GB.
+- **Taal: nog niet gemeten.** Volgens de model card is Kev alleen in het Engels getraind; andere talen vallen erbuiten.
+  We sturen de Nederlandse eisen en profielen toch zo mee (alleen de vaste vraagtekst is Engels) en meten eerst. Valt
+  het tegen, dan komt er een Engelse versie van elke eis naast het Nederlandse label (het label blijft Nederlands,
+  want dat ziet de recruiter).
+- **Zekerheid:** Kev's `confidence` is geen gemeten nauwkeurigheid. De model card adviseert drempels en kalibratie op
+  eigen gelabelde voorbeelden.
+- **Mens beslist:** Kev stelt alleen een groep en score voor (met AI-label). De recruiter keurt goed of af.
+
+**Meting: nog te doen.** _(Een kleine set verzonnen Nederlandse en Engelse profielen met de verwachte status per eis,
+gemeten met Kev-0.8B en Kev-4B. Tabel met datum en hardware hier plakken.)_

@@ -84,6 +84,12 @@ class Settings(BaseSettings):
     # Zo lang mag het beoordelen van alle kandidaten van één zoekopdracht duren (services/matching.py). Daarna is de
     # zoekopdracht toch klaar, met kandidaten zonder beoordeling. Met de bronnen samen binnen 5 minuten.
     matching_timeout_seconds: int = Field(default=60, ge=1, le=600)
+    # Kev: het lokale beslismodel dat kandidaten op de eisen beoordeelt (app/ai/kev.py). Leeg: de matching staat uit.
+    kev_url: str | None = None
+    # Dezelfde sleutel als de Kev-container krijgt (KEV_API_KEY). Alleen in .env.
+    kev_api_key: SecretStr | None = None
+    # Welk Kev-model draait, bijv. 'kev-0.8b' of 'kev-4b'. Komt bij de zoekopdracht en op scherm 8 (modelVersion).
+    kev_model: str = Field(default="kev-0.8b", min_length=1, max_length=100)
 
     # Bewaartermijnen (AOE §5.2; nog af te stemmen met de privacy officer, #165). Een afgewezen kandidaat wordt
     # direct verwijderd; de rest ruimt de backend elk uur op.

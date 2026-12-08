@@ -55,8 +55,11 @@ jobs:
             echo "$name=$value" >> "$GITHUB_ENV"
           done
 
+      # Zonder Kev: dat image is groot (PyTorch) en het model downloaden duurt lang. De backend beoordeelt dan niemand.
       - name: App starten
-        run: docker compose up -d --build --wait
+        env:
+          KEV_URL: ""
+        run: docker compose up -d --build --wait postgres searxng backend frontend
 
       - name: Testaccounts aanmaken
         run: docker compose exec -T backend python -m app.cli seed-test-users

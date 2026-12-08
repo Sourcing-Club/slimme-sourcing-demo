@@ -5,7 +5,8 @@ beroepsgegevens: geen naam, geen woonplaats en geen links. Zo gaat er niets naar
 heeft, en telt de woonplaats niet mee. De matcher slaat zelf niets op; dat doet de zoekopdracht.
 
 Uit de beoordeling per eis volgen hier de groep op scherm 5, de score en de uitleg. Die regels hangen niet af van het
-model. Er is nu alleen `NullMatcher`, die niemand beoordeelt: de matching staat dan uit (matchStatus 'off').
+model. De matcher is Kev (app/ai/kev.py) als KEV_URL is ingesteld, anders `NullMatcher`, die niemand beoordeelt: de
+matching staat dan uit (matchStatus 'off').
 """
 
 import uuid
