@@ -62,6 +62,49 @@ async def search_context(
         yield SearchContext(settings=settings, http=http, limiters=RateLimiters(clock=time.clock, sleep=time.sleep))
 
 
+# ---------- ORCID ----------
+
+ORCID_TOKEN = "nep-token-voor-tests"
+
+
+class FakeOrcid:
+    """Nep-ORCID: token, expanded-search en /record. `requests` bewaart wat de backend stuurde."""
+
+    def __init__(
+        self,
+        *,
+        search: dict[str, Any] | None = None,
+        records: dict[str, Any] | None = None,
+        record_status: dict[str, int] | None = None,
+    ) -> None:
+        self.search = search or fixture_json("orcid_expanded_search.json")
+        self.records = records or fixture_json("orcid_records.json")
+        self.record_status = record_status or {}
+        self.search_status = 200
+        self.requests: list[httpx2.Request] = []
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        path = request.url.path
+        if request.url.host == "orcid.org" and path == "/oauth/token":
+            return httpx2.Response(
+                200, json={"access_token": ORCID_TOKEN, "token_type": "bearer", "scope": "/read-public"}
+            )
+        if path == "/v3.0/expanded-search/":
+            if self.search_status != 200:
+                return httpx2.Response(self.search_status, json={})
+            start, rows = int(request.url.params["start"]), int(request.url.params["rows"])
+            results = self.search["expanded-result"][start : start + rows]
+            return httpx2.Response(200, json={"num-found": self.search["num-found"], "expanded-result": results})
+        orcid = path.removeprefix("/v3.0/").removesuffix("/record")
+        if status := self.record_status.get(orcid):
+            return httpx2.Response(status, json={})
+        return httpx2.Response(200, json=self.records[orcid])
+
+    def paths(self) -> list[str]:
+        return [request.url.path for request in self.requests]
+
+
 def fake_user(role: str = "recruiter") -> models.User:
     """Verzonnen ingelogde gebruiker, voor tests die geen database nodig hebben."""
     return models.User(

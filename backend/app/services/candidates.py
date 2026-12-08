@@ -42,6 +42,7 @@ def to_schema(
         id=candidate.id,
         search_id=candidate.search_id,
         name=candidate.name,
+        email=candidate.email or "",
         headline=headline(candidate.job_title, candidate.company),
         country=candidate.country,
         location=candidate.location,

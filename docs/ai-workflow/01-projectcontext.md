@@ -94,6 +94,11 @@ Scherm 4 t/m 6 hebben een kruimelpad (Mijn zoekopdrachten › vacature › …).
 - Zoekopdracht: max. **30 dagen** bewaren. Kandidaten: max. **4 weken**. **Afgewezen kandidaten direct weg.**
 - Filters alleen in `sessionStorage`. Sessie max. 8 uur.
 - Naar het taalmodel gaan alleen de vacature en beroepsgegevens. Geen achternaam, geen e-mailadres.
+- **E-mailadres van een kandidaat (besluit Issam, 08-12-2026):** we bewaren het openbare e-mailadres uit de bron (nu
+  alleen ORCID), zodat de recruiter contact kan opnemen. Het gaat nooit naar het taalmodel en nooit in de logs, en
+  valt onder de bewaartermijn van kandidaten. Meenemen in de DPIA en de AVG-grondslag (#165).
+- **ORCID (08-12-2026):** tot 1000 profielen per zoekopdracht, met de hele werkervaring per persoon. Alleen profielen
+  die bij de regio passen worden bewaard; kiezen wie het beste past is de taak van de matcher.
 
 ## 7. Regels uit wet en beleid
 

@@ -135,6 +135,9 @@ class Candidate(Base):
     # Volgorde waarin de bronnen de kandidaten vonden.
     position: Mapped[int] = mapped_column(Integer, default=0)
     name: Mapped[str] = mapped_column(String(200))
+    # Openbaar e-mailadres uit de bron (ORCID), zodat de recruiter contact kan opnemen. Leeg als onbekend.
+    # Gaat nooit naar het taalmodel en nooit in de logs.
+    email: Mapped[str] = mapped_column(String(254), default="", server_default="")
     job_title: Mapped[str] = mapped_column(String(200))
     company: Mapped[str] = mapped_column(String(200))
     location: Mapped[str] = mapped_column(String(200))

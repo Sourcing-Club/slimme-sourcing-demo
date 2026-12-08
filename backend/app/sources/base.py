@@ -46,6 +46,9 @@ class Profile(BaseModel):
 
     profile_url: str
     name: str = ""
+    # Openbaar e-mailadres van het profiel (nu alleen ORCID). Nooit in `details` of `snippet`: die gaan naar het
+    # taalmodel, en een e-mailadres mag daar niet heen (AGENTS.md, featurekaart backend-ai-bronnen).
+    email: str = ""
     job_title: str = ""
     company: str = ""
     location: str = ""

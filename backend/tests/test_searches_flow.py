@@ -30,7 +30,7 @@ from app.services.candidates import iso_week, recent_weeks
 from app.services.matching import MatchResult, RequirementMatch
 from app.services.rate_limit import RateLimiters
 from app.services.searches import INTERRUPTED
-from tests.helpers import FakeTime, fixture_json
+from tests.helpers import FakeOrcid, FakeTime, fixture_json
 
 pytestmark = pytest.mark.db
 
@@ -61,6 +61,7 @@ class FakeNetwork:
         # Als dit gezet is, wacht elk verzoek tot de test het vrijgeeft (zo zie je 'running').
         self.release: asyncio.Event | None = None
         self._pages = {1: fixture_json("searxng_page1.json"), 2: fixture_json("searxng_page2.json")}
+        self.orcid = FakeOrcid()
 
     async def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
@@ -73,6 +74,8 @@ class FakeNetwork:
             return httpx2.Response(200, json=self._pages.get(page, self._pages[2]))
         if request.url.host == "api.exa.ai":
             return httpx2.Response(200, json=self.exa_answer)
+        if request.url.host in ("orcid.org", "pub.orcid.org"):
+            return self.orcid(request)
         return httpx2.Response(404)
 
 
@@ -802,6 +805,40 @@ def test_matcher_gets_the_stored_candidates_and_the_search_profile(client: TestC
         "Provincie Voorbeeld",
         stored[0]["profileText"],
     )
+
+
+def test_orcid_candidates_keep_their_email_but_the_matcher_never_sees_it(
+    make_settings, db_url: str, network: FakeNetwork
+) -> None:
+    client = _client(
+        make_settings,
+        db_url,
+        network,
+        enabled_sources=["orcid"],
+        orcid_client_id="APP-NEPCLIENT",
+        orcid_client_secret="nep-geheim",
+    )
+    matcher = RecordingMatcher()
+    client.app.state.search_runtime.matcher = matcher
+    try:
+        search_id = _start(client, ("orcid",))
+        _wait(client)
+        stored = client.get(f"/api/v1/searches/{search_id}/candidates").json()
+    finally:
+        client.__exit__(None, None, None)
+
+    # Regio NL: alleen de twee Nederlandse profielen uit de voorbeeldantwoorden.
+    by_name = {candidate["name"]: candidate for candidate in stored}
+    assert sorted(by_name) == ["Fictief Vier", "Testpersoon Een"]
+    first = by_name["Testpersoon Een"]
+    assert first["email"] == "testpersoon.een@example.org"
+    assert first["country"] == "Nederland"
+    assert first["details"]["Werkervaring"].startswith("2019-03 – heden: Senior onderzoeker")
+    assert by_name["Fictief Vier"]["email"] == ""
+    # Naar het taalmodel gaan alleen beroepsgegevens: nergens een e-mailadres.
+    [(_vacancy, candidates)] = matcher.calls
+    assert len(candidates) == 2
+    assert "@" not in repr(candidates)
 
 
 def test_matcher_is_not_asked_when_there_are_no_candidates(client: TestClient, network: FakeNetwork) -> None:

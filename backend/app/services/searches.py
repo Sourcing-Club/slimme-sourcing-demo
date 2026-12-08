@@ -224,6 +224,7 @@ async def _store_candidates(
                 search_id=search_id,
                 position=position,
                 name=profile.name[:200],
+                email=profile.email[:254],
                 job_title=profile.job_title[:200],
                 company=profile.company[:200],
                 location=profile.location[:200],

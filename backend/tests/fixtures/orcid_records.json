@@ -1,0 +1,418 @@
+{
+  "0000-0000-0000-0001": {
+    "person": {
+      "name": {
+        "given-names": {
+          "value": "Testpersoon"
+        },
+        "family-name": {
+          "value": "Een"
+        },
+        "credit-name": null
+      },
+      "biography": {
+        "content": "Verzonnen biografie: onderzoek naar <b>voedselveiligheid</b> en dierziekten."
+      },
+      "emails": {
+        "email": [
+          {
+            "email": "Testpersoon.Een@example.org"
+          }
+        ]
+      },
+      "addresses": {
+        "address": [
+          {
+            "country": {
+              "value": "NL"
+            }
+          }
+        ]
+      },
+      "keywords": {
+        "keyword": [
+          {
+            "content": "epidemiologie"
+          },
+          {
+            "content": "voedselveiligheid"
+          }
+        ]
+      }
+    },
+    "activities-summary": {
+      "employments": {
+        "affiliation-group": [
+          {
+            "summaries": [
+              {
+                "employment-summary": {
+                  "role-title": "Postdoc",
+                  "department-name": null,
+                  "start-date": {
+                    "year": {
+                      "value": "2016"
+                    },
+                    "month": {
+                      "value": "09"
+                    }
+                  },
+                  "end-date": {
+                    "year": {
+                      "value": "2019"
+                    },
+                    "month": {
+                      "value": "02"
+                    }
+                  },
+                  "organization": {
+                    "name": "Universiteit Voorbeeld",
+                    "address": {
+                      "city": "Utrecht",
+                      "region": null,
+                      "country": "NL"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "summaries": [
+              {
+                "employment-summary": {
+                  "role-title": "Senior onderzoeker",
+                  "department-name": "Afdeling Dierziekten",
+                  "start-date": {
+                    "year": {
+                      "value": "2019"
+                    },
+                    "month": {
+                      "value": "03"
+                    }
+                  },
+                  "end-date": null,
+                  "organization": {
+                    "name": "Instituut Voorbeeld",
+                    "address": {
+                      "city": "Wageningen",
+                      "region": null,
+                      "country": "NL"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "summaries": [
+              {
+                "employment-summary": {
+                  "role-title": "Dierenarts",
+                  "department-name": null,
+                  "start-date": {
+                    "year": {
+                      "value": "2012"
+                    },
+                    "month": {
+                      "value": "01"
+                    }
+                  },
+                  "end-date": {
+                    "year": {
+                      "value": "2016"
+                    },
+                    "month": {
+                      "value": "08"
+                    }
+                  },
+                  "organization": {
+                    "name": "Praktijk Fictief",
+                    "address": {
+                      "city": "Gent",
+                      "region": null,
+                      "country": "BE"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "educations": {
+        "affiliation-group": [
+          {
+            "summaries": [
+              {
+                "education-summary": {
+                  "role-title": "PhD Diergeneeskunde",
+                  "department-name": null,
+                  "start-date": {
+                    "year": {
+                      "value": "2012"
+                    }
+                  },
+                  "end-date": {
+                    "year": {
+                      "value": "2016"
+                    }
+                  },
+                  "organization": {
+                    "name": "Universiteit Voorbeeld",
+                    "address": {
+                      "city": "Utrecht",
+                      "region": null,
+                      "country": "NL"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "qualifications": {
+        "affiliation-group": []
+      },
+      "works": {
+        "group": [
+          {
+            "work-summary": [
+              {
+                "title": {
+                  "title": {
+                    "value": "Verzonnen studie A"
+                  }
+                },
+                "publication-date": {
+                  "year": {
+                    "value": "2021"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "work-summary": [
+              {
+                "title": {
+                  "title": {
+                    "value": "Verzonnen studie B"
+                  }
+                },
+                "publication-date": {
+                  "year": {
+                    "value": "2023"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "work-summary": [
+              {
+                "title": {
+                  "title": {
+                    "value": "Verzonnen studie C"
+                  }
+                },
+                "publication-date": {
+                  "year": {
+                    "value": "2018"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "work-summary": [
+              {
+                "title": {
+                  "title": {
+                    "value": "Verzonnen studie D"
+                  }
+                },
+                "publication-date": {
+                  "year": {
+                    "value": "2024"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "0000-0000-0000-0002": {
+    "person": {
+      "name": {
+        "given-names": {
+          "value": "Voorbeeld"
+        },
+        "family-name": {
+          "value": "Twee"
+        },
+        "credit-name": null
+      },
+      "biography": null,
+      "emails": {
+        "email": []
+      },
+      "addresses": {
+        "address": []
+      },
+      "keywords": {
+        "keyword": []
+      }
+    },
+    "activities-summary": {
+      "employments": {
+        "affiliation-group": [
+          {
+            "summaries": [
+              {
+                "employment-summary": {
+                  "role-title": "Data scientist",
+                  "department-name": null,
+                  "start-date": {
+                    "year": {
+                      "value": "2020"
+                    },
+                    "month": {
+                      "value": "01"
+                    }
+                  },
+                  "end-date": null,
+                  "organization": {
+                    "name": "Instituut Fictief",
+                    "address": {
+                      "city": "Leuven",
+                      "region": null,
+                      "country": "BE"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "educations": {
+        "affiliation-group": []
+      },
+      "qualifications": {
+        "affiliation-group": []
+      },
+      "works": {
+        "group": []
+      }
+    }
+  },
+  "0000-0000-0000-0003": {
+    "person": {
+      "name": {
+        "given-names": {
+          "value": "Proef"
+        },
+        "family-name": {
+          "value": "Drie"
+        },
+        "credit-name": null
+      },
+      "biography": null,
+      "emails": {
+        "email": []
+      },
+      "addresses": {
+        "address": []
+      },
+      "keywords": {
+        "keyword": []
+      }
+    },
+    "activities-summary": {
+      "employments": {
+        "affiliation-group": [
+          {
+            "summaries": [
+              {
+                "employment-summary": {
+                  "role-title": "Researcher",
+                  "department-name": null,
+                  "start-date": {
+                    "year": {
+                      "value": "2018"
+                    }
+                  },
+                  "end-date": null,
+                  "organization": {
+                    "name": "Example College",
+                    "address": {
+                      "city": "Springfield",
+                      "region": null,
+                      "country": "US"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "educations": {
+        "affiliation-group": []
+      },
+      "qualifications": {
+        "affiliation-group": []
+      },
+      "works": {
+        "group": []
+      }
+    }
+  },
+  "0000-0000-0000-0004": {
+    "person": {
+      "name": {
+        "given-names": {
+          "value": "Fictief"
+        },
+        "family-name": {
+          "value": "Vier"
+        },
+        "credit-name": null
+      },
+      "biography": null,
+      "emails": {
+        "email": []
+      },
+      "addresses": {
+        "address": [
+          {
+            "country": {
+              "value": "NL"
+            }
+          }
+        ]
+      },
+      "keywords": {
+        "keyword": []
+      }
+    },
+    "activities-summary": {
+      "employments": {
+        "affiliation-group": []
+      },
+      "educations": {
+        "affiliation-group": []
+      },
+      "qualifications": {
+        "affiliation-group": []
+      },
+      "works": {
+        "group": []
+      }
+    }
+  }
+}

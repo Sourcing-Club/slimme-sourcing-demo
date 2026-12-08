@@ -252,6 +252,7 @@ De kandidaten van één zoekopdracht. Afgewezen kandidaten zitten er niet in: di
     "id": "kand-sterk",
     "searchId": "zoek-001",
     "name": "Lotte Voorbeeld",
+    "email": "",
     "headline": "Levensmiddelentechnoloog, voedselveiligheid",
     "country": "België",
     "location": "Gent, België",
@@ -290,7 +291,9 @@ De kandidaten van één zoekopdracht. Afgewezen kandidaten zitten er niet in: di
   recruiter controleert de beoordeling met de hele `profileText`.
 - `sources[].methodId` is het `id` van de zoekmethode uit endpoint 6 (advies Levi). `url` alleen `https:`; al het andere
   toont de frontend als "bron niet te openen".
-- **Geen e-mailadres** van de kandidaat (dataminimalisatie).
+- `email` (sinds 08-12-2026): het **openbare** e-mailadres uit de bron (nu alleen ORCID), zodat de recruiter contact
+  kan opnemen. Lege tekst `""` als de bron er geen gaf. Tonen als platte tekst (eventueel als `mailto:`-link). Het gaat
+  nooit naar het taalmodel en nooit in de logs. (Was: "geen e-mailadres"; besluit Issam, 08-12-2026, zie onderaan.)
 - `location` en `details` (label en waarde, bijv. "Opleiding") komen van de bron, niet van de AI. De frontend toont ze op
   scherm 5 en 6 als platte tekst, ook als de AI-velden leeg zijn (#175, 24-11-2026).
 - `404` als de zoekopdracht niet bestaat of niet van deze gebruiker is.
@@ -591,7 +594,7 @@ taalmodel maakt van elke vacature de eisen en de zoektermen.
 
    - `searchTerms`: 1 tot 5 zoektermen, **de beste eerst**. `[0]` is de functietitel zoals mensen die op hun profiel
      zetten; daarna synoniemen en de Engelse titel. Elke bron kiest zelf hoeveel hij er gebruikt: LinkedIn X-ray alle
-     (OF), Exa de eerste twee plus het opleidingsniveau.
+     (OF), Exa de eerste twee plus het opleidingsniveau, ORCID alle (OF).
    - `requirements`: de eisen (max. 20) met `kind` en `mustHave`. Daarop beoordeelt de matching straks elke kandidaat.
    - Weg: `jobTitle`, `alternativeTitles`, `keywords` en `aiGenerated`. Het profiel komt altijd van het taalmodel,
      dus er hoort altijd een AI-label bij. Certificaten staan als eis met `kind: "certification"`.
@@ -605,3 +608,19 @@ taalmodel maakt van elke vacature de eisen en de zoektermen.
   `searchTerms` = `jobTitle` + `alternativeTitles`.
 - **Voor Levi:** de frontend stuurt nu nog `vacancyText` naar `POST /searches`; dat geeft `422` tot scherm 3 de
   analyse gebruikt.
+
+## ORCID als bron en e-mailadres bij een kandidaat (Issam, 08-12-2026)
+
+- Nieuwe zoekmethode **`orcid`** in `GET /search-methods`. Staat aan met `ENABLED_SOURCES=…,orcid`. Werkt zonder
+  account (anoniem, max. 25.000 verzoeken per dag, ±25 zoekopdrachten van 1000). Met een gratis ORCID public API
+  client (`ORCID_CLIENT_ID` en `ORCID_CLIENT_SECRET` in `.env`) wordt dat 100.000 per dag.
+- Per zoekopdracht bekijkt ORCID tot **1000** profielen (optie `maxResults`). Per profiel vraagt de backend het hele
+  record op. Daarna houdt hij alleen de profielen over die bij de regio passen (`nl`: huidige werkgever of adres in
+  Nederland; `eu`: EU en EER). Profielen zonder bekend land vallen af.
+- **Kandidaat** heeft een nieuw veld `email` (zie endpoint 11). In `details` staan bij ORCID:
+  - `Werkervaring`: **alle** dienstverbanden, de lopende eerst, bijv.
+    `2019-03 – heden: Senior onderzoeker, Afdeling X, Instituut Voorbeeld (Nederland) | 2016-09 – 2019-02: …`
+  - `Opleiding`, `Trefwoorden` en `Publicaties` (aantal en de drie nieuwste titels).
+  - De huidige baan staat ook in `headline`, de plaats en het land in `location` en `country`.
+- **Voor Joran:** `email` en `details.Werkervaring` op scherm 5/6 tonen (platte tekst). Een ORCID-zoekopdracht kan
+  honderden kandidaten geven; `GET /searches/{id}/candidates` heeft (nog) geen paginering.

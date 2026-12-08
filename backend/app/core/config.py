@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     # EXA_KEY of EXA_API_KEY, net als in exa_zoeken.py.
     exa_key: SecretStr | None = Field(default=None, validation_alias=AliasChoices("EXA_KEY", "EXA_API_KEY"))
 
+    # ORCID (open register van onderzoekers): staat aan als 'orcid' in ENABLED_SOURCES staat. Werkt zonder client
+    # (anoniem, max. 25.000 verzoeken per dag). Met een gratis "public API client" van orcid.org: 100.000 per dag.
+    orcid_client_id: str | None = None
+    orcid_client_secret: SecretStr | None = None
+
     # Cache van bronantwoorden in dagen (0 = uit). Er staan persoonsgegevens in, dus nooit langer dan de
     # bewaartermijn van kandidaten (28 dagen).
     cache_ttl_days: int = Field(default=7, ge=0, le=28)
