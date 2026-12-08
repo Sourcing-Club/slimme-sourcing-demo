@@ -279,7 +279,9 @@ De kandidaten van één zoekopdracht. Afgewezen kandidaten zitten er niet in: di
   - `matchGroup`: `"proposed"` (alle harde eisen gehaald), `"little_info"` (een harde eis is onbekend of maar deels
     gehaald) of `"fails_requirement"` (een harde eis is niet gehaald). Niemand valt weg: de recruiter kan elke groep
     openen. Advies: alleen `"proposed"` standaard open.
-  - `score` (0–100): het percentage gehaalde harde eisen (zonder harde eisen: van alle eisen).
+  - `score` (0–100): het percentage gehaalde harde eisen (zonder harde eisen: van alle eisen). **Veranderd
+    08-12-2026:** een eis die deels gehaald is (`"partial"`), telt half. Bijv. 1 gehaald en 1 deels van 2 = 75. De
+    groepen veranderen niet.
   - `explanation`: korte samenvatting, bijv. "2 van 3 harde eisen gehaald, 1 onbekend."
   - De lijst komt **gesorteerd**: per groep (in de volgorde hierboven), dan op score, dan op gehaalde pluspunten, dan
     in de volgorde waarin de bronnen de kandidaten vonden. Houd die volgorde aan.

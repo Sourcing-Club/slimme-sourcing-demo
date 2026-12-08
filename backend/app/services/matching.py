@@ -9,6 +9,7 @@ model. De matcher is Kev (app/ai/kev.py) als KEV_URL is ingesteld, anders `NullM
 matching staat dan uit (matchStatus 'off').
 """
 
+import math
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -83,11 +84,13 @@ def match_group(requirements: Sequence[RequirementMatch]) -> MatchGroup | None:
 
 
 def match_score(requirements: Sequence[RequirementMatch]) -> int | None:
-    """Percentage gehaalde harde eisen (0–100). Zonder harde eisen: het percentage van alle eisen."""
+    """Percentage gehaalde harde eisen (0–100); een eis die deels gehaald is, telt half. Zonder harde eisen: het
+    percentage van alle eisen. Afgerond naar boven bij precies een half (12,5 wordt 13)."""
     counted = [requirement for requirement in requirements if requirement.must_have] or list(requirements)
     if not counted:
         return None
-    return round(100 * sum(requirement.status == "met" for requirement in counted) / len(counted))
+    points = sum(_SCORE_POINTS.get(requirement.status, 0.0) for requirement in counted)
+    return math.floor(100 * points / len(counted) + 0.5)
 
 
 def requirement_explanation(requirement: RequirementMatch) -> str:
@@ -113,5 +116,8 @@ def candidate_explanation(requirements: Sequence[RequirementMatch]) -> str | Non
     ]
     return ", ".join(parts) + "."
 
+
+# Punten per status voor de score. Onbekend en niet gehaald tellen niet.
+_SCORE_POINTS: dict[str, float] = {"met": 1.0, "partial": 0.5}
 
 _STATUS_WORDS: dict[str, str] = {"met": "gehaald", "partial": "deels", "unknown": "onbekend", "not_met": "niet gehaald"}

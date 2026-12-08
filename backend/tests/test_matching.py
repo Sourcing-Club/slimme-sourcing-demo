@@ -108,7 +108,15 @@ def test_group_follows_the_hard_requirements(requirements: list[RequirementMatch
         ([], None),
         ([_hard("met"), _hard("unknown"), _hard("not_met"), _nice("met")], 33),
         ([_hard("met"), _nice("not_met")], 100),
-        ([_nice("met"), _nice("partial")], 50),
+        # Deels gehaald telt half.
+        ([_nice("met"), _nice("partial")], 75),
+        ([_hard("partial")], 50),
+        ([_hard("met"), _hard("partial"), _nice("partial")], 75),
+        # Deels gehaald scoort hoger dan niet gehaald of onbekend.
+        ([_hard("partial"), _hard("not_met")], 25),
+        ([_hard("unknown"), _hard("not_met")], 0),
+        # Precies een half rondt naar boven af (1 van 4 deels = 12,5).
+        ([_hard("partial"), _hard("not_met"), _hard("not_met"), _hard("not_met")], 13),
     ],
 )
 def test_score_is_the_share_of_hard_requirements_met(requirements: list[RequirementMatch], score: int | None) -> None:
