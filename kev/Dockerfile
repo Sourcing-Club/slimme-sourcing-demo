@@ -12,6 +12,9 @@ RUN apt-get update \
 
 RUN useradd --create-home kev
 USER kev
+# Map voor het model alvast als gebruiker kev maken. Anders maakt Docker hem voor het volume aan als root
+# en kan Kev het model niet downloaden (PermissionError).
+RUN mkdir -p /home/kev/.cache/huggingface
 WORKDIR /home/kev/app
 
 RUN git init --quiet . \
