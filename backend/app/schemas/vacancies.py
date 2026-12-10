@@ -1,7 +1,7 @@
 """Wat de backend uit een vacature haalt: het zoekprofiel (scherm 3).
 
-Over de vacature, niet over personen. Het taalmodel maakt het voorstel (app/ai/vacancy.py), de recruiter controleert
-en bewerkt het op scherm 3 en stuurt het daarna mee met POST /searches (`criteria`).
+Over de vacature, niet over personen. Het taalmodel maakt het profiel (app/ai/vacancy.py); POST /searches zoekt er
+meteen mee en bewaart het bij de zoekopdracht (`criteria`). Controle door de recruiter komt later.
 """
 
 from typing import Annotated, Any, Literal

@@ -1,8 +1,9 @@
 """Vacatures (scherm 3): een vacature analyseren tot een zoekprofiel met eisen en zoektermen.
 
 POST /vacancies/analyses start een analyse met het taalmodel en geeft meteen een id (202). De frontend vraagt de
-status op met GET /vacancies/analyses/{id} (AGENTS.md §5: lange taak = 202 en pollen). De recruiter controleert en
-bewerkt het voorstel en stuurt het mee met POST /searches (`criteria`).
+status op met GET /vacancies/analyses/{id} (AGENTS.md §5: lange taak = 202 en pollen). Dit is voor de latere stap
+waarin de recruiter het voorstel controleert; nu analyseert POST /searches de vacature zelf (zie searches.py).
+`read_vacancy` en de formuliervelden worden daar ook gebruikt.
 
 De vacature komt als tekst, als bestand (pdf of docx) of als link naar werkenvoornederland.nl. Zonder taalmodel kan
 er niets geanalyseerd worden: dan 503.

@@ -16,6 +16,8 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.ai.openwebui import AiError, OpenWebUIClient
+from app.ai.vacancy import analyze_vacancy
 from app.core.config import Settings
 from app.core.text import minutes_text
 from app.db import models
@@ -32,6 +34,9 @@ logger = logging.getLogger(__name__)
 INTERRUPTED = "Onderbroken: de backend is opnieuw gestart. Start de zoekopdracht opnieuw."
 UNEXPECTED = "Er ging iets mis bij deze zoekmethode."
 STALLED = "Onderbroken door een storing. Start de zoekopdracht opnieuw."
+# Titel op scherm 2 en 4 zolang het taalmodel de vacature nog analyseert.
+PENDING_TITLE = "Vacature wordt geanalyseerd"
+ANALYSIS_FAILED = "De vacature kon niet worden geanalyseerd."
 # Een zoekopdracht is na hooguit SOURCE_TIMEOUT_SECONDS (max. 10 minuten) klaar. Staat hij na een half uur nog op
 # 'running', dan is hij blijven hangen, bijv. omdat de database weg was toen hij klaar was.
 STALLED_AFTER = timedelta(minutes=30)
@@ -85,19 +90,25 @@ class SourcePlan:
 
 async def start_search(
     runtime: SearchRuntime,
+    ai: OpenWebUIClient,
     db: AsyncSession,
     user: models.User,
-    vacancy: VacancyProfile,
+    text: str,
     region: str,
-    plans: list[SourcePlan],
+    sources: list[Source],
 ) -> models.Search:
-    """Slaat de zoekopdracht op (status 'running', per bron ook) met het zoekprofiel, en start hem op de achtergrond."""
+    """Slaat de zoekopdracht op (status 'running', per bron ook) en start hem op de achtergrond: eerst maakt het
+    taalmodel het zoekprofiel uit de vacature, daarna zoeken de bronnen ermee.
+
+    Er zit (nog) geen controle door de recruiter tussen analyse en zoeken. Tot de analyse klaar is, heeft de
+    zoekopdracht een voorlopige titel en geen profiel (`criteria`).
+    """
     now = datetime.now(UTC)
     search = models.Search(
         id=uuid.uuid4(),
         user_id=user.id,
-        vacancy_title=vacancy.vacancy_title,
-        criteria=vacancy.model_dump(mode="json"),
+        vacancy_title=PENDING_TITLE,
+        criteria=None,
         region=region,
         status="running",
         candidate_count=0,
@@ -105,8 +116,8 @@ async def start_search(
         expires_at=now + timedelta(days=runtime.settings.retention_search_days),
     )
     db.add(search)
-    for position, plan in enumerate(plans):
-        db.add(models.SearchSource(search_id=search.id, source_id=plan.source.id, position=position, status="running"))
+    for position, source in enumerate(sources):
+        db.add(models.SearchSource(search_id=search.id, source_id=source.id, position=position, status="running"))
     await db.commit()
     logger.info(
         "Zoekopdracht gestart",
@@ -116,14 +127,67 @@ async def start_search(
                 "searchId": str(search.id),
                 "userId": str(user.id),
                 "region": region,
-                "methodIds": [plan.source.id for plan in plans],
+                "methodIds": [source.id for source in sources],
+            }
+        },
+    )
+    runtime.jobs.start(analyze_then_search(runtime, ai, search.id, text, region, sources))
+    return search
+
+
+async def analyze_then_search(
+    runtime: SearchRuntime,
+    ai: OpenWebUIClient,
+    search_id: uuid.UUID,
+    text: str,
+    region: str,
+    sources: list[Source],
+) -> None:
+    """Laat het taalmodel het zoekprofiel maken, slaat het op bij de zoekopdracht en zoekt er dan mee.
+
+    Lukt de analyse niet, dan staat de zoekopdracht op 'failed' met de reden bij elke bron (scherm 4) en in het
+    foutenlog (scherm 8).
+    """
+    try:
+        outcome = await analyze_vacancy(ai, text)
+    except AiError as exc:
+        await runtime.error_log.record("ai.failed", f"Taalmodel: {exc.message}")
+        await _mark_failed(runtime, search_id, f"{ANALYSIS_FAILED} {exc.message}")
+        return
+    except Exception as exc:
+        logger.exception("Analyse van de vacature mislukt", extra={"fields": {"event": "ai.unhandled_error"}})
+        await runtime.error_log.record(
+            "ai.failed", f"Analyse van de vacature mislukt door een onverwachte fout ({type(exc).__name__})."
+        )
+        await _mark_failed(runtime, search_id, ANALYSIS_FAILED)
+        return
+    vacancy = outcome.profile
+    try:
+        async with runtime.session_factory() as db:
+            search = await db.get(models.Search, search_id)
+            if search is None:  # intussen verwijderd
+                return
+            search.vacancy_title = vacancy.vacancy_title
+            search.criteria = vacancy.model_dump(mode="json")
+            await db.commit()
+    except Exception:
+        logger.exception("Zoekprofiel opslaan mislukt", extra={"fields": {"event": "search.unhandled_error"}})
+        await _mark_failed(runtime, search_id)
+        return
+    logger.info(
+        "Zoekprofiel klaar, bronnen zoeken",
+        extra={
+            "fields": {
+                "event": "search.profile_ready",
+                "searchId": str(search_id),
+                "model": outcome.model_version,
                 "searchTermCount": len(vacancy.search_terms),
                 "requirementCount": len(vacancy.requirements),
             }
         },
     )
-    runtime.jobs.start(execute_search(runtime, search.id, plans, vacancy))
-    return search
+    plans = [SourcePlan(source=source, options=source.options_for_vacancy(vacancy, region)) for source in sources]
+    await execute_search(runtime, search_id, plans, vacancy)
 
 
 async def execute_search(
@@ -337,13 +401,13 @@ async def _store_matches(
         await db.commit()
 
 
-async def _mark_failed(runtime: SearchRuntime, search_id: uuid.UUID) -> str:
+async def _mark_failed(runtime: SearchRuntime, search_id: uuid.UUID, message: str = UNEXPECTED) -> str:
     try:
         async with runtime.session_factory() as db:
             await db.execute(
                 update(models.SearchSource)
                 .where(models.SearchSource.search_id == search_id, models.SearchSource.status == "running")
-                .values(status="failed", message=UNEXPECTED, finished_at=datetime.now(UTC))
+                .values(status="failed", message=message[:500], finished_at=datetime.now(UTC))
             )
             await db.execute(
                 update(models.Search)

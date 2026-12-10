@@ -124,8 +124,10 @@ Alleen de zoekopdrachten van de ingelogde gebruiker; de backend filtert.
 
 - `202 Accepted` met `{ "id": "zoek-004" }`. De zoekopdracht loopt daarna op de achtergrond.
 - `400`/`422` bij foute invoer. De frontend controleert hetzelfde, maar de backend is leidend.
-- **Veranderd op 08-12-2026:** de vacaturevelden gaan nu naar `POST /vacancies/analyses`; `POST /searches` krijgt
-  alleen het gecontroleerde profiel in `criteria`. Zie "stap 3" onderaan.
+- `503` als het taalmodel uit staat: zonder taalmodel geen zoekprofiel.
+- **Veranderd op 10-12-2026:** `POST /searches` neemt de vacature weer aan (zoals hierboven). Het taalmodel maakt
+  het zoekprofiel op de achtergrond en daarna wordt er meteen gezocht, zonder controle door de recruiter. Het veld
+  `criteria` is weg. Zie "Automatisch zoeken" onderaan.
 
 ### 6. `GET /search-methods` (veranderd: `state` erbij)
 
@@ -626,3 +628,22 @@ taalmodel maakt van elke vacature de eisen en de zoektermen.
   - De huidige baan staat ook in `headline`, de plaats en het land in `location` en `country`.
 - **Voor Joran:** `email` en `details.Werkervaring` op scherm 5/6 tonen (platte tekst). Een ORCID-zoekopdracht kan
   honderden kandidaten geven; `GET /searches/{id}/candidates` heeft (nog) geen paginering.
+
+## Automatisch zoeken: analyse en zoeken in één stap (Issam, 10-12-2026)
+
+Besluit van het team: voorlopig geen controle door de recruiter tussen analyse en zoeken. Die stap komt later.
+Dit vervangt "stap 3" uit de vorige sectie.
+
+- `POST /searches` krijgt weer `vacancyText`, `vacancyUrl` of `vacancyFile` (precies één), naast `region` en
+  `methodIds`. Het veld `criteria` is weg. Dit is wat de frontend al stuurt: aan de frontend verandert niets.
+- In het verzoek: methoden, grens per uur, taalmodel aan (anders `503`) en de vacature lezen (een foute link of
+  een fout bestand geeft `422` met het veld in `invalidParams`). Daarna meteen `202` met het id.
+- Op de achtergrond: het taalmodel maakt het zoekprofiel, de zoekopdracht krijgt de titel en `criteria` van het
+  model, daarna zoeken de bronnen en beoordeelt de matching de kandidaten.
+- Tot de analyse klaar is: `vacancyTitle` is `"Vacature wordt geanalyseerd"`, `criteria` is `null` en elke bron
+  staat op `running`.
+- Mislukt de analyse, dan krijgen de zoekopdracht en elke bron `failed`, met een `message` die begint met "De
+  vacature kon niet worden geanalyseerd." Er komt ook een regel in het foutenlog (scherm 8).
+- `POST /vacancies/analyses` blijft bestaan voor de latere controlestap.
+- **Voor Levi en Joran:** `vacancyTitle` en `criteria` komen nu van het taalmodel. Ze hebben nog geen AI-label op
+  scherm 2 en 4.

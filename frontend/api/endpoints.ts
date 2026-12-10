@@ -40,7 +40,8 @@ export function getSearches(signal?: AbortSignal) {
   return apiFetch<SearchSummary[]>("/searches", { signal });
 }
 
-// Nieuwe zoekopdracht (#158). De backend leest voorlopig alleen `vacancyText`; een link of bestand geeft 422.
+// Nieuwe zoekopdracht (#158). De backend leest de vacature (tekst, link of bestand), laat het taalmodel het
+// zoekprofiel maken en zoekt daarna meteen (docs/backend-contract.md, "Automatisch zoeken").
 
 /** Welke zoekmethoden de backend nu heeft (bijv. ORCID, GitHub, een AI-zoekmethode), met hun status. Ook voor scherm 8. */
 export function getSearchMethods(signal?: AbortSignal) {

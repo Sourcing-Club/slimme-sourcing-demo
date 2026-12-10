@@ -1,8 +1,8 @@
 """Van vacature naar zoekprofiel met het lokale taalmodel (besluit 9; featurekaart #167).
 
 Eén service voor elke invoer (tekst, bestand of link): het taalmodel haalt de eisen en de zoektermen uit de tekst.
-Er zijn geen vaste regels meer als terugval: staat het taalmodel uit of mislukt het, dan is dat een fout. De recruiter
-controleert en bewerkt het voorstel op scherm 3 voordat ermee gezocht wordt.
+Er zijn geen vaste regels meer als terugval: staat het taalmodel uit of mislukt het, dan is dat een fout. Voorlopig
+wordt er meteen mee gezocht (POST /searches); de controle door de recruiter op scherm 3 komt later.
 
 De vacature staat tussen <vacancy>-tekens en het antwoord moet JSON zijn volgens een vast schema. In de log komen
 alleen het model, de duur en aantallen.
