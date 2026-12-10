@@ -91,7 +91,7 @@ export const testHealth: Health = {
   checks: [
     { id: "api", name: "Backend / API", state: "up" },
     { id: "database", name: "Database", state: "up" },
-    { id: "ai-model", name: "AI-model (Ollama)", state: "up" },
+    { id: "ai-model", name: "AI-model (Open WebUI)", state: "up" },
   ],
 };
 

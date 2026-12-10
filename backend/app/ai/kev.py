@@ -6,7 +6,7 @@ Het meest waarschijnlijke antwoord wordt de status, Kev's `confidence` de zekerh
 
 Kev draait als eigen dienst (docker compose --profile ai, zie backend/README.md); er gaat niets naar buiten. Hij ziet
 alleen wat in `CandidateForMatching` staat: geen naam, woonplaats of links. In de log komen nooit de vragen of de
-antwoorden. Waarom Kev naast Ollama: docs/referentie/modelkeuze-taalmodel.md.
+antwoorden. Waarom Kev naast het taalmodel in Open WebUI: docs/referentie/modelkeuze-taalmodel.md.
 """
 
 import asyncio
@@ -15,7 +15,7 @@ from typing import Any
 
 import httpx2
 
-from app.ai.ollama import AiError, AiErrorKind
+from app.ai.openwebui import AiError, AiErrorKind
 from app.core.config import Settings
 from app.core.text import minutes_text
 from app.schemas.candidates import RequirementStatus

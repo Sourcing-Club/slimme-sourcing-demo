@@ -1,5 +1,5 @@
 """POST en GET /api/v1/vacancies/analyses: tekst, bestand of link naar een zoekprofiel met eisen en zoektermen
-(scherm 3). Het taalmodel is een nep-Ollama; werkenvoornederland.nl een nep-pagina."""
+(scherm 3). Het taalmodel is een nep-Open WebUI; werkenvoornederland.nl een nep-pagina."""
 
 import asyncio
 import json
@@ -21,10 +21,11 @@ from app.main import create_app
 from app.schemas.vacancies import VacancyProfile
 from app.services.vacancy_analyses import UNEXPECTED, VacancyAnalyses
 from tests.helpers import (
-    OLLAMA_URL,
+    OPENWEBUI_API_KEY,
+    OPENWEBUI_URL,
     TEST_MODEL,
     FakeErrorLog,
-    FakeOllama,
+    FakeOpenWebUI,
     FakeTime,
     fake_user,
     make_docx,
@@ -39,7 +40,7 @@ PAGE_URL = "https://www.werkenvoornederland.nl/vacatures/directiesecretaris-NVWA
 PDF = "application/pdf"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
-# Wat de nep-Ollama als antwoord van het model geeft.
+# Wat de nep-Open WebUI als antwoord van het model geeft.
 MODEL_ANSWER = {
     "vacancyTitle": "Inspecteur natuur (36 uur)",
     "searchTerms": ["Inspecteur natuur", "Toezichthouder natuur", "Nature inspector"],
@@ -52,10 +53,10 @@ MODEL_ANSWER = {
 
 
 class FakeNetwork:
-    """Nep-Ollama plus een nep-werkenvoornederland.nl."""
+    """Nep-Open WebUI plus een nep-werkenvoornederland.nl."""
 
-    def __init__(self, ollama: FakeOllama, page_status: int = 200) -> None:
-        self.ollama = ollama
+    def __init__(self, server: FakeOpenWebUI, page_status: int = 200) -> None:
+        self.server = server
         self.page_status = page_status
         self.page_requests: list[httpx2.Request] = []
 
@@ -63,7 +64,7 @@ class FakeNetwork:
         if request.url.host == "www.werkenvoornederland.nl":
             self.page_requests.append(request)
             return httpx2.Response(self.page_status, text=PAGE if self.page_status == 200 else "")
-        return await self.ollama(request)
+        return await self.server(request)
 
 
 def _wait(client: TestClient) -> None:
@@ -72,9 +73,15 @@ def _wait(client: TestClient) -> None:
 
 
 @contextmanager
-def _ai_client(make_settings, network: FakeNetwork | FakeOllama, **overrides) -> Iterator[TestClient]:
+def _ai_client(make_settings, network: FakeNetwork | FakeOpenWebUI, **overrides) -> Iterator[TestClient]:
     """Ingelogd als recruiter, met het taalmodel aan. Elk verzoek naar buiten gaat naar het nep-netwerk."""
-    values = {"ai_enabled": True, "ollama_url": OLLAMA_URL, "ollama_model": TEST_MODEL, **overrides}
+    values = {
+        "ai_enabled": True,
+        "openwebui_url": OPENWEBUI_URL,
+        "openwebui_api_key": OPENWEBUI_API_KEY,
+        "openwebui_model": TEST_MODEL,
+        **overrides,
+    }
     app = create_app(make_settings(**values), transport=httpx2.MockTransport(network))
     app.dependency_overrides[current_user] = lambda: fake_user("recruiter")
     with TestClient(app) as client:
@@ -108,26 +115,26 @@ def test_without_ai_there_is_no_analysis(recruiter_client: TestClient) -> None:
 
 
 def test_model_that_is_on_but_not_configured_gives_503(make_settings) -> None:
-    ollama = FakeOllama(MODEL_ANSWER)
-    with _ai_client(make_settings, ollama, ollama_model=None) as client:
+    server = FakeOpenWebUI(MODEL_ANSWER)
+    with _ai_client(make_settings, server, openwebui_model=None) as client:
         response = client.post(ANALYSES, data={"vacancyText": VACANCY})
 
     assert response.status_code == 503
-    assert ollama.requests == []
+    assert server.requests == []
 
 
 # ---------- met taalmodel ----------
 
 
 def test_analysis_runs_in_the_background_and_gives_requirements_and_search_terms(make_settings) -> None:
-    ollama = FakeOllama(MODEL_ANSWER)
-    ollama.release = asyncio.Event()
-    with _ai_client(make_settings, ollama) as client:
+    server = FakeOpenWebUI(MODEL_ANSWER)
+    server.release = asyncio.Event()
+    with _ai_client(make_settings, server) as client:
         started = client.post(ANALYSES, data={"vacancyText": VACANCY})
         analysis_id = started.json()["id"]
         running = client.get(f"{ANALYSES}/{analysis_id}")
 
-        client.portal.call(ollama.release.set)
+        client.portal.call(server.release.set)
         _wait(client)
         done = client.get(f"{ANALYSES}/{analysis_id}")
 
@@ -149,7 +156,7 @@ def test_analysis_runs_in_the_background_and_gives_requirements_and_search_terms
         "message": None,
     }
     # De hele vacature ging naar het model.
-    [body] = ollama.chat_bodies()
+    [body] = server.chat_bodies()
     assert "Je hebt een hbo-opleiding Bos- en natuurbeheer." in body["messages"][1]["content"]
 
 
@@ -161,23 +168,23 @@ def test_analysis_runs_in_the_background_and_gives_requirements_and_search_terms
     ],
 )
 def test_file_goes_to_the_model_too(make_settings, filename: str, content: bytes, content_type: str) -> None:
-    ollama = FakeOllama(MODEL_ANSWER)
-    with _ai_client(make_settings, ollama) as client:
+    server = FakeOpenWebUI(MODEL_ANSWER)
+    with _ai_client(make_settings, server) as client:
         analysis = _analyze(client, files={"vacancyFile": (filename, content, content_type)})
 
     assert (analysis["status"], analysis["profile"]) == ("done", MODEL_ANSWER)
-    [body] = ollama.chat_bodies()
+    [body] = server.chat_bodies()
     assert "Bos- en natuurbeheer" in body["messages"][1]["content"]
 
 
 def test_link_to_werken_voor_nederland_is_fetched_and_goes_to_the_model(make_settings) -> None:
-    network = FakeNetwork(FakeOllama(MODEL_ANSWER))
+    network = FakeNetwork(FakeOpenWebUI(MODEL_ANSWER))
     with _ai_client(make_settings, network) as client:
         analysis = _analyze(client, data={"vacancyUrl": PAGE_URL})
 
     assert analysis["status"] == "done"
     assert [str(request.url) for request in network.page_requests] == [PAGE_URL]
-    [body] = network.ollama.chat_bodies()
+    [body] = network.server.chat_bodies()
     user = body["messages"][1]["content"]
     assert "Dit vragen wij\nWO werk- en denkniveau." in user
     assert "Colofon" not in user and "Cookies op" not in user
@@ -193,14 +200,14 @@ def test_link_to_werken_voor_nederland_is_fetched_and_goes_to_the_model(make_set
     ],
 )
 def test_wrong_link_gets_a_dutch_message(make_settings, url: str, page_status: int, status: int, reason: str) -> None:
-    network = FakeNetwork(FakeOllama(MODEL_ANSWER), page_status=page_status)
+    network = FakeNetwork(FakeOpenWebUI(MODEL_ANSWER), page_status=page_status)
     with _ai_client(make_settings, network) as client:
         response = client.post(ANALYSES, data={"vacancyUrl": url})
 
     assert response.status_code == status
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.json()["invalidParams"] == [{"name": "vacancyUrl", "reason": reason}]
-    assert network.ollama.chat_bodies() == []
+    assert network.server.chat_bodies() == []
 
 
 @pytest.mark.parametrize(
@@ -216,7 +223,7 @@ def test_wrong_link_gets_a_dutch_message(make_settings, url: str, page_status: i
 def test_wrong_input_gets_a_dutch_message(
     make_settings, data: dict, files: dict | None, status: int, detail: str | None
 ) -> None:
-    with _ai_client(make_settings, FakeOllama(MODEL_ANSWER)) as client:
+    with _ai_client(make_settings, FakeOpenWebUI(MODEL_ANSWER)) as client:
         response = client.post(ANALYSES, data=data, files=files)
 
     assert response.status_code == status
@@ -227,7 +234,7 @@ def test_wrong_input_gets_a_dutch_message(
 
 
 def test_wrong_file_type_names_the_field(make_settings) -> None:
-    with _ai_client(make_settings, FakeOllama(MODEL_ANSWER)) as client:
+    with _ai_client(make_settings, FakeOpenWebUI(MODEL_ANSWER)) as client:
         response = client.post(ANALYSES, files={"vacancyFile": ("vacature.doc", b"\xd0\xcf\x11\xe0" + b"0" * 64)})
 
     assert response.json()["title"] == "Dit soort bestand kan de server niet lezen"
@@ -236,7 +243,7 @@ def test_wrong_file_type_names_the_field(make_settings) -> None:
 
 def test_failing_model_gives_a_failed_analysis_and_tells_the_admin(make_settings) -> None:
     error_log = FakeErrorLog()
-    with _ai_client(make_settings, FakeOllama(status=500)) as client:
+    with _ai_client(make_settings, FakeOpenWebUI(status=500)) as client:
         client.app.state.error_log = error_log
         analysis = _analyze(client, data={"vacancyText": VACANCY})
 
@@ -249,14 +256,14 @@ def test_failing_model_gives_a_failed_analysis_and_tells_the_admin(make_settings
 
 
 def test_answer_without_requirements_gives_a_failed_analysis(make_settings) -> None:
-    with _ai_client(make_settings, FakeOllama({**MODEL_ANSWER, "requirements": []})) as client:
+    with _ai_client(make_settings, FakeOpenWebUI({**MODEL_ANSWER, "requirements": []})) as client:
         analysis = _analyze(client, data={"vacancyText": VACANCY})
 
     assert (analysis["status"], analysis["message"]) == ("failed", "Het taalmodel vond geen eisen in de vacature.")
 
 
 def test_someone_else_cannot_read_the_analysis(make_settings) -> None:
-    with _ai_client(make_settings, FakeOllama(MODEL_ANSWER)) as client:
+    with _ai_client(make_settings, FakeOpenWebUI(MODEL_ANSWER)) as client:
         analysis_id = client.post(ANALYSES, data={"vacancyText": VACANCY}).json()["id"]
         _wait(client)
         client.app.dependency_overrides[current_user] = lambda: fake_user("admin")
@@ -266,18 +273,18 @@ def test_someone_else_cannot_read_the_analysis(make_settings) -> None:
 
 
 def test_unknown_analysis_is_not_found(make_settings) -> None:
-    with _ai_client(make_settings, FakeOllama(MODEL_ANSWER)) as client:
+    with _ai_client(make_settings, FakeOpenWebUI(MODEL_ANSWER)) as client:
         response = client.get(f"{ANALYSES}/{uuid.uuid4()}")
 
     assert (response.status_code, response.json()["detail"]) == (404, GONE)
 
 
 def test_at_most_two_analyses_with_the_model_at_the_same_time(make_settings) -> None:
-    ollama = FakeOllama(MODEL_ANSWER)
-    ollama.release = asyncio.Event()
-    with _ai_client(make_settings, ollama) as client:
+    server = FakeOpenWebUI(MODEL_ANSWER)
+    server.release = asyncio.Event()
+    with _ai_client(make_settings, server) as client:
         answers = [client.post(ANALYSES, data={"vacancyText": VACANCY}) for _ in range(3)]
-        client.portal.call(ollama.release.set)
+        client.portal.call(server.release.set)
         _wait(client)
 
     assert [answer.status_code for answer in answers] == [202, 202, 429]
@@ -287,7 +294,7 @@ def test_at_most_two_analyses_with_the_model_at_the_same_time(make_settings) -> 
 
 def test_vacancy_text_is_not_logged(make_settings, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO)
-    with _ai_client(make_settings, FakeOllama(MODEL_ANSWER)) as client:
+    with _ai_client(make_settings, FakeOpenWebUI(MODEL_ANSWER)) as client:
         _analyze(client, files={"vacancyFile": ("vacature.docx", make_docx(VACANCY.splitlines()), DOCX)})
 
     lines = [JsonFormatter().format(record) for record in caplog.records]

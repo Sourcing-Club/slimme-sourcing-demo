@@ -15,7 +15,7 @@ from fastapi import FastAPI
 
 from app import __version__
 from app.ai.kev import KevMatcher
-from app.ai.ollama import OllamaClient
+from app.ai.openwebui import OpenWebUIClient
 from app.api import health, v1
 from app.core.body_limit import BodySizeLimitMiddleware
 from app.core.config import Settings, get_settings
@@ -62,7 +62,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             matcher=build_matcher(state.settings, http, state.rate_limiters),
         )
         # Het lokale taalmodel (staat uit tot AI_ENABLED=true) en de analyses van vacatures die nog lopen.
-        state.ai = OllamaClient(state.settings, http, state.rate_limiters.get("ollama"))
+        state.ai = OpenWebUIClient(state.settings, http, state.rate_limiters.get("openwebui"))
         state.vacancy_analyses = VacancyAnalyses()
         try:
             await recover_interrupted(state.session_factory)
@@ -99,9 +99,9 @@ def create_app(
             extra={"fields": {"event": "config.unknown_source", "source": source_id}},
         )
 
-    if settings.ai_enabled and not (settings.ollama_url and settings.ollama_model):
+    if settings.ai_enabled and not (settings.openwebui_url and settings.openwebui_model and settings.openwebui_api_key):
         logger.warning(
-            "Het taalmodel staat aan, maar OLLAMA_URL of OLLAMA_MODEL ontbreekt",
+            "Het taalmodel staat aan, maar OPENWEBUI_URL, OPENWEBUI_API_KEY of OPENWEBUI_MODEL ontbreekt",
             extra={"fields": {"event": "config.ai_not_configured"}},
         )
 

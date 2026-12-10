@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx2
 
-from app.ai.ollama import OllamaClient
+from app.ai.openwebui import OpenWebUIClient
 from app.core.config import Settings
 from app.db import models
 from app.services.rate_limit import RateLimiters
@@ -175,7 +175,8 @@ def make_docx(paragraphs: list[str], table: list[list[str]] | None = None) -> by
 
 # ---------- taalmodel ----------
 
-OLLAMA_URL = "http://ollama.test:11434"
+OPENWEBUI_URL = "https://openwebui.test"
+OPENWEBUI_API_KEY = "nep-sleutel-123"
 TEST_MODEL = "nep-model:1b"
 
 
@@ -184,15 +185,17 @@ def ai_settings(**overrides: Any) -> Settings:
     values: dict[str, Any] = {
         "database_url": None,
         "ai_enabled": True,
-        "ollama_url": OLLAMA_URL,
-        "ollama_model": TEST_MODEL,
+        "openwebui_url": OPENWEBUI_URL,
+        "openwebui_api_key": OPENWEBUI_API_KEY,
+        "openwebui_model": TEST_MODEL,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)
 
 
-class FakeOllama:
-    """Nep-Ollama. /api/chat geeft `answer` terug als antwoord van het model; /api/tags de lijst met modellen.
+class FakeOpenWebUI:
+    """Nep-Open WebUI. /api/chat/completions geeft `answer` terug als antwoord van het model; /api/models de lijst
+    met modellen. Zonder de juiste sleutel komt er 401 terug.
 
     Er gaat niets naar een echt model. `requests` bewaart wat de backend stuurde, zodat een test kan nakijken dat
     er geen contactgegevens in staan.
@@ -203,7 +206,7 @@ class FakeOllama:
         self.status = status
         self.error = error
         self.models = [TEST_MODEL]
-        self.done_reason = "stop"
+        self.finish_reason = "stop"
         self.requests: list[httpx2.Request] = []
         # Als dit gezet is, wacht elk antwoord van het model tot de test het vrijgeeft (zo zie je 'running').
         self.release: asyncio.Event | None = None
@@ -212,39 +215,44 @@ class FakeOllama:
         self.requests.append(request)
         if self.error is not None:
             raise self.error
-        if request.url.path == "/api/tags":
-            return httpx2.Response(200, json={"models": [{"name": name, "model": name} for name in self.models]})
+        if request.headers.get("Authorization") != f"Bearer {OPENWEBUI_API_KEY}":
+            return httpx2.Response(401, json={"detail": "Not authenticated"})
+        if request.url.path == "/api/models":
+            return httpx2.Response(200, json={"data": [{"id": name, "name": name} for name in self.models]})
         if self.release is not None:
             await self.release.wait()
         if self.status != 200:
-            return httpx2.Response(self.status, json={"error": "nep-fout"})
+            return httpx2.Response(self.status, json={"detail": "nep-fout"})
         content = self.answer if isinstance(self.answer, str) else json.dumps(self.answer)
         return httpx2.Response(
             200,
             json={
                 "model": TEST_MODEL,
-                "message": {"role": "assistant", "content": content},
-                "done": True,
-                "done_reason": self.done_reason,
-                "prompt_eval_count": 321,
-                "eval_count": 123,
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": content},
+                        "finish_reason": self.finish_reason,
+                    }
+                ],
+                "usage": {"prompt_tokens": 321, "completion_tokens": 123},
             },
         )
 
     def chat_bodies(self) -> list[dict[str, Any]]:
         """Wat de backend naar het model stuurde, per aanroep."""
-        return [json.loads(request.content) for request in self.requests if request.url.path == "/api/chat"]
+        return [json.loads(request.content) for request in self.requests if request.url.path == "/api/chat/completions"]
 
 
 @asynccontextmanager
-async def ollama_client(
+async def openwebui_client(
     handler: Callable[..., Any], settings: Settings | None = None, time: FakeTime | None = None
-) -> AsyncIterator[OllamaClient]:
-    """Een client die met de nep-Ollama praat. Met `time` kost wachten geen echte tijd."""
+) -> AsyncIterator[OpenWebUIClient]:
+    """Een client die met de nep-Open WebUI praat. Met `time` kost wachten geen echte tijd."""
     time = time or FakeTime()
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(handler)) as http:
         limiters = RateLimiters(clock=time.clock, sleep=time.sleep)
-        yield OllamaClient(settings or ai_settings(), http, limiters.get("ollama"), clock=time.clock)
+        yield OpenWebUIClient(settings or ai_settings(), http, limiters.get("openwebui"), clock=time.clock)
 
 
 class FakeErrorLog:

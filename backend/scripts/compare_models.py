@@ -1,9 +1,11 @@
 """Kandidaat-modellen voor de vacature-analyse vergelijken op verzonnen vacatures (#167, modelkeuze).
 
-Gebruik, vanuit backend/, met Ollama op poort 11434 en de modellen gedownload:
+Gebruik, vanuit backend/, met OPENWEBUI_URL en OPENWEBUI_API_KEY in .env (de sleutel nooit op de opdrachtregel):
 
     python -m scripts.compare_models --models ministral-3:3b gemma3:4b qwen3.5:4b
     python -m scripts.compare_models --models ministral-3:3b --out /tmp/meting.md
+
+De namen van de modellen zijn de ids uit Open WebUI (GET /api/models).
 
 Het script gebruikt dezelfde code als de backend (app/ai/vacancy.py): dezelfde prompt en dezelfde verwerking van het
 antwoord. Per model en per vacature meet het of het antwoord bruikbaar is, of de beste zoekterm, het niveau en de
@@ -21,8 +23,9 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+from pydantic import SecretStr
 
-from app.ai.ollama import AiError, OllamaClient
+from app.ai.openwebui import AiError, OpenWebUIClient
 from app.ai.vacancy import PROMPT_VERSION, ask_model, to_profile
 from app.core.config import Settings
 from app.schemas.vacancies import VacancyProfile
@@ -83,6 +86,7 @@ def score(row: Row, profile: VacancyProfile, expected: dict[str, Any]) -> Row:
 async def model_rows(
     model: str,
     url: str,
+    api_key: SecretStr | None,
     max_seconds: int,
     vacancies: dict[str, str],
     expected: dict[str, Any],
@@ -91,19 +95,20 @@ async def model_rows(
 ) -> tuple[list[Row], float]:
     """Alle vacatures langs één model. Geeft ook de tijd van de eerste aanroep (het model laden) terug.
 
-    `transport` is alleen voor tests (een nep-Ollama).
+    `transport` is alleen voor tests (een nep-Open WebUI).
     """
     settings = Settings(
         _env_file=None,
         database_url=None,
         ai_enabled=True,
-        ollama_url=url,
-        ollama_model=model,
+        openwebui_url=url,
+        openwebui_api_key=api_key,
+        openwebui_model=model,
         ai_timeout_seconds=max_seconds,
     )
     rows: list[Row] = []
     async with build_http_client(transport=transport) as http:
-        ai = OllamaClient(settings, http, RateLimiters().get("ollama"))
+        ai = OpenWebUIClient(settings, http, RateLimiters().get("openwebui"))
         started = time.perf_counter()
         try:
             await ai.chat_json(
@@ -113,7 +118,7 @@ async def model_rows(
                 max_tokens=20,
             )
         except AiError as exc:
-            # Het model is er niet of Ollama draait niet: dan heeft de rest ook geen zin.
+            # Het model is er niet of Open WebUI is niet bereikbaar: dan heeft de rest ook geen zin.
             return [Row(model=model, fixture=name, valid=False, error=exc.message) for name in vacancies], 0.0
         load_seconds = time.perf_counter() - started
 
@@ -185,13 +190,13 @@ def load_vacancies() -> tuple[dict[str, str], dict[str, Any]]:
     return {name: (FIXTURES / name).read_text(encoding="utf-8") for name in expected}, expected
 
 
-async def compare(models: list[str], url: str, max_seconds: int) -> str:
+async def compare(models: list[str], url: str, api_key: SecretStr | None, max_seconds: int) -> str:
     vacancies, expected = load_vacancies()
     rows: list[Row] = []
     load_seconds: dict[str, float] = {}
     for model in models:
         print(f"{model}: laden…", flush=True)
-        model_result, load_seconds[model] = await model_rows(model, url, max_seconds, vacancies, expected)
+        model_result, load_seconds[model] = await model_rows(model, url, api_key, max_seconds, vacancies, expected)
         rows += model_result
     return to_markdown(rows, load_seconds)
 
@@ -199,12 +204,17 @@ async def compare(models: list[str], url: str, max_seconds: int) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Vergelijk taalmodellen voor de vacature-analyse.")
     parser.add_argument("--models", nargs="+", required=True, help="bijv. ministral-3:3b gemma3:4b qwen3.5:4b")
-    parser.add_argument("--url", default="http://127.0.0.1:11434", help="adres van Ollama")
+    parser.add_argument("--url", help="adres van Open WebUI (standaard OPENWEBUI_URL uit .env)")
     parser.add_argument("--timeout", type=int, default=300, help="seconden per vacature")
     parser.add_argument("--out", help="schrijf de tabel ook naar dit bestand")
     args = parser.parse_args()
 
-    table = asyncio.run(compare(args.models, args.url, args.timeout))
+    # De sleutel komt alleen uit .env of de omgeving, zodat hij niet in de geschiedenis van de shell belandt.
+    settings = Settings()
+    url = args.url or settings.openwebui_url
+    if not url:
+        parser.error("geen adres: zet OPENWEBUI_URL in .env of geef --url mee")
+    table = asyncio.run(compare(args.models, url, settings.openwebui_api_key, args.timeout))
     print("\n" + table)
     if args.out:
         Path(args.out).write_text(table, encoding="utf-8")

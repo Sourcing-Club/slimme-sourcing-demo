@@ -77,7 +77,7 @@ export type CreatedSearch = {
 /** Werkt een onderdeel, of is er een storing? */
 export type HealthState = "up" | "down";
 
-/** Eén onderdeel uit GET /health: de API, de database of het AI-model (Ollama). Zoekmethoden staan in GET /search-methods. */
+/** Eén onderdeel uit GET /health: de API, de database of het AI-model (Open WebUI). Zoekmethoden staan in GET /search-methods. */
 export type HealthCheck = {
   id: string;
   /** Naam voor de beheerder, van de backend. Zo kan er een bron bij komen zonder de frontend aan te passen. */

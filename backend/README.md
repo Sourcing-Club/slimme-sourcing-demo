@@ -82,7 +82,7 @@ TEST_DATABASE_URL=postgresql+psycopg://sourcing:<wachtwoord>@localhost:5432/sour
 | `app/db/` | Databaseverbinding, modellen en Alembic-migraties |
 | `app/schemas/` | Wat de API in- en uitgaat (Pydantic, JSON in camelCase) |
 | `app/sources/` | De bronnen: één bestand per bron, met dezelfde interface (`base.py`) |
-| `app/ai/` | Het lokale taalmodel: client voor Ollama (`ollama.py`), de matcher met Kev (`kev.py`), de vacature-analyse met bewaking (`vacancy.py`) en de prompts met versie (`prompts/`) |
+| `app/ai/` | Het taalmodel: client voor Open WebUI (`openwebui.py`), de matcher met Kev (`kev.py`), de vacature-analyse met bewaking (`vacancy.py`) en de prompts met versie (`prompts/`) |
 | `app/services/` | Gedeelde limiet per dienst, HTTP-client, cache, vacature lezen en analyseren, zoekopdrachten uitvoeren, samenvoegen, export, foutenlog, status per bron en opruimen |
 | `tests/` | pytest, alleen met verzonnen gegevens; voorbeeldantwoorden van diensten in `tests/fixtures/`, verzonnen vacatures in `tests/fixtures/vacatures/` |
 | `scripts/` | Hulpjes voor ontwikkelaars, niet in het Docker-image. `compare_models.py` vergelijkt taalmodellen |
@@ -164,23 +164,27 @@ Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van Joran voor 
 
 ## Taalmodel: vacature analyseren (#167)
 
-Een lokaal taalmodel via Ollama maakt van elke vacature (tekst, bestand of link) de eisen en de zoektermen. Er is
-geen terugval op vaste regels: zonder taalmodel geeft de analyse `503`. Het model draait op de eigen computer; er gaat
-niets naar een externe AI-dienst (AGENTS.md §3). Het staat standaard uit.
+Een taalmodel in onze eigen Open WebUI maakt van elke vacature (tekst, bestand of link) de eisen en de zoektermen.
+Er is geen terugval op vaste regels: zonder taalmodel geeft de analyse `503`. Open WebUI draait op een eigen server in
+de EU; er gaat niets naar een externe AI-dienst (AGENTS.md §3). Het staat standaard uit.
 
-```bash
-docker compose --profile ai up -d                          # start ook Ollama
-docker compose exec ollama ollama pull ministral-3:3b       # één keer het model downloaden (± 3 GB)
-```
+De backend gebruikt de OpenAI-compatibele API van Open WebUI: `POST /api/chat/completions` (met een JSON-schema in
+`response_format`) en `GET /api/models` voor de status. Een API-sleutel maak je in Open WebUI onder Instellingen →
+Account → API-sleutels (de beheerder moet API-sleutels aanzetten).
 
-Zet daarna in `.env`: `AI_ENABLED=true` en `OLLAMA_MODEL=ministral-3:3b` (het voorbeeld; de keuze staat in
-`docs/referentie/modelkeuze-taalmodel.md`), en herstart de backend.
+Zet in `.env`: `AI_ENABLED=true`, `OPENWEBUI_URL`, `OPENWEBUI_API_KEY` en `OPENWEBUI_MODEL` (het id van het model in
+Open WebUI; de keuze staat in `docs/referentie/modelkeuze-taalmodel.md`), en herstart de backend.
+
+Let op: Open WebUI bepaalt zelf de contextlengte van het model (bij een Ollama-model achter Open WebUI standaard klein).
+Zet bij het model in Open WebUI (Geavanceerde parameters) `num_ctx` op minstens 16384, anders past een hele
+vacaturepagina er niet in.
 
 | Instelling | Standaard | Wat |
 |---|---|---|
 | `AI_ENABLED` | `false` | Het taalmodel gebruiken |
-| `OLLAMA_URL` | – | Adres van Ollama (Docker Compose: `http://ollama:11434`) |
-| `OLLAMA_MODEL` | – | Het model, bijv. `ministral-3:3b` |
+| `OPENWEBUI_URL` | – | Adres van Open WebUI, zonder `/api` |
+| `OPENWEBUI_API_KEY` | – | API-sleutel uit Open WebUI. Alleen in `.env`, nooit in code of log |
+| `OPENWEBUI_MODEL` | – | Het model zoals Open WebUI het noemt (id uit `GET /api/models`), bijv. `ministral-3:3b` |
 | `AI_TIMEOUT_SECONDS` | `180` | Zo lang mag het model over één vacature doen (zonder videokaart ruim een minuut) |
 
 - **Lange taak:** een analyse geeft `202` en loopt op de achtergrond (`services/vacancy_analyses.py`). Alleen in het
@@ -197,8 +201,8 @@ Zet daarna in `.env`: `AI_ENABLED=true` en `OLLAMA_MODEL=ministral-3:3b` (het vo
 - **Prompt met versie:** `app/ai/prompts/vacancy_profile_v2.md`. Een nieuwe prompt = een nieuw bestand. Model en
   promptversie staan in de log en in het antwoord (`modelVersion`).
 - **Log:** model, duur, aantallen tokens en eisen. Nooit tekst uit de vacature of uit het antwoord van het model.
-- **Status:** met het taalmodel aan heeft `GET /api/v1/health` de check `ai-model` (draait Ollama en is het model
-  gedownload; kost geen rekentijd, 30 seconden onthouden).
+- **Status:** met het taalmodel aan heeft `GET /api/v1/health` de check `ai-model` (werkt de sleutel en staat het model
+  in Open WebUI; kost geen rekentijd, 30 seconden onthouden).
 - **Modellen vergelijken:** `python -m scripts.compare_models --models <model> <model>` meet op zes verzonnen vacatures
   (`tests/fixtures/vacatures/`) of de beste zoekterm, het niveau en de eisen kloppen, en hoe lang het duurt.
 

@@ -12,7 +12,7 @@
 Zien of de app draait, hoe snel hij is, en of de kwaliteit van het model niet achteruitgaat (modeldrift).
 
 ## Acceptatiecriteria
-- [ ] `/health` met status van app, database, Ollama en bronnen
+- [ ] `/health` met status van app, database, het taalmodel (Open WebUI) en bronnen
 - [ ] Prometheus-metrics: verzoeken, fouten, duur zoekopdracht, duur AI-aanroep
 - [ ] Grafana-dashboard in de repo (als bestand), start mee met Docker Compose
 - [ ] Matchscore op de testset als metric → zichtbaar in Grafana (modeldrift)

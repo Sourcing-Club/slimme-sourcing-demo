@@ -64,7 +64,7 @@ Scherm 4 t/m 6 hebben een kruimelpad (Mijn zoekopdrachten › vacature › …).
 | Backend | Python + FastAPI | AOE §4.1 |
 | Database | PostgreSQL (+ blob storage waar nodig) | AOE §4.1, §5.3 |
 | Inloggen | Eigen login, geen Entra ID. Gehashte wachtwoorden, HTTPOnly-cookie, max. 8 uur | AOE §4.3, §5.1, H7 (v1.6) |
-| AI-model | Lokaal open-weight model via Ollama. Exact model kiezen we in de eerste bouwweek | AOE §4.3 (v1.7) |
+| AI-model | Open-weight model via onze eigen Open WebUI (eigen server in de EU). Exact model kiezen we in de eerste bouwweek | AOE §4.3 (v1.7) |
 | Bronnen | ORCID (open API) en LinkedIn – LinkedIn alleen binnen de voorwaarden, na toets privacy officer (#165) | AOE §4.3 (v1.7) |
 | Hosting | Lokaal met Docker Compose | AOE §4.3 (v1.7) |
 | Monitoring | `/health`, Prometheus + Grafana, gestructureerde logging zonder persoonsgegevens. Grafana toont ook de matchscore (modeldrift) | AOE §4.3 (v1.7) |
@@ -133,7 +133,7 @@ Scherm 4 t/m 6 hebben een kruimelpad (Mijn zoekopdrachten › vacature › …).
 - [ ] **Beheer haalt Lighthouse-performance ≥ 90 nog niet** (mobiel ± 0,81): de blokken laden los en duwen elkaar weg (CLS ± 0,29, gemeten met vier blokken; sinds 26-11-2026 zijn het er drie, opnieuw meten). Oplossen door de blokken samen te tonen als alles geladen is; tot dan staat de performance-check van beheer uit in `tests/integration/lighthouse.spec.ts` (#172).
 - [ ] **CI-platform:** AOE noemt Azure DevOps + Azure Pipelines, maar de repo staat op GitHub. Kiezen en in AOE §4.3 zetten (#155).
 - [ ] **Welke AI-codeerassistent mag** binnen de NVWA (en met welke instellingen)? Navragen bij Theo/Rashid. Hoort ook in de reflectie (#180).
-- [ ] **Exact taalmodel** voor Ollama kiezen in de eerste bouwweek (#167).
+- [ ] **Exact taalmodel** in Open WebUI kiezen in de eerste bouwweek (#167).
 - [ ] **Word-export vervallen** (26-11-2026). Nog doen: AOE H7 en Bijlage A bijwerken, issue #163 bijwerken, en in de backend `GET /searches/{id}/export`, `/export.csv`, `GET /admin/exports` en de tabel `export_log` opruimen (Issam).
 - [ ] **Scoring in de zoekbackend** (voorstel Issam, 06-11-2026): de backend zoekt en verzamelt, maar geeft geen geschiktheidsscore. De AI-velden van een kandidaat (`score`, `explanation`, `summary`, `requirements`, `mailDraft`) blijven leeg. Afstemmen met Joran (scherm 5) en AOE §4.1. Zie [plan zoekbackend](../plannen/issam-zoekbackend.md).
 - [ ] **Extra bronnen** naast ORCID en LinkedIn: Exa, Serper en Brave (Amerikaanse diensten; Exa is een AI-zoekmachine) en GitHub. Elke bron is apart aan of uit te zetten; Exa, Serper en Brave staan standaard uit tot de privacy officer akkoord geeft (#165).

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from app.ai.ollama import AiError, AiErrorKind, ChatResult, OllamaClient
+from app.ai.openwebui import AiError, AiErrorKind, ChatResult, OpenWebUIClient
 from app.schemas.base import ApiModel
 from app.schemas.vacancies import (
     MAX_REQUIREMENTS,
@@ -109,7 +109,7 @@ def to_profile(proposal: AiVacancyProfile) -> VacancyProfile:
     )
 
 
-async def ask_model(ai: OllamaClient, text: str) -> tuple[ChatResult, AiVacancyProfile]:
+async def ask_model(ai: OpenWebUIClient, text: str) -> tuple[ChatResult, AiVacancyProfile]:
     """Eén vraag aan het model. Gooit AiError als het niet lukt of als het antwoord niet de afgesproken vorm heeft."""
     try:
         # Ook het wachten op een eerdere analyse telt mee (het model doet er één tegelijk).
@@ -132,7 +132,7 @@ async def ask_model(ai: OllamaClient, text: str) -> tuple[ChatResult, AiVacancyP
         ) from None
 
 
-async def analyze_vacancy(ai: OllamaClient, text: str) -> AiOutcome:
+async def analyze_vacancy(ai: OpenWebUIClient, text: str) -> AiOutcome:
     """Het zoekprofiel van een vacature: zoektermen (de beste eerst) en eisen. Gooit AiError als het niet lukt."""
     try:
         result, proposal = await ask_model(ai, text)

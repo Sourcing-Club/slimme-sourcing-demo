@@ -17,7 +17,7 @@ from uuid import UUID
 
 from fastapi import File, Form, Request, Response, UploadFile
 
-from app.ai.ollama import AiError, OllamaClient
+from app.ai.openwebui import AiError, OpenWebUIClient
 from app.ai.vacancy import AiOutcome, analyze_vacancy
 from app.api.deps import CurrentUser
 from app.api.routing import api_router
@@ -111,7 +111,7 @@ async def _read_page(request: Request, url: str) -> str:
         ) from None
 
 
-async def _analyze(ai: OllamaClient, error_log: ErrorLog, text: str) -> AiOutcome:
+async def _analyze(ai: OpenWebUIClient, error_log: ErrorLog, text: str) -> AiOutcome:
     try:
         return await analyze_vacancy(ai, text)
     except AiError as exc:
@@ -149,7 +149,7 @@ async def start_analysis(
     werkenvoornederland.nl). Het antwoord (`202`) bevat het id met `status` `running`: vraag het voorstel op met
     `GET /vacancies/analyses/{id}`. Staat het taalmodel uit: `503`. De analyse verdwijnt na een kwartier.
     """
-    ai: OllamaClient = request.app.state.ai
+    ai: OpenWebUIClient = request.app.state.ai
     if ai.unavailable_reason():
         raise AppError(503, detail=AI_OFF)
     analyses: VacancyAnalyses = request.app.state.vacancy_analyses

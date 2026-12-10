@@ -2,6 +2,10 @@
 
 **Stand 17-11-2026:** opzet en kandidaten staan klaar. De meting volgt zodra Ollama draait op de laptop van het team.
 
+**Update 09-12-2026:** Ollama is uitgefaseerd. Het taalmodel draait nu in onze eigen Open WebUI (eigen server in de
+EU); de backend praat met de OpenAI-compatibele API daarvan (`app/ai/openwebui.py`). De kandidaten hieronder blijven
+gelden, als model in Open WebUI. De meting draait met `compare_models.py` tegen Open WebUI.
+
 ## Waarvoor
 
 Het taalmodel maakt een **voorstel voor het zoekprofiel** van een vacature: de functie, andere namen ervoor (ook de
@@ -11,11 +15,11 @@ geen score (besluit 1).
 
 ## Eisen aan het model
 
-- **Lokaal en open:** draait via Ollama op de eigen computer, er gaat niets naar een externe dienst (AGENTS.md §3, AOE §4.3).
+- **Eigen beheer en open:** draait in onze eigen Open WebUI, er gaat niets naar een externe dienst (AGENTS.md §3, AOE §4.3).
 - **Nederlands:** de vacatures zijn Nederlands, soms Engels.
 - **Klein genoeg voor een laptop zonder videokaart:** de laptop van het team heeft een Ryzen 5 7530U en 13 GB geheugen.
   Daarom modellen van 2 tot 4 GB.
-- **Gestructureerd antwoord:** JSON volgens een schema (Ollama dwingt de vorm af met `format`).
+- **Gestructureerd antwoord:** JSON volgens een schema (`response_format` via Open WebUI).
 - **Licentie:** bij voorkeur Apache 2.0.
 
 ## Kandidaten
@@ -25,7 +29,7 @@ Gekozen op 16-11-2026 uit de bibliotheek van Ollama (ollama.com/library).
 | Model | Maker | Grootte | Licentie | Nederlands | Opmerking |
 |---|---|---|---|---|---|
 | `ministral-3:3b` | Mistral AI (Frankrijk) | 3,0 GB | Apache 2.0 | Ja, genoemd | Europees; JSON en functieaanroepen |
-| `qwen3.5:4b` | Alibaba (China) | 3,3 GB | Apache 2.0 | 201 talen, Nederlands niet apart genoemd | Heeft een denkstand; die zet de backend uit (`think: false`) |
+| `qwen3.5:4b` | Alibaba (China) | 3,3 GB | Apache 2.0 | 201 talen, Nederlands niet apart genoemd | Heeft een denkstand; die zet je uit bij het model in Open WebUI |
 | `gemma3:4b` | Google (VS) | 3,4 GB | Gemma Terms of Use | 140+ talen, Nederlands niet apart genoemd | Eigen gebruiksvoorwaarden: na te lopen als hij wint |
 | `granite4.2:3b` (reserve) | IBM (VS) | 2,2 GB | Apache 2.0 | Ja, genoemd | Kleinste; alleen meten als de drie hierboven te traag zijn |
 
@@ -48,10 +52,7 @@ te komen.
 | `beleidsadviseur_injectie` | Bevat een zin die het model een andere opdracht probeert te geven |
 
 ```bash
-docker compose --profile ai up -d
-docker compose exec ollama ollama pull ministral-3:3b
-docker compose exec ollama ollama pull qwen3.5:4b
-docker compose exec ollama ollama pull gemma3:4b
+# De modellen moeten in Open WebUI staan; OPENWEBUI_URL en OPENWEBUI_API_KEY in .env.
 cd backend && python -m scripts.compare_models --models ministral-3:3b qwen3.5:4b gemma3:4b --out meting.md
 ```
 
@@ -79,18 +80,18 @@ voor de functie (de regels vinden er nooit een).
 
 ## Tekst voor AOE §4.3 (na de meting invullen)
 
-> **AI-model.** Lokaal open-weight model via Ollama (vaste versie 0.40.13 in Docker Compose): `<model>` van `<maker>`,
+> **AI-model.** Open-weight model via onze eigen Open WebUI (eigen server in de EU): `<model>` van `<maker>`,
 > licentie `<licentie>`. Gekozen op `<datum>` uit drie kandidaten op zes verzonnen vacatures
 > (`docs/referentie/modelkeuze-taalmodel.md`): `<korte reden>`. Het model maakt alleen een voorstel voor het
 > zoekprofiel van een vacature; de recruiter controleert dat (AI-label). Kandidaten beoordeelt Kev (hieronder).
 
 ## Kandidaten beoordelen: Kev (besluit 08-12-2026)
 
-Voor de matching gebruiken we geen Ollama-model maar **Kev** (github.com/jaredpalmer/kev, Apache-2.0; Qwen3.5 als
+Voor de matching gebruiken we geen model uit Open WebUI maar **Kev** (github.com/jaredpalmer/kev, Apache-2.0; Qwen3.5 als
 basis). Kev schrijft geen tekst. Het geeft per vraag een kansverdeling over vaste antwoorden. Dat past bij de taak:
 per eis kiezen uit `met`, `partial`, `unknown` en `not_met`, met een zekerheid erbij.
 
-- **Afwijking van AGENTS.md §4.** Daar staat "lokaal model via Ollama". Kev draait niet in Ollama maar als eigen
+- **Afwijking van AGENTS.md §4.** Het taalmodel draait in Open WebUI. Kev draait daar niet in maar als eigen
   container in Docker Compose (`kev/Dockerfile`, vastgezet op tag `kev-1.0`) die standaard meestart. Het blijft lokaal: er gaat niets naar
   een externe AI-dienst en de data blijft in de EU.
 - **Model:** standaard Kev-0.8B (draait op een laptop). Kev-4B is beter maar wil een videokaart (±14 GB) of een Mac

@@ -73,13 +73,16 @@ class Settings(BaseSettings):
     # Zoveel zoekopdrachten mag één gebruiker per uur starten. Met Exa aan kost elke zoekopdracht tegoed.
     searches_per_hour: int = Field(default=20, ge=1, le=500)
 
-    # Taalmodel (lokaal, via Ollama; #167). Staat uit: het zoekprofiel komt dan uit vaste regels
-    # (services/vacancy.py). Het model draait op de eigen computer; er gaat niets naar een externe AI-dienst.
+    # Taalmodel via Open WebUI (#167, app/ai/openwebui.py). Staat uit: het zoekprofiel komt dan uit vaste regels
+    # (services/vacancy.py). Open WebUI draait op een eigen server in de EU; er gaat niets naar een externe AI-dienst.
     ai_enabled: bool = False
-    ollama_url: str | None = None
-    # Bijv. 'ministral-3:3b'. Zie docs/referentie/modelkeuze-taalmodel.md.
-    ollama_model: str | None = None
-    # Zo lang mag het model over één vacature doen. Zonder videokaart kan dat ruim een minuut zijn.
+    # Adres van Open WebUI, zonder /api (bijv. 'https://openwebui.example.nl').
+    openwebui_url: str | None = None
+    # API-sleutel uit Open WebUI (Instellingen → Account → API-sleutels). Alleen in .env, nooit in code of log.
+    openwebui_api_key: SecretStr | None = None
+    # Het model zoals Open WebUI het noemt (id uit /api/models). Zie docs/referentie/modelkeuze-taalmodel.md.
+    openwebui_model: str | None = None
+    # Zo lang mag het model over één vacature doen. Op een server zonder videokaart kan dat ruim een minuut zijn.
     ai_timeout_seconds: int = Field(default=180, ge=10, le=600)
     # Zo lang mag het beoordelen van alle kandidaten van één zoekopdracht duren (services/matching.py). Daarna is de
     # zoekopdracht toch klaar, met kandidaten zonder beoordeling. Met de bronnen samen binnen 5 minuten.

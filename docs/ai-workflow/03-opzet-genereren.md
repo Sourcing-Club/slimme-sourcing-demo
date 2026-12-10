@@ -36,7 +36,7 @@ Na de keuze genereert iedereen zijn eigen deel. Elk deel is een eigen branch en 
 | Deel | Wie | Branch | Wat erin moet |
 |---|---|---|---|
 | Backend-skelet | Issam | `setup/backend-skelet` | FastAPI-app met `/api/v1`, `/health`, problem+json-foutafhandeling met `correlationId`, PostgreSQL-koppeling met migraties, één voorbeeld-endpoint (`GET /searches` met lege lijst), pytest met 1 test, OpenAPI zichtbaar op `/docs` |
-| Database + Compose | Issam | `setup/docker-compose` | `docker-compose.yml` met backend, frontend, postgres, ollama, prometheus, grafana. `.env.example` zonder echte sleutels. Staat erin: backend, frontend, postgres, SearXNG (#155). Nog te doen: ollama, prometheus, grafana (#173) |
+| Database + Compose | Issam | `setup/docker-compose` | `docker-compose.yml` met backend, frontend, postgres, prometheus, grafana. `.env.example` zonder echte sleutels. Staat erin: backend, frontend, postgres, SearXNG (#155). Nog te doen: prometheus, grafana (#173). Het taalmodel draait in Open WebUI (niet in Compose) |
 | Frontend-skelet | Levi | `setup/frontend-skelet` | Next.js + TypeScript, NL Design System ingesteld (tokens, lettertype lokaal), layout met header/footer, TanStack Query-provider, Zustand-store voor gebruiker, API-client met types uit de OpenAPI-spec, MSW met fictieve data, Vitest met 1 test, één lege pagina per scherm (1–8) |
 | Gedeelde componenten | Levi | `setup/frontend-skelet` | Knop, formulierveld, tabel, foutmelding, laadstatus, **AI-label** |
 | Basis beoordelen | Joran | `setup/beoordelen-basis` | Lege pagina's 4, 5, 6, 7 op het skelet, component `SafeText` (toont externe/AI-tekst altijd als platte tekst) |
@@ -58,7 +58,7 @@ Gebruik prompt **P7 Skelet** en geef daarbij de gekozen opzet uit A2 mee.
 │   │   ├── core/              config, security (hashing, sessie), errors (problem+json), logging
 │   │   ├── db/                modellen, sessie, migraties
 │   │   ├── services/          zoeklogica, matching, opschonen
-│   │   ├── ai/                ollama-client, prompts
+│   │   ├── ai/                openwebui-client, kev, prompts
 │   │   └── sources/           orcid.py, linkedin.py (één bestand per bron)
 │   └── tests/
 ├── frontend/
@@ -79,7 +79,7 @@ Het skelet is klaar als dit allemaal waar is:
 - [ ] `docker compose up` start alles zonder handwerk
 - [ ] Frontend toont scherm 2 met data uit `GET /api/v1/searches` (leeg is goed)
 - [ ] Frontend werkt ook alleen met MSW (zonder backend)
-- [ ] `/health` geeft status van database en Ollama
+- [ ] `/health` geeft status van database en het taalmodel (Open WebUI)
 - [ ] Een fout in de backend komt als problem+json met `correlationId` in de frontend
 - [ ] Pipeline draait en blokkeert een PR met een falende test
 - [ ] Elke persoon heeft minstens één logregel over fase A

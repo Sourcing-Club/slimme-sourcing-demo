@@ -8,7 +8,7 @@ AI kan snel tests schrijven. Maar een test die altijd slaagt, bewijst niets. Daa
 |---|---|---|
 | Frontend unit/component | Vitest + Testing Library | Levi, Joran |
 | Nep-API voor frontend | MSW (Mock Service Worker) met fictieve data | Levi (opzet), iedereen gebruikt |
-| Backend | pytest (+ nep-Ollama, nep-bronnen) | Issam |
+| Backend | pytest (+ nep-Open WebUI, nep-bronnen) | Issam |
 | End-to-end, cross-browser | Playwright (Chromium = Chrome/Edge, mobiel 320 px) | Levi, Joran |
 | Toegankelijkheid | axe (in Playwright) + Lighthouse ≥ 90 + handmatig met toetsenbord | Joran, Levi |
 | API | OpenAPI + pytest (Postman mag voor handmatig) | Issam |

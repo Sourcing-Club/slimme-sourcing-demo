@@ -9,7 +9,7 @@ import httpx2
 import pytest
 
 from app.ai.kev import MAX_STATE_CHARS, KevMatcher, build_state
-from app.ai.ollama import AiError, AiErrorKind
+from app.ai.openwebui import AiError, AiErrorKind
 from app.core.config import Settings
 from app.main import build_matcher
 from app.schemas.vacancies import VacancyProfile, VacancyRequirement

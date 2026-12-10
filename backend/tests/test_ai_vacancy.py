@@ -1,5 +1,5 @@
 """Van vacature naar zoekprofiel met het taalmodel: wat erin gaat, wat eruit komt, en wat er gebeurt als het mislukt.
-Tegen een nep-Ollama, met verzonnen vacatures."""
+Tegen een nep-Open WebUI, met verzonnen vacatures."""
 
 import json
 import logging
@@ -8,10 +8,10 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from app.ai.ollama import AiError, AiErrorKind
+from app.ai.openwebui import AiError, AiErrorKind
 from app.ai.vacancy import MAX_INPUT_CHARS, PROMPT_VERSION, SYSTEM_PROMPT, AiOutcome, analyze_vacancy
 from app.core.logging import JsonFormatter
-from tests.helpers import TEST_MODEL, FakeOllama, ollama_client
+from tests.helpers import TEST_MODEL, FakeOpenWebUI, openwebui_client
 
 pytestmark = pytest.mark.anyio
 
@@ -35,8 +35,8 @@ def _requirement(label: str, kind: str = "other", must_have: bool = True) -> dic
     return {"label": label, "kind": kind, "mustHave": must_have}
 
 
-async def _analyze(ollama: FakeOllama, text: str = INSPECTOR) -> AiOutcome:
-    async with ollama_client(ollama) as client:
+async def _analyze(server: FakeOpenWebUI, text: str = INSPECTOR) -> AiOutcome:
+    async with openwebui_client(server) as client:
         return await analyze_vacancy(client, text)
 
 
@@ -44,26 +44,26 @@ async def _analyze(ollama: FakeOllama, text: str = INSPECTOR) -> AiOutcome:
 
 
 async def test_whole_vacancy_goes_to_the_model_between_vacancy_tags() -> None:
-    ollama = FakeOllama(_answer())
+    server = FakeOpenWebUI(_answer())
 
-    await _analyze(ollama, "  Inspecteur natuur  \n\n\nWat vragen wij\n- hbo   \n")
+    await _analyze(server, "  Inspecteur natuur  \n\n\nWat vragen wij\n- hbo   \n")
 
-    [body] = ollama.chat_bodies()
+    [body] = server.chat_bodies()
     system, user = (message["content"] for message in body["messages"])
     assert system == SYSTEM_PROMPT
     assert user == "<vacancy>\nInspecteur natuur\nWat vragen wij\n- hbo\n</vacancy>"
     # De vorm van het antwoord ligt vast: het model kan er geen velden bij verzinnen.
-    assert set(body["format"]["properties"]) == {"vacancyTitle", "searchTerms", "requirements", "educationLevel"}
-    # Een hele vacaturepagina past in het geheugen van het model.
-    assert body["options"]["num_ctx"] == 16384
+    schema = body["response_format"]["json_schema"]["schema"]
+    assert set(schema["properties"]) == {"vacancyTitle", "searchTerms", "requirements", "educationLevel"}
+    assert schema["additionalProperties"] is False
 
 
 async def test_very_long_vacancy_is_cut_off() -> None:
-    ollama = FakeOllama(_answer())
+    server = FakeOpenWebUI(_answer())
 
-    await _analyze(ollama, "woord " * 10_000)
+    await _analyze(server, "woord " * 10_000)
 
-    [body] = ollama.chat_bodies()
+    [body] = server.chat_bodies()
     user = body["messages"][1]["content"]
     assert len(user) == len("<vacancy>\n\n</vacancy>") + MAX_INPUT_CHARS
 
@@ -72,7 +72,7 @@ async def test_very_long_vacancy_is_cut_off() -> None:
 
 
 async def test_answer_becomes_a_profile_with_the_best_search_term_first() -> None:
-    ollama = FakeOllama(
+    server = FakeOpenWebUI(
         _answer(
             searchTerms=[
                 "Inspecteur natuur",
@@ -94,7 +94,7 @@ async def test_answer_becomes_a_profile_with_the_best_search_term_first() -> Non
         )
     )
 
-    outcome = await _analyze(ollama)
+    outcome = await _analyze(server)
 
     profile = outcome.profile
     assert outcome.model_version == f"{TEST_MODEL} · {PROMPT_VERSION}"
@@ -118,9 +118,9 @@ async def test_answer_becomes_a_profile_with_the_best_search_term_first() -> Non
 async def test_at_most_twenty_requirements_and_long_labels_are_shortened() -> None:
     requirements = [_requirement(f"Eis nummer {n}") for n in range(25)]
     requirements[0] = _requirement("lang " * 100)
-    ollama = FakeOllama(_answer(requirements=requirements, vacancyTitle=" "))
+    server = FakeOpenWebUI(_answer(requirements=requirements, vacancyTitle=" "))
 
-    profile = (await _analyze(ollama)).profile
+    profile = (await _analyze(server)).profile
 
     assert len(profile.requirements) == 20
     assert len(profile.requirements[0].label) <= 300 and profile.requirements[0].label.endswith("…")
@@ -139,7 +139,7 @@ async def test_at_most_twenty_requirements_and_long_labels_are_shortened() -> No
 )
 async def test_answer_without_search_term_or_requirements_is_an_error(answer: dict, message: str) -> None:
     with pytest.raises(AiError) as caught:
-        await _analyze(FakeOllama(answer))
+        await _analyze(FakeOpenWebUI(answer))
 
     assert (caught.value.kind, caught.value.message) == (AiErrorKind.BAD_RESPONSE, message)
 
@@ -148,26 +148,29 @@ async def test_answer_without_search_term_or_requirements_is_an_error(answer: di
 
 
 @pytest.mark.parametrize(
-    ("ollama", "message"),
+    ("server", "message"),
     [
-        (FakeOllama(status=500), "Het taalmodel gaf een fout (HTTP 500)."),
-        (FakeOllama("geen json"), "Het taalmodel gaf geen geldig antwoord."),
-        (FakeOllama({"searchTerms": ["Inspecteur"]}), "Het antwoord van het taalmodel had niet de afgesproken vorm."),
+        (FakeOpenWebUI(status=500), "Het taalmodel gaf een fout (HTTP 500)."),
+        (FakeOpenWebUI("geen json"), "Het taalmodel gaf geen geldig antwoord."),
         (
-            FakeOllama(_answer(requirements=[_requirement("x", kind="verzonnen-soort")])),
+            FakeOpenWebUI({"searchTerms": ["Inspecteur"]}),
             "Het antwoord van het taalmodel had niet de afgesproken vorm.",
         ),
-        (FakeOllama(error=httpx2.ConnectError("geweigerd")), "Kan het taalmodel niet bereiken. Draait Ollama?"),
-        (FakeOllama(error=httpx2.ReadTimeout("te laat")), "Het taalmodel gaf geen antwoord binnen 3 minuten."),
+        (
+            FakeOpenWebUI(_answer(requirements=[_requirement("x", kind="verzonnen-soort")])),
+            "Het antwoord van het taalmodel had niet de afgesproken vorm.",
+        ),
+        (FakeOpenWebUI(error=httpx2.ConnectError("geweigerd")), "Kan Open WebUI niet bereiken."),
+        (FakeOpenWebUI(error=httpx2.ReadTimeout("te laat")), "Het taalmodel gaf geen antwoord binnen 3 minuten."),
     ],
 )
 async def test_failure_is_an_error_with_a_dutch_message(
-    ollama: FakeOllama, message: str, caplog: pytest.LogCaptureFixture
+    server: FakeOpenWebUI, message: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO)
 
     with pytest.raises(AiError) as caught:
-        await _analyze(ollama)
+        await _analyze(server)
 
     assert caught.value.message == message
     failed = next(r for r in caplog.records if getattr(r, "fields", {}).get("event") == "ai.vacancy_profile")
@@ -176,9 +179,9 @@ async def test_failure_is_an_error_with_a_dutch_message(
 
 async def test_logs_have_no_text_of_the_vacancy_or_the_answer(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG)
-    ollama = FakeOllama(_answer(searchTerms=["Inspecteur natuur", "Nature inspector"]))
+    server = FakeOpenWebUI(_answer(searchTerms=["Inspecteur natuur", "Nature inspector"]))
 
-    await _analyze(ollama)
+    await _analyze(server)
 
     lines = [JsonFormatter().format(record) for record in caplog.records]
     entry = next(json.loads(line) for line in lines if '"ai.vacancy_profile"' in line)

@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from app.ai.ollama import AiError
+from app.ai.openwebui import AiError
 from app.ai.vacancy import AiOutcome
 from app.schemas.vacancies import VacancyProfile
 

@@ -4,7 +4,8 @@
 #   open http://localhost:3000
 #
 # Poorten staan alleen op 127.0.0.1 open, niet op het netwerk. Open de database en SearXNG nooit naar buiten.
-# Het taalmodel (Ollama) start alleen mee met --profile ai. Nog niet in deze opzet: Prometheus en Grafana (#173).
+# Het taalmodel draait in Open WebUI op een eigen server (OPENWEBUI_* in .env). Nog niet in deze opzet: Prometheus en
+# Grafana (#173).
 
 name: slimme-sourcing
 
@@ -51,10 +52,11 @@ services:
       LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
       LOGIN_WINDOW_MINUTES: ${LOGIN_WINDOW_MINUTES:-15}
       SEED_PASSWORD: ${SEED_PASSWORD:-}
-      # Taalmodel (zie backend/README.md). Staat uit; zet AI_ENABLED=true en start dan ook Ollama (--profile ai).
+      # Taalmodel via Open WebUI (zie backend/README.md). Staat uit; zet AI_ENABLED=true met adres, sleutel en model.
       AI_ENABLED: ${AI_ENABLED:-false}
-      OLLAMA_URL: http://ollama:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      OPENWEBUI_URL: ${OPENWEBUI_URL:-}
+      OPENWEBUI_API_KEY: ${OPENWEBUI_API_KEY:-}
+      OPENWEBUI_MODEL: ${OPENWEBUI_MODEL:-}
       AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-180}
       # Kev beoordeelt kandidaten (zie backend/README.md). Niet gezet: de Kev-container hieronder. KEV_URL= (leeg): uit.
       # Geen depends_on: de backend start ook als Kev nog bezig is met laden; het beoordelen mislukt dan netjes.
@@ -101,22 +103,6 @@ services:
       - "127.0.0.1:${SEARXNG_HOST_PORT:-8888}:8080"
     restart: unless-stopped
 
-  # Lokaal taalmodel voor de analyse van een vacature. Het model draait op deze computer: er gaat niets naar buiten.
-  # Start niet vanzelf mee. Aanzetten:  docker compose --profile ai up -d
-  # Daarna één keer het model downloaden:  docker compose exec ollama ollama pull <model>
-  ollama:
-    image: ollama/ollama:0.40.13
-    profiles: ["ai"]
-    environment:
-      # Eén aanroep en één model tegelijk: zonder videokaart wordt meer tegelijk alleen maar trager.
-      OLLAMA_NUM_PARALLEL: "1"
-      OLLAMA_MAX_LOADED_MODELS: "1"
-    volumes:
-      - ollama-data:/root/.ollama
-    ports:
-      - "127.0.0.1:${OLLAMA_HOST_PORT:-11434}:11434"
-    restart: unless-stopped
-
   # Kev: beoordeelt kandidaten op de eisen. Draait lokaal en start standaard mee. De eerste keer duurt lang: het image
   # bouwen (PyTorch) en het model downloaden (in het volume kev-models). Uitzetten: KEV_URL= (leeg) in .env.
   kev:
@@ -135,5 +121,4 @@ services:
 
 volumes:
   postgres-data:
-  ollama-data:
   kev-models:

@@ -10,7 +10,7 @@ from typing import Literal
 from fastapi import APIRouter, Request, Response
 
 from app import __version__
-from app.ai.ollama import OllamaClient
+from app.ai.openwebui import OpenWebUIClient
 from app.api.routing import api_router
 from app.db.session import check_database
 from app.schemas.base import ApiModel, HealthState
@@ -63,9 +63,9 @@ async def system_health(request: Request) -> Health:
         HealthCheck(id="api", name="Backend / API", state="up"),
         HealthCheck(id="database", name="Database", state="up" if database_up else "down"),
     ]
-    ai: OllamaClient = request.app.state.ai
+    ai: OpenWebUIClient = request.app.state.ai
     if ai.enabled:
-        # Draait Ollama en is het model gedownload? Hooguit 30 seconden oud (app/ai/ollama.py).
+        # Werkt de sleutel en staat het model in Open WebUI? Hooguit 30 seconden oud (app/ai/openwebui.py).
         model_up = await ai.down_reason() is None
-        checks.append(HealthCheck(id="ai-model", name="AI-model (Ollama)", state="up" if model_up else "down"))
+        checks.append(HealthCheck(id="ai-model", name="AI-model (Open WebUI)", state="up" if model_up else "down"))
     return Health(checks=checks)
