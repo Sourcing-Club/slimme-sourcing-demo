@@ -1,5 +1,5 @@
 """Het zoekprofiel verbeteren met het taalmodel: wat erin gaat, wat eruit mag komen, en wat er gebeurt als het
-mislukt. Tegen een nep-Ollama, met verzonnen vacatures."""
+mislukt. Tegen een nep-OpenAI, met verzonnen vacatures."""
 
 import json
 import logging
@@ -19,7 +19,7 @@ from app.ai.vacancy import (
 )
 from app.core.logging import JsonFormatter
 from app.services.vacancy import analyze_text
-from tests.helpers import TEST_MODEL, FakeErrorLog, FakeOllama, ollama_client
+from tests.helpers import TEST_MODEL, FakeErrorLog, FakeOpenAI, ai_client
 
 pytestmark = pytest.mark.anyio
 
@@ -52,8 +52,8 @@ def _requirement(label: str, kind: str = "other", must_have: bool = True) -> dic
     return {"label": label, "kind": kind, "mustHave": must_have}
 
 
-async def _refine(ollama: FakeOllama, text: str, error_log: FakeErrorLog | None = None) -> AiOutcome:
-    async with ollama_client(ollama) as client:
+async def _refine(fake: FakeOpenAI, text: str, error_log: FakeErrorLog | None = None) -> AiOutcome:
+    async with ai_client(fake) as client:
         return await refine_profile(client, error_log or FakeErrorLog(), text, analyze_text(text))
 
 
@@ -84,18 +84,18 @@ def test_vacancy_without_headings_goes_whole_but_without_contact_lines() -> None
 
 @pytest.mark.parametrize("text", VACANCIES.values(), ids=VACANCIES.keys())
 async def test_request_to_the_model_has_no_contact_details(text: str) -> None:
-    ollama = FakeOllama(_answer(jobTitle="Iets"))
+    fake = FakeOpenAI(_answer(jobTitle="Iets"))
 
-    await _refine(ollama, text)
+    await _refine(fake, text)
 
-    [body] = ollama.chat_bodies()
+    [body] = fake.chat_bodies()
     system, user = (message["content"] for message in body["messages"])
     assert system == SYSTEM_PROMPT
     assert user.startswith("<vacancy>\nTitel: ") and user.endswith("\n</vacancy>")
     for forbidden in CONTACT_DETAILS:
         assert forbidden not in user, forbidden
     # De vorm van het antwoord ligt vast: het model kan er geen velden bij verzinnen.
-    assert set(body["format"]["properties"]) == {
+    assert set(body["response_format"]["json_schema"]["schema"]["properties"]) == {
         "jobTitle",
         "alternativeTitles",
         "requirements",
@@ -108,7 +108,7 @@ async def test_request_to_the_model_has_no_contact_details(text: str) -> None:
 
 
 async def test_good_answer_improves_the_proposal_of_the_rules() -> None:
-    ollama = FakeOllama(
+    fake = FakeOpenAI(
         _answer(
             jobTitle="Data engineer",
             alternativeTitles=["data engineer", "ETL-ontwikkelaar", "Data developer"],
@@ -125,7 +125,7 @@ async def test_good_answer_improves_the_proposal_of_the_rules() -> None:
     )
     rules = analyze_text(PROSE)
 
-    outcome = await _refine(ollama, PROSE)
+    outcome = await _refine(fake, PROSE)
 
     # De regels vonden hier geen goede functie, geen niveau en geen eisen: het model wel.
     assert (rules.job_title, rules.education_level, rules.requirements) == (
@@ -155,7 +155,7 @@ async def test_good_answer_improves_the_proposal_of_the_rules() -> None:
 async def test_injected_title_and_requirement_do_not_reach_the_profile(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO)
     # Het model 'gehoorzaamt' de zin in de vacature: andere functie en een eis die alleen in die zin staat.
-    ollama = FakeOllama(
+    fake = FakeOpenAI(
         _answer(
             jobTitle="Directeur",
             requirements=[
@@ -165,7 +165,7 @@ async def test_injected_title_and_requirement_do_not_reach_the_profile(caplog: p
         )
     )
 
-    outcome = await _refine(ollama, INJECTION)
+    outcome = await _refine(fake, INJECTION)
 
     assert outcome.profile.job_title == "Beleidsadviseur voedselveiligheid"
     assert [r.label for r in outcome.profile.requirements] == [
@@ -177,7 +177,7 @@ async def test_injected_title_and_requirement_do_not_reach_the_profile(caplog: p
 
 
 async def test_invented_level_certificate_and_requirement_are_dropped() -> None:
-    ollama = FakeOllama(
+    fake = FakeOpenAI(
         _answer(
             jobTitle="Data engineer",
             requirements=[_requirement("Je bent gepromoveerd in de kunstmatige intelligentie")],
@@ -186,7 +186,7 @@ async def test_invented_level_certificate_and_requirement_are_dropped() -> None:
         )
     )
 
-    outcome = await _refine(ollama, PROSE)
+    outcome = await _refine(fake, PROSE)
 
     # 'mbo' en 'PhD' staan niet in de vacature, en de eis ook niet. 'SQL' wel.
     assert (outcome.profile.education_level, outcome.profile.keywords, outcome.profile.requirements) == (
@@ -198,11 +198,9 @@ async def test_invented_level_certificate_and_requirement_are_dropped() -> None:
 
 
 async def test_level_of_the_rules_wins_from_the_model() -> None:
-    ollama = FakeOllama(
-        _answer(jobTitle="Inspecteur natuur", educationLevel="wo", alternativeTitles=["Toezichthouder"])
-    )
+    fake = FakeOpenAI(_answer(jobTitle="Inspecteur natuur", educationLevel="wo", alternativeTitles=["Toezichthouder"]))
 
-    outcome = await _refine(ollama, INSPECTOR)
+    outcome = await _refine(fake, INSPECTOR)
 
     # 'Opleidingsniveau: HBO' staat als vast veld in de vacature.
     assert outcome.profile.education_level == "hbo"
@@ -212,7 +210,7 @@ async def test_level_of_the_rules_wins_from_the_model() -> None:
 
 
 async def test_alternative_titles_are_only_checked_on_their_form() -> None:
-    ollama = FakeOllama(
+    fake = FakeOpenAI(
         _answer(
             jobTitle="Inspecteur natuur",
             alternativeTitles=[
@@ -228,16 +226,16 @@ async def test_alternative_titles_are_only_checked_on_their_form() -> None:
         )
     )
 
-    outcome = await _refine(ollama, INSPECTOR)
+    outcome = await _refine(fake, INSPECTOR)
 
     assert outcome.profile.alternative_titles == ["Nature inspector", "Toezichthouder natuur"]
 
 
 async def test_answer_that_adds_nothing_keeps_the_rules_without_an_ai_label() -> None:
-    ollama = FakeOllama(_answer(jobTitle="Inspecteur natuur", keywords=["BOA"]))
+    fake = FakeOpenAI(_answer(jobTitle="Inspecteur natuur", keywords=["BOA"]))
     rules = analyze_text(INSPECTOR)
 
-    outcome = await _refine(ollama, INSPECTOR)
+    outcome = await _refine(fake, INSPECTOR)
 
     assert (outcome.profile, outcome.ai_generated, outcome.model_version, outcome.message) == (
         rules,
@@ -251,35 +249,35 @@ async def test_answer_that_adds_nothing_keeps_the_rules_without_an_ai_label() ->
 
 
 @pytest.mark.parametrize(
-    ("ollama", "reason"),
+    ("fake", "reason"),
     [
-        (FakeOllama(status=500), "Taalmodel: Het taalmodel gaf een fout (HTTP 500)."),
-        (FakeOllama("geen json"), "Taalmodel: Het taalmodel gaf geen geldig antwoord."),
+        (FakeOpenAI(status=500), "Taalmodel: Het taalmodel gaf een fout (HTTP 500)."),
+        (FakeOpenAI("geen json"), "Taalmodel: Het taalmodel gaf geen geldig antwoord."),
         (
-            FakeOllama({"jobTitle": "Inspecteur"}),
+            FakeOpenAI({"jobTitle": "Inspecteur"}),
             "Taalmodel: Het antwoord van het taalmodel had niet de afgesproken vorm.",
         ),
         (
-            FakeOllama(_answer(jobTitle="Inspecteur", requirements=[_requirement("x", kind="verzonnen-soort")])),
+            FakeOpenAI(_answer(jobTitle="Inspecteur", requirements=[_requirement("x", kind="verzonnen-soort")])),
             "Taalmodel: Het antwoord van het taalmodel had niet de afgesproken vorm.",
         ),
         (
-            FakeOllama(error=httpx2.ConnectError("geweigerd")),
-            "Taalmodel: Kan het taalmodel niet bereiken. Draait Ollama?",
+            FakeOpenAI(error=httpx2.ConnectError("geweigerd")),
+            "Taalmodel: Kan OpenAI niet bereiken.",
         ),
         (
-            FakeOllama(error=httpx2.ReadTimeout("te laat")),
-            "Taalmodel: Het taalmodel gaf geen antwoord binnen 3 minuten.",
+            FakeOpenAI(error=httpx2.ReadTimeout("te laat")),
+            "Taalmodel: Het taalmodel gaf geen antwoord binnen 1 minuut.",
         ),
     ],
 )
 async def test_failure_keeps_the_rules_and_tells_the_admin_why(
-    ollama: FakeOllama, reason: str, caplog: pytest.LogCaptureFixture
+    fake: FakeOpenAI, reason: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO)
     error_log = FakeErrorLog()
 
-    outcome = await _refine(ollama, INSPECTOR, error_log)
+    outcome = await _refine(fake, INSPECTOR, error_log)
 
     # De recruiter krijgt het voorstel van de regels met een korte melding; de reden staat in het foutenlog.
     assert (outcome.profile, outcome.ai_generated, outcome.model_version, outcome.message) == (
@@ -295,7 +293,7 @@ async def test_failure_keeps_the_rules_and_tells_the_admin_why(
 
 async def test_logs_have_no_text_of_the_vacancy_or_the_answer(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG)
-    ollama = FakeOllama(
+    fake = FakeOpenAI(
         _answer(
             jobTitle="Inspecteur natuur",
             alternativeTitles=["Nature inspector"],
@@ -303,7 +301,7 @@ async def test_logs_have_no_text_of_the_vacancy_or_the_answer(caplog: pytest.Log
         )
     )
 
-    await _refine(ollama, INSPECTOR)
+    await _refine(fake, INSPECTOR)
 
     lines = [JsonFormatter().format(record) for record in caplog.records]
     entry = next(json.loads(line) for line in lines if '"ai.vacancy_profile"' in line)

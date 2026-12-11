@@ -8,10 +8,11 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 import httpx2
 
-from app.ai.ollama import OllamaClient
+from app.ai.openai_client import OpenAIClient
 from app.core.config import Settings
 from app.db import models
 from app.services.rate_limit import RateLimiters
@@ -132,8 +133,10 @@ def make_docx(paragraphs: list[str], table: list[list[str]] | None = None) -> by
 
 # ---------- taalmodel ----------
 
-OLLAMA_URL = "http://ollama.test:11434"
-TEST_MODEL = "nep-model:1b"
+OPENAI_URL = "https://openai.test/v1"
+TEST_MODEL = "nep-model"
+# Verzonnen sleutel: er gaat niets naar OpenAI.
+TEST_KEY = "sk-nep-sleutel"
 
 
 def ai_settings(**overrides: Any) -> Settings:
@@ -141,26 +144,33 @@ def ai_settings(**overrides: Any) -> Settings:
     values: dict[str, Any] = {
         "database_url": None,
         "ai_enabled": True,
-        "ollama_url": OLLAMA_URL,
-        "ollama_model": TEST_MODEL,
+        "openai_base_url": OPENAI_URL,
+        "openai_model": TEST_MODEL,
+        "openai_api_key": TEST_KEY,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)
 
 
-class FakeOllama:
-    """Nep-Ollama. /api/chat geeft `answer` terug als antwoord van het model; /api/tags de lijst met modellen.
+class FakeOpenAI:
+    """Nep-OpenAI. /chat/completions geeft `answer` terug als antwoord van het model; /models/<naam> zegt of het
+    model bestaat (alleen de namen in `models`).
 
     Er gaat niets naar een echt model. `requests` bewaart wat de backend stuurde, zodat een test kan nakijken dat
     er geen contactgegevens in staan.
     """
 
-    def __init__(self, answer: Any = None, *, status: int = 200, error: Exception | None = None) -> None:
+    def __init__(
+        self, answer: Any = None, *, status: int = 200, error: Exception | None = None, error_code: str | None = None
+    ) -> None:
         self.answer = answer
         self.status = status
         self.error = error
+        # De `code` in de fout van OpenAI, bijv. 'insufficient_quota'.
+        self.error_code = error_code
         self.models = [TEST_MODEL]
-        self.done_reason = "stop"
+        self.finish_reason = "stop"
+        self.refusal: str | None = None
         self.requests: list[httpx2.Request] = []
         # Als dit gezet is, wacht elk antwoord van het model tot de test het vrijgeeft (zo zie je 'running').
         self.release: asyncio.Event | None = None
@@ -169,39 +179,48 @@ class FakeOllama:
         self.requests.append(request)
         if self.error is not None:
             raise self.error
-        if request.url.path == "/api/tags":
-            return httpx2.Response(200, json={"models": [{"name": name, "model": name} for name in self.models]})
+        if request.method == "GET" and request.url.path.startswith("/v1/models/"):
+            name = unquote(request.url.path.removeprefix("/v1/models/"))
+            if name in self.models:
+                return httpx2.Response(200, json={"id": name, "object": "model"})
+            return httpx2.Response(404, json={"error": {"code": "model_not_found", "message": "nep-fout"}})
         if self.release is not None:
             await self.release.wait()
         if self.status != 200:
-            return httpx2.Response(self.status, json={"error": "nep-fout"})
+            return httpx2.Response(self.status, json={"error": {"code": self.error_code, "message": "nep-fout"}})
         content = self.answer if isinstance(self.answer, str) else json.dumps(self.answer)
         return httpx2.Response(
             200,
             json={
+                "object": "chat.completion",
                 "model": TEST_MODEL,
-                "message": {"role": "assistant", "content": content},
-                "done": True,
-                "done_reason": self.done_reason,
-                "prompt_eval_count": 321,
-                "eval_count": 123,
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": content, "refusal": self.refusal},
+                        "finish_reason": self.finish_reason,
+                    }
+                ],
+                "usage": {"prompt_tokens": 321, "completion_tokens": 123, "total_tokens": 444},
             },
         )
 
     def chat_bodies(self) -> list[dict[str, Any]]:
         """Wat de backend naar het model stuurde, per aanroep."""
-        return [json.loads(request.content) for request in self.requests if request.url.path == "/api/chat"]
+        return [
+            json.loads(request.content) for request in self.requests if request.url.path.endswith("/chat/completions")
+        ]
 
 
 @asynccontextmanager
-async def ollama_client(
+async def ai_client(
     handler: Callable[..., Any], settings: Settings | None = None, time: FakeTime | None = None
-) -> AsyncIterator[OllamaClient]:
-    """Een client die met de nep-Ollama praat. Met `time` kost wachten geen echte tijd."""
+) -> AsyncIterator[OpenAIClient]:
+    """Een client die met de nep-OpenAI praat. Met `time` kost wachten geen echte tijd."""
     time = time or FakeTime()
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(handler)) as http:
         limiters = RateLimiters(clock=time.clock, sleep=time.sleep)
-        yield OllamaClient(settings or ai_settings(), http, limiters.get("ollama"), clock=time.clock)
+        yield OpenAIClient(settings or ai_settings(), http, limiters.get("openai"), clock=time.clock)
 
 
 class FakeErrorLog:

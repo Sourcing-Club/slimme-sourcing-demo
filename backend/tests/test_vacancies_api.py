@@ -1,6 +1,6 @@
 """POST en GET /api/v1/vacancies/analyses: tekst of een bestand naar een voorstel voor het zoekprofiel (scherm 3).
 
-Zonder taalmodel is het voorstel er meteen. Met taalmodel (hier een nep-Ollama) komt het betere voorstel later:
+Zonder taalmodel is het voorstel er meteen. Met taalmodel (hier een nep-OpenAI) komt het betere voorstel later:
 de frontend vraagt de status op (202 en pollen).
 """
 
@@ -23,14 +23,14 @@ from app.core.logging import JsonFormatter
 from app.main import create_app
 from app.services.vacancy import analyze_text
 from app.services.vacancy_analyses import VacancyAnalyses
-from tests.helpers import OLLAMA_URL, TEST_MODEL, FakeOllama, FakeTime, fake_user, make_docx, make_pdf
+from tests.helpers import OPENAI_URL, TEST_KEY, TEST_MODEL, FakeOpenAI, FakeTime, fake_user, make_docx, make_pdf
 
 ANALYSES = "/api/v1/vacancies/analyses"
 VACANCY = (Path(__file__).parent / "fixtures" / "vacatures" / "inspecteur_natuur.txt").read_text(encoding="utf-8")
 PDF = "application/pdf"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
-# Wat de nep-Ollama als antwoord van het model geeft.
+# Wat de nep-OpenAI als antwoord van het model geeft.
 MODEL_ANSWER = {
     "jobTitle": "Inspecteur natuur",
     "alternativeTitles": ["Toezichthouder natuur", "Nature inspector"],
@@ -49,10 +49,16 @@ def _wait(client: TestClient) -> None:
 
 
 @contextmanager
-def _ai_client(make_settings, ollama: FakeOllama, **overrides) -> Iterator[TestClient]:
-    """Ingelogd als recruiter, met het taalmodel aan. Elk verzoek naar 'Ollama' gaat naar de nep-Ollama."""
-    values = {"ai_enabled": True, "ollama_url": OLLAMA_URL, "ollama_model": TEST_MODEL, **overrides}
-    app = create_app(make_settings(**values), transport=httpx2.MockTransport(ollama))
+def _ai_client(make_settings, fake: FakeOpenAI, **overrides) -> Iterator[TestClient]:
+    """Ingelogd als recruiter, met het taalmodel aan. Elk verzoek naar 'OpenAI' gaat naar de nep-OpenAI."""
+    values = {
+        "ai_enabled": True,
+        "openai_base_url": OPENAI_URL,
+        "openai_model": TEST_MODEL,
+        "openai_api_key": TEST_KEY,
+        **overrides,
+    }
+    app = create_app(make_settings(**values), transport=httpx2.MockTransport(fake))
     app.dependency_overrides[current_user] = lambda: fake_user("recruiter")
     with TestClient(app) as client:
         yield client
@@ -168,14 +174,14 @@ def test_vacancy_text_is_not_logged(recruiter_client: TestClient, caplog: pytest
 
 
 def test_with_ai_the_better_proposal_comes_later_with_an_ai_label(make_settings) -> None:
-    ollama = FakeOllama(MODEL_ANSWER)
-    ollama.release = asyncio.Event()
-    with _ai_client(make_settings, ollama) as client:
+    fake = FakeOpenAI(MODEL_ANSWER)
+    fake.release = asyncio.Event()
+    with _ai_client(make_settings, fake) as client:
         started = client.post(ANALYSES, data={"vacancyText": VACANCY})
         analysis_id = started.json()["id"]
         running = client.get(f"{ANALYSES}/{analysis_id}")
 
-        client.portal.call(ollama.release.set)
+        client.portal.call(fake.release.set)
         _wait(client)
         done = client.get(f"{ANALYSES}/{analysis_id}")
 
@@ -199,7 +205,7 @@ def test_with_ai_the_better_proposal_comes_later_with_an_ai_label(make_settings)
 
 
 def test_someone_else_cannot_read_the_analysis(make_settings) -> None:
-    with _ai_client(make_settings, FakeOllama(MODEL_ANSWER)) as client:
+    with _ai_client(make_settings, FakeOpenAI(MODEL_ANSWER)) as client:
         analysis_id = client.post(ANALYSES, data={"vacancyText": VACANCY}).json()["id"]
         _wait(client)
         client.app.dependency_overrides[current_user] = lambda: fake_user("admin")
@@ -209,7 +215,7 @@ def test_someone_else_cannot_read_the_analysis(make_settings) -> None:
 
 
 def test_failing_model_gives_the_proposal_of_the_rules_with_a_message(make_settings) -> None:
-    with _ai_client(make_settings, FakeOllama(status=500)) as client:
+    with _ai_client(make_settings, FakeOpenAI(status=500)) as client:
         analysis_id = client.post(ANALYSES, data={"vacancyText": VACANCY}).json()["id"]
         _wait(client)
         analysis = client.get(f"{ANALYSES}/{analysis_id}").json()
@@ -219,11 +225,11 @@ def test_failing_model_gives_the_proposal_of_the_rules_with_a_message(make_setti
 
 
 def test_at_most_two_analyses_with_the_model_at_the_same_time(make_settings) -> None:
-    ollama = FakeOllama(MODEL_ANSWER)
-    ollama.release = asyncio.Event()
-    with _ai_client(make_settings, ollama) as client:
+    fake = FakeOpenAI(MODEL_ANSWER)
+    fake.release = asyncio.Event()
+    with _ai_client(make_settings, fake) as client:
         answers = [client.post(ANALYSES, data={"vacancyText": VACANCY}) for _ in range(3)]
-        client.portal.call(ollama.release.set)
+        client.portal.call(fake.release.set)
         _wait(client)
 
     assert [answer.status_code for answer in answers] == [202, 202, 429]
@@ -232,12 +238,12 @@ def test_at_most_two_analyses_with_the_model_at_the_same_time(make_settings) -> 
 
 
 def test_model_that_is_on_but_not_configured_gives_the_rules(make_settings) -> None:
-    ollama = FakeOllama(MODEL_ANSWER)
-    with _ai_client(make_settings, ollama, ollama_model=None) as client:
+    fake = FakeOpenAI(MODEL_ANSWER)
+    with _ai_client(make_settings, fake, openai_model=None) as client:
         analysis = client.post(ANALYSES, data={"vacancyText": VACANCY}).json()
 
     assert (analysis["status"], analysis["aiGenerated"]) == ("done", False)
-    assert ollama.requests == []
+    assert fake.requests == []
 
 
 # ---------- bewaren in het geheugen ----------
