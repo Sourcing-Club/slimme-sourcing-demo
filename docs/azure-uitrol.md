@@ -25,7 +25,7 @@ Files staan, anders is het weg na een herstart.
 
 **In Azure** (vaak via NVWA-IT, want een app-registratie maak je in Entra ID):
 
-1. Een resourcegroep in West Europe.
+1. De resourcegroep `rg-sourcing-demo` in West Europe (bestaat al).
 2. Een app-registratie voor GitHub, met een *federated credential*:
    - Issuer: `https://token.actions.githubusercontent.com`
    - Subject: `repo:Sourcing-Club/slimme-sourcing-demo:environment:azure`
@@ -43,7 +43,7 @@ uitrol moet goedkeuren.
 | Variabele | `AZURE_CLIENT_ID` | Client-id van de app-registratie |
 | Variabele | `AZURE_TENANT_ID` | Tenant-id van de NVWA |
 | Variabele | `AZURE_SUBSCRIPTION_ID` | Id van het abonnement |
-| Variabele | `AZURE_RESOURCE_GROUP` | Naam van de resourcegroep |
+| Variabele | `AZURE_RESOURCE_GROUP` | `rg-sourcing-demo` |
 | Variabele (optioneel) | `AZURE_ENVIRONMENT_NAME`, `AZURE_FRONTEND_APP` | Namen als die al bestaan; anders kiest het sjabloon ze |
 | Secret | `POSTGRES_PASSWORD` | Lang en willekeurig, nergens anders gebruikt |
 | Secret | `SEARXNG_SECRET` | Lang en willekeurig: `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` |
@@ -65,7 +65,7 @@ Handmatig opnieuw uitrollen: Actions → *Uitrol Azure* → *Run workflow*.
 Testaccounts (`seed-test-users`) horen niet in Azure. Maak een echte gebruiker aan in de backend-container:
 
 ```bash
-az containerapp exec --resource-group <resourcegroep> --name ca-sourcing-backend \
+az containerapp exec --resource-group rg-sourcing-demo --name ca-sourcing-backend \
   --command "python -m app.cli create-user naam@voorbeeld.nl --role admin"
 ```
 
