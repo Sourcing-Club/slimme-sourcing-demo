@@ -173,7 +173,8 @@ Startup command leeg laten: `npm start` start `server.js`.
 | `AI_ENABLED` | `true`, samen met de `OPENWEBUI_*`-waarden. Bij `false` kan niemand een zoekopdracht starten (`503`) |
 | `OPENWEBUI_URL`, `OPENWEBUI_API_KEY`, `OPENWEBUI_MODEL` | onze eigen Open WebUI; zet de sleutel als Key Vault-referentie of verborgen instelling |
 | `KEV_URL`, `KEV_API_KEY`, `KEV_MODEL` | adres, sleutel en model van Kev; zonder `KEV_URL` geen beoordeling |
-| `ENABLED_SOURCES`, `XRAY_PROVIDERS`, `SEARXNG_URL` | `linkedin-xray`, `searxng`, adres van SearXNG |
+| `ENABLED_SOURCES` | `orcid` (open register, geen sleutel of SearXNG nodig) |
+| `XRAY_PROVIDERS`, `SEARXNG_URL` | pas als SearXNG draait: `searxng` en het adres; zet dan ook `linkedin-xray` in `ENABLED_SOURCES` |
 
 De database hoef je niet in te stellen: de backend gebruikt `AZURE_POSTGRESQL_CONNECTIONSTRING` die de wizard al zette
 (`backend/appservice/gunicorn.conf.py`). Wil je een andere database, zet dan `DATABASE_URL` of de `POSTGRES_*`-waarden.
