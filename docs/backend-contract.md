@@ -147,7 +147,7 @@ Alleen de zoekopdrachten van de ingelogde gebruiker; de backend filtert.
   "checks": [
     { "id": "api", "name": "Backend / API", "state": "up" },
     { "id": "database", "name": "Database", "state": "up" },
-    { "id": "ai-model", "name": "AI-model (Ollama)", "state": "up" }
+    { "id": "ai-model", "name": "AI-model (OpenAI)", "state": "up" }
   ]
 }
 ```
@@ -175,7 +175,7 @@ besluiten (dan `reviewedCount: 0`).
 | `reviewedCount` | aantal besluiten in die week: goedgekeurd + afgewezen |
 | `approvedCount` | aantal goedgekeurd |
 | `averageScore` | gemiddelde `score` (0–100) van de kandidaten die de AI die week voorstelde; `null` als er geen waren. Mag een kommagetal zijn: de frontend rondt af en toont het als percentage (bijv. 77%) |
-| `modelVersion` | het Ollama-model dat die week de kandidaten voorstelde (het meest gebruikte) |
+| `modelVersion` | het model dat die week de kandidaten voorstelde (het meest gebruikte) |
 
 - **Let op:** afgewezen kandidaten worden direct verwijderd (AVG). Tel daarom bij elk besluit in `PATCH /candidates/{id}`
   (bijv. een tabel of teller per week en model), niet achteraf uit de tabel met kandidaten. Sla daarbij geen

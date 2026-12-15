@@ -82,7 +82,7 @@ TEST_DATABASE_URL=postgresql+psycopg://sourcing:<wachtwoord>@localhost:5432/sour
 | `app/db/` | Databaseverbinding, modellen en Alembic-migraties |
 | `app/schemas/` | Wat de API in- en uitgaat (Pydantic, JSON in camelCase) |
 | `app/sources/` | De bronnen: één bestand per bron, met dezelfde interface (`base.py`) |
-| `app/ai/` | Het lokale taalmodel: client voor Ollama (`ollama.py`), de vacature-analyse met bewaking (`vacancy.py`) en de prompts met versie (`prompts/`) |
+| `app/ai/` | Het taalmodel: client voor OpenAI (`openai_client.py`), de vacature-analyse met bewaking (`vacancy.py`) en de prompts met versie (`prompts/`) |
 | `app/services/` | Gedeelde limiet per dienst, HTTP-client, cache, vacature lezen en analyseren, zoekopdrachten uitvoeren, samenvoegen, export, foutenlog, status per bron en opruimen |
 | `tests/` | pytest, alleen met verzonnen gegevens; voorbeeldantwoorden van diensten in `tests/fixtures/`, verzonnen vacatures in `tests/fixtures/vacatures/` |
 | `scripts/` | Hulpjes voor ontwikkelaars, niet in het Docker-image. `compare_models.py` vergelijkt taalmodellen |
@@ -165,42 +165,42 @@ Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van Joran voor 
 
 ## Taalmodel: vacature analyseren (#167)
 
-Een lokaal taalmodel via Ollama verbetert het voorstel van de vaste regels: een nettere functietitel, andere namen voor
-de functie (ook de Engelse, voor zoeken in de EU) en eisen uit een vacature zonder vaste opbouw. Het model draait op
-de eigen computer; er gaat niets naar een externe AI-dienst (AGENTS.md §3). Het staat standaard uit.
+Een taalmodel via de API van OpenAI verbetert het voorstel van de vaste regels: een nettere functietitel, andere namen
+voor de functie (ook de Engelse, voor zoeken in de EU) en eisen uit een vacature zonder vaste opbouw. Het staat
+standaard uit.
 
-```bash
-docker compose --profile ai up -d                          # start ook Ollama
-docker compose exec ollama ollama pull ministral-3:3b       # één keer het model downloaden (± 3 GB)
-```
+**Let op:** OpenAI is een Amerikaanse dienst. Naar het model gaat alleen de vacaturetekst zonder contactgegevens (zie
+**Invoer** hieronder), nooit gegevens van kandidaten. Dit wijkt af van "het taalmodel draait lokaal" in `AGENTS.md`
+§3 en de AOE (§4.3).
 
-Zet daarna in `.env`: `AI_ENABLED=true` en `OLLAMA_MODEL=ministral-3:3b` (het voorbeeld; de keuze staat in
-`docs/referentie/modelkeuze-taalmodel.md`), en herstart de backend.
+Zet in `.env`: `AI_ENABLED=true`, `OPENAI_API_KEY=<sleutel van platform.openai.com>` en `OPENAI_MODEL` (bijv.
+`gpt-4.1-mini`), en herstart de backend. De sleutel staat alleen in `.env`: nooit in de code of de log.
 
 | Instelling | Standaard | Wat |
 |---|---|---|
 | `AI_ENABLED` | `false` | Het taalmodel gebruiken |
-| `OLLAMA_URL` | – | Adres van Ollama (Docker Compose: `http://ollama:11434`) |
-| `OLLAMA_MODEL` | – | Het model, bijv. `ministral-3:3b` |
-| `AI_TIMEOUT_SECONDS` | `180` | Zo lang mag het model over één vacature doen (zonder videokaart ruim een minuut) |
+| `OPENAI_API_KEY` | – | De sleutel van OpenAI (alleen in `.env`) |
+| `OPENAI_MODEL` | – | Het model, bijv. `gpt-4.1-mini` |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Adres van de API |
+| `AI_TIMEOUT_SECONDS` | `60` | Zo lang mag het model over één vacature doen |
 
 - **Lange taak:** een analyse geeft `202` en loopt op de achtergrond (`services/vacancy_analyses.py`). Alleen in het
-  geheugen, max. een kwartier, alleen voor de eigen gebruiker. Het model doet één vacature tegelijk; per gebruiker
-  lopen er max. twee (daarboven `429`).
+  geheugen, max. een kwartier, alleen voor de eigen gebruiker. Er lopen max. vier analyses tegelijk naar OpenAI; per
+  gebruiker max. twee (daarboven `429`).
 - **Invoer** (`app/ai/vacancy.py`): naar het model gaan alleen de titel, de inleiding, de taken en de eisen. Delen over
   contact, sollicitatie, organisatie en arbeidsvoorwaarden vallen weg; e-mailadressen, telefoonnummers en links ook.
 - **Prompt-injectie** (OWASP LLM01): de vacature staat tussen `<vacancy>`-tekens, de prompt zegt dat opdrachten erin
-  genegeerd worden, en het antwoord moet JSON zijn volgens een vast schema. Een functietitel moet bovenaan de
+  genegeerd worden, en het antwoord moet JSON zijn volgens een vast schema (Structured Outputs, `strict`). Een functietitel moet bovenaan de
   vacature staan en een eis of certificaat bij de eisen; anders valt hij af.
-- **Terugval:** mislukt het (model weg, te traag, geen geldig antwoord), dan blijft het voorstel van de regels staan,
+- **Terugval:** mislukt het (sleutel fout, tegoed op, te traag, geen geldig antwoord), dan blijft het voorstel van de regels staan,
   met een melding voor de recruiter. De reden staat in het foutenlog van scherm 8.
 - **Prompt met versie:** `app/ai/prompts/vacancy_profile_v1.md`. Een nieuwe prompt = een nieuw bestand. Model en
   promptversie staan in de log en in het antwoord (`modelVersion`).
 - **Log:** model, duur, aantallen tokens en eisen. Nooit tekst uit de vacature of uit het antwoord van het model.
-- **Status:** met het taalmodel aan heeft `GET /api/v1/health` de check `ai-model` (draait Ollama en is het model
-  gedownload; kost geen rekentijd, 30 seconden onthouden).
-- **Modellen vergelijken:** `python -m scripts.compare_models --models <model> <model>` meet op zes verzonnen vacatures
-  (`tests/fixtures/vacatures/`) of functie, niveau en eisen kloppen, en hoe lang het duurt.
+- **Status:** met het taalmodel aan heeft `GET /api/v1/health` de check `ai-model` (werkt de sleutel en bestaat het
+  model; kost geen tegoed, 30 seconden onthouden).
+- **Modellen vergelijken:** `OPENAI_API_KEY=... python -m scripts.compare_models --models <model> <model>` meet op
+  zes verzonnen vacatures (`tests/fixtures/vacatures/`) of functie, niveau en eisen kloppen, en hoe lang het duurt.
 
 ## Export (scherm 7, #163)
 

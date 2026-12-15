@@ -19,9 +19,8 @@ Alles staat in één resourcegroep in **West Europe** (Nederland). Het sjabloon 
 | Images | Azure Container Registry (Basic), of een bestaande via `AZURE_EXISTING_REGISTRY` | Apps halen images op met een eigen identiteit, zonder wachtwoord |
 | Logs | Log Analytics (30 dagen) | Onze logs bevatten geen persoonsgegevens |
 
-Nog niet in Azure: het taalmodel (Ollama, `AI_ENABLED=false`) en Prometheus + Grafana (#173). Ollama kan later als interne
-Container App erbij, met een T4-GPU (kan in West Europe, vraagt quotum) of op CPU (traag). Het model moet dan op Azure
-Files staan, anders is het weg na een herstart.
+Nog niet in Azure: het taalmodel (OpenAI, `AI_ENABLED=false`) en Prometheus + Grafana (#173). Voor het taalmodel moeten
+`OPENAI_API_KEY` (als secret) en `OPENAI_MODEL` nog naar de backend-app; daarna kan `aiEnabled` aan.
 
 ## Eenmalig instellen
 
