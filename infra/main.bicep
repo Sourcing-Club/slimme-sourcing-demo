@@ -28,9 +28,6 @@ param searxngExists bool = false
 @secure()
 param postgresPassword string
 
-@description('Geheim van SearXNG. Komt uit een GitHub-secret, nooit uit de repo.')
-@secure()
-param searxngSecret string
 
 param postgresUser string = 'sourcing'
 param postgresDb string = 'sourcing'
@@ -45,6 +42,9 @@ param frontendAppName string = ''
 param aiEnabled bool = false
 
 var suffix = uniqueString(resourceGroup().id)
+// Geheim van SearXNG: afgeleid van het databasewachtwoord, dus vast per omgeving en niet te raden zonder dat wachtwoord.
+// Zo is er geen apart secret nodig. SearXNG is alleen intern bereikbaar.
+var searxngSecret = '${uniqueString(postgresPassword, 'searxng-1')}${uniqueString(postgresPassword, 'searxng-2')}'
 var tags = { 'azd-env-name': environmentName }
 // Tijdelijk image voor de allereerste keer, tot `azd deploy` het echte image zet.
 // Dat image luistert op poort 80; daarom staat targetPort de eerste keer ook op 80.

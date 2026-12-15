@@ -5,7 +5,6 @@
     "environmentName": { "value": "${AZURE_ENV_NAME}" },
     "location": { "value": "${AZURE_LOCATION}" },
     "postgresPassword": { "value": "${POSTGRES_PASSWORD}" },
-    "searxngSecret": { "value": "${SEARXNG_SECRET}" },
     "containerAppsEnvironmentName": { "value": "${AZURE_CONTAINER_APPS_ENVIRONMENT=}" },
     "frontendAppName": { "value": "${AZURE_FRONTEND_APP=}" },
     "existingRegistryName": { "value": "${AZURE_EXISTING_REGISTRY=}" },

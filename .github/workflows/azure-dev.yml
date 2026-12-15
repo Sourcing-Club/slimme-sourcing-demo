@@ -57,7 +57,6 @@ jobs:
         run: azd provision --no-prompt
         env:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          SEARXNG_SECRET: ${{ secrets.SEARXNG_SECRET }}
 
       # De drie images bouwen, in de eigen registry zetten (in de EU, niet op Docker Hub) en de apps bijwerken.
       # De backend werkt bij het starten zelf de database bij (alembic).
@@ -69,7 +68,6 @@ jobs:
       - name: Eerste uitrol afmaken
         env:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          SEARXNG_SECRET: ${{ secrets.SEARXNG_SECRET }}
         run: |
           if [ "$(azd env get-value APPS_WERE_NEW)" = "true" ]; then
             azd provision --no-prompt

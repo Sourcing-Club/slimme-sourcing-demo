@@ -35,7 +35,6 @@ azd env set AZURE_LOCATION westeurope
 azd env set AZURE_SUBSCRIPTION_ID <id-van-het-NVWA-abonnement>
 azd env set AZURE_RESOURCE_GROUP rg-sourcing-demo
 azd env set POSTGRES_PASSWORD "$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
-azd env set SEARXNG_SECRET "$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
 # Optioneel: een Container Registry die al in rg-sourcing-demo staat (anders maakt het sjabloon er een):
 # azd env set AZURE_EXISTING_REGISTRY <naam-registry>
 # Optioneel, als je een bestaande omgeving of frontend-app wilt gebruiken:
@@ -50,7 +49,7 @@ azd pipeline config                                     # kies GitHub
 - een app-registratie (service principal) maken voor GitHub, met een *federated credential* (OIDC) voor deze branch;
 - die rollen geven op het abonnement (standaard Contributor en User Access Administrator);
 - in GitHub de variabelen `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_ENV_NAME`,
-  `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP` (en `AZURE_EXISTING_REGISTRY` als je die zette) zetten, en de secrets `POSTGRES_PASSWORD` en `SEARXNG_SECRET`.
+  `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP` (en `AZURE_EXISTING_REGISTRY` als je die zette) zetten, en het secret `POSTGRES_PASSWORD`. Het geheim van SearXNG maakt het sjabloon zelf.
 
 **Sandbox: alles blijft in `rg-sourcing-demo`.** Het sjabloon (`targetScope = 'resourceGroup'`) maakt niets buiten die
 resourcegroep, en `azd provision` heeft met `AZURE_RESOURCE_GROUP` alleen rechten op de resourcegroep nodig

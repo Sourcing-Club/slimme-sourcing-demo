@@ -41,4 +41,3 @@ pipeline:
     - AZURE_EXISTING_REGISTRY
   secrets:
     - POSTGRES_PASSWORD
-    - SEARXNG_SECRET
