@@ -16,7 +16,7 @@ Alles staat in één resourcegroep in **West Europe** (Nederland). Het sjabloon 
 | Backend | Container App (precies 1 replica) | Alleen binnen de omgeving |
 | SearXNG | Container App (image met `searxng/settings.yml`) | Alleen binnen de omgeving. Nooit publiek: de limiter staat uit |
 | Database | Azure Database for PostgreSQL Flexible Server (B1ms) | Alleen via het privénetwerk, geen publiek adres |
-| Images | Azure Container Registry (Basic) | Apps halen images op met een eigen identiteit, zonder wachtwoord |
+| Images | Azure Container Registry (Basic), of een bestaande via `AZURE_EXISTING_REGISTRY` | Apps halen images op met een eigen identiteit, zonder wachtwoord |
 | Logs | Log Analytics (30 dagen) | Onze logs bevatten geen persoonsgegevens |
 
 Nog niet in Azure: het taalmodel (Ollama, `AI_ENABLED=false`) en Prometheus + Grafana (#173). Ollama kan later als interne
@@ -36,6 +36,8 @@ azd env set AZURE_SUBSCRIPTION_ID <id-van-het-NVWA-abonnement>
 azd env set AZURE_RESOURCE_GROUP rg-sourcing-demo
 azd env set POSTGRES_PASSWORD "$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 azd env set SEARXNG_SECRET "$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+# Optioneel: een Container Registry die al in rg-sourcing-demo staat (anders maakt het sjabloon er een):
+# azd env set AZURE_EXISTING_REGISTRY <naam-registry>
 # Optioneel, als je een bestaande omgeving of frontend-app wilt gebruiken:
 # azd env set AZURE_CONTAINER_APPS_ENVIRONMENT <naam>
 # azd env set AZURE_FRONTEND_APP <naam>
@@ -48,7 +50,7 @@ azd pipeline config                                     # kies GitHub
 - een app-registratie (service principal) maken voor GitHub, met een *federated credential* (OIDC) voor deze branch;
 - die rollen geven op het abonnement (standaard Contributor en User Access Administrator);
 - in GitHub de variabelen `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_ENV_NAME`,
-  `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP` zetten, en de secrets `POSTGRES_PASSWORD` en `SEARXNG_SECRET`.
+  `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP` (en `AZURE_EXISTING_REGISTRY` als je die zette) zetten, en de secrets `POSTGRES_PASSWORD` en `SEARXNG_SECRET`.
 
 **Sandbox: alles blijft in `rg-sourcing-demo`.** Het sjabloon (`targetScope = 'resourceGroup'`) maakt niets buiten die
 resourcegroep, en `azd provision` heeft met `AZURE_RESOURCE_GROUP` alleen rechten op de resourcegroep nodig

@@ -81,7 +81,12 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' 
   tags: tags
 }
 
-resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
+@description('Naam van een Container Registry die al in deze resourcegroep staat. Leeg = het sjabloon maakt er een.')
+param existingRegistryName string = ''
+
+var useExistingRegistry = !empty(existingRegistryName)
+
+resource registryNew 'Microsoft.ContainerRegistry/registries@2023-07-01' = if (!useExistingRegistry) {
   name: names.registry
   location: location
   tags: tags
@@ -91,12 +96,31 @@ resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
   }
 }
 
-// Rol 'AcrPull' (vaste id van Azure).
+resource registryExisting 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = if (useExistingRegistry) {
+  name: existingRegistryName
+}
+
+var registryName = useExistingRegistry ? existingRegistryName : names.registry
+var registryLoginServer = useExistingRegistry
+  ? registryExisting!.properties.loginServer
+  : registryNew!.properties.loginServer
+
+// Rol 'AcrPull' (vaste id van Azure): de apps mogen images uit de registry halen.
 var acrPullRoleId = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7f951dda-4ed3-4680-a7ca-43fe172d538d')
 
-resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(registry.id, identity.id, acrPullRoleId)
-  scope: registry
+resource acrPullNew 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!useExistingRegistry) {
+  name: guid(resourceGroup().id, names.registry, identity.id, acrPullRoleId)
+  scope: registryNew
+  properties: {
+    roleDefinitionId: acrPullRoleId
+    principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource acrPullExisting 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (useExistingRegistry) {
+  name: guid(resourceGroup().id, existingRegistryName, identity.id, acrPullRoleId)
+  scope: registryExisting
   properties: {
     roleDefinitionId: acrPullRoleId
     principalId: identity.properties.principalId
@@ -209,7 +233,7 @@ resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
 }
 
 var frontendUrl = 'https://${names.frontend}.${environment.properties.defaultDomain}'
-var registryConfig = [{ server: registry.properties.loginServer, identity: identity.id }]
+var registryConfig = [{ server: registryLoginServer, identity: identity.id }]
 var identityConfig = {
   type: 'UserAssigned'
   userAssignedIdentities: { '${identity.id}': {} }
@@ -248,7 +272,7 @@ resource searxng 'Microsoft.App/containerApps@2024-03-01' = {
       scale: { minReplicas: 1, maxReplicas: 1 }
     }
   }
-  dependsOn: [acrPull]
+  dependsOn: [acrPullNew, acrPullExisting]
 }
 
 // Backend: alleen intern. Precies één replica: één proces = één gedeelde limiet per externe dienst (backend/Dockerfile).
@@ -303,7 +327,7 @@ resource backend 'Microsoft.App/containerApps@2024-03-01' = {
       scale: { minReplicas: 1, maxReplicas: 1 }
     }
   }
-  dependsOn: [acrPull, postgresDatabase]
+  dependsOn: [acrPullNew, acrPullExisting, postgresDatabase]
 }
 
 // Frontend: het enige dat publiek is (https, het certificaat regelt Azure).
@@ -343,12 +367,12 @@ resource frontend 'Microsoft.App/containerApps@2024-03-01' = {
       scale: { minReplicas: 1, maxReplicas: 2 }
     }
   }
-  dependsOn: [acrPull]
+  dependsOn: [acrPullNew, acrPullExisting]
 }
 
 // azd leest deze uitvoer: naar deze registry pusht `azd deploy` de images.
-output AZURE_CONTAINER_REGISTRY_ENDPOINT string = registry.properties.loginServer
-output AZURE_CONTAINER_REGISTRY_NAME string = registry.name
+output AZURE_CONTAINER_REGISTRY_ENDPOINT string = registryLoginServer
+output AZURE_CONTAINER_REGISTRY_NAME string = registryName
 output SERVICE_FRONTEND_URL string = frontendUrl
 // true bij de allereerste uitrol: de workflow draait dan na `azd deploy` nog één keer `azd provision`, zodat de
 // poorten en de controles van de echte images aan gaan.

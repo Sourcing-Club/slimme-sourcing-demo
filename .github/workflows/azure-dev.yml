@@ -36,6 +36,8 @@ jobs:
       # Optioneel: namen van een omgeving en frontend-app die al in Azure staan. Leeg = de namen uit infra/main.bicep.
       AZURE_CONTAINER_APPS_ENVIRONMENT: ${{ vars.AZURE_CONTAINER_APPS_ENVIRONMENT }}
       AZURE_FRONTEND_APP: ${{ vars.AZURE_FRONTEND_APP }}
+      # Optioneel: naam van een Container Registry die al in de resourcegroep staat. Leeg = het sjabloon maakt er een.
+      AZURE_EXISTING_REGISTRY: ${{ vars.AZURE_EXISTING_REGISTRY }}
 
     steps:
       - uses: actions/checkout@v7

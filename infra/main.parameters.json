@@ -8,6 +8,7 @@
     "searxngSecret": { "value": "${SEARXNG_SECRET}" },
     "containerAppsEnvironmentName": { "value": "${AZURE_CONTAINER_APPS_ENVIRONMENT=}" },
     "frontendAppName": { "value": "${AZURE_FRONTEND_APP=}" },
+    "existingRegistryName": { "value": "${AZURE_EXISTING_REGISTRY=}" },
     "frontendExists": { "value": "${SERVICE_FRONTEND_RESOURCE_EXISTS=false}" },
     "backendExists": { "value": "${SERVICE_BACKEND_RESOURCE_EXISTS=false}" },
     "searxngExists": { "value": "${SERVICE_SEARXNG_RESOURCE_EXISTS=false}" }
