@@ -1,0 +1,103 @@
+# Uitrol naar Azure
+
+De app draait in Azure Container Apps, in het Azure-abonnement van de NVWA. We gebruiken de
+[Azure Developer CLI](https://learn.microsoft.com/azure/developer/azure-developer-cli/pipeline-github-actions) (`azd`,
+[azure.yaml](../azure.yaml)). Elke push op de branch **`ACC`** (acceptatie) rolt GitHub Actions uit naar de acceptatieomgeving in Azure
+([azure-dev.yml](../.github/workflows/azure-dev.yml)). Keuze van 15-12-2026: GitHub Actions, geen Azure DevOps, omdat de
+checks en de verplichte reviews daar al staan (#155).
+
+## Wat er in Azure staat
+
+Alles staat in één resourcegroep in **West Europe** (Nederland). Het sjabloon is [infra/main.bicep](../infra/main.bicep).
+
+| Onderdeel | Azure-dienst | Bereikbaar |
+|---|---|---|
+| Frontend | Container App | Publiek, alleen https |
+| Backend | Container App (precies 1 replica) | Alleen binnen de omgeving |
+| SearXNG | Container App (image met `searxng/settings.yml`) | Alleen binnen de omgeving. Nooit publiek: de limiter staat uit |
+| Database | Azure Database for PostgreSQL Flexible Server (B1ms) | Alleen via het privénetwerk, geen publiek adres |
+| Images | Azure Container Registry (Basic), of een bestaande via `AZURE_EXISTING_REGISTRY` | Apps halen images op met een eigen identiteit, zonder wachtwoord |
+| Logs | Log Analytics (30 dagen) | Onze logs bevatten geen persoonsgegevens |
+
+Nog niet in Azure: het taalmodel (OpenAI, `AI_ENABLED=false`) en Prometheus + Grafana (#173). Voor het taalmodel moeten
+`OPENAI_API_KEY` (als secret) en `OPENAI_MODEL` nog naar de backend-app; daarna kan `aiEnabled` aan.
+
+## Eenmalig instellen
+
+Doe dit op je eigen computer, in de map van de repo, op de branch `ACC` (`azd pipeline config` maakt de OIDC-koppeling voor de branch waar je op staat). Nodig:
+[azd](https://learn.microsoft.com/azure/developer/azure-developer-cli/install-azd) en Docker.
+
+```bash
+azd auth login
+azd env new acc                                         # naam van de azd-omgeving: acceptatie
+azd env set AZURE_LOCATION westeurope
+azd env set AZURE_SUBSCRIPTION_ID <id-van-het-NVWA-abonnement>
+azd env set AZURE_RESOURCE_GROUP rg-sourcing-demo
+azd env set POSTGRES_PASSWORD "$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+# Optioneel: een Container Registry die al in rg-sourcing-demo staat (anders maakt het sjabloon er een):
+# azd env set AZURE_EXISTING_REGISTRY <naam-registry>
+# Optioneel, als je een bestaande omgeving of frontend-app wilt gebruiken:
+# azd env set AZURE_CONTAINER_APPS_ENVIRONMENT <naam>
+# azd env set AZURE_FRONTEND_APP <naam>
+
+azd pipeline config                                     # kies GitHub
+```
+
+`azd pipeline config` doet in één keer:
+
+- een app-registratie (service principal) maken voor GitHub, met een *federated credential* (OIDC) voor deze branch;
+- die rollen geven op het abonnement (standaard Contributor en User Access Administrator);
+- in GitHub de variabelen `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_ENV_NAME`,
+  `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP` (en `AZURE_EXISTING_REGISTRY` als je die zette) zetten, en het secret `POSTGRES_PASSWORD`. Het geheim van SearXNG maakt het sjabloon zelf.
+
+**Sandbox: alles blijft in `rg-sourcing-demo`.** Het sjabloon (`targetScope = 'resourceGroup'`) maakt niets buiten die
+resourcegroep, en `azd provision` heeft met `AZURE_RESOURCE_GROUP` alleen rechten op de resourcegroep nodig
+([bron](https://learn.microsoft.com/azure/developer/azure-developer-cli/resource-group-scoped-deployments)). Alleen
+`azd pipeline config` wil standaard rollen op het hele abonnement geven. In een sandbox lukt dat meestal niet: volg dan
+*Zonder azd pipeline config* hieronder.
+
+**Rechten.** Daarvoor moet je in Entra ID een app-registratie mogen maken en op het abonnement rollen mogen geven. Bij de
+NVWA mag dat vaak alleen IT. Dan maakt IT de app-registratie (liefst met rollen op alleen `rg-sourcing-demo`) en geef je
+die mee: `azd pipeline config --principal-id <id>`. Zelf de stappen doen kan ook: zie *Zonder azd pipeline config*.
+
+Zolang `AZURE_CLIENT_ID` leeg is, slaat de workflow alles over. Er gaat dus niets mis voordat Azure klaar is.
+
+### Zonder azd pipeline config
+
+1. App-registratie met federated credential: issuer `https://token.actions.githubusercontent.com`, subject
+   `repo:Sourcing-Club/slimme-sourcing-demo:ref:refs/heads/ACC`, audience `api://AzureADTokenExchange`.
+2. Rollen op `rg-sourcing-demo`: **Contributor** en **Role Based Access Control Administrator** (die laatste geeft de apps
+   het recht `AcrPull` op de registry).
+3. Resource providers: `Microsoft.App`, `Microsoft.ContainerRegistry`, `Microsoft.DBforPostgreSQL`, `Microsoft.Network`,
+   `Microsoft.OperationalInsights`.
+4. In GitHub (Settings → Secrets and variables → Actions) de variabelen en secrets van hierboven met de hand zetten.
+
+## Wat de workflow doet
+
+1. Inloggen bij Azure met OIDC (een kortlevend token per run, geen wachtwoord in GitHub).
+2. `azd provision`: registry, netwerk, database, logs en de apps bijwerken ([infra/main.bicep](../infra/main.bicep)).
+3. `azd deploy`: de images van frontend, backend en SearXNG bouwen, in de registry zetten en in de apps zetten.
+4. Alleen de eerste keer: nog één keer `azd provision`. Bij de eerste provision draaide er een voorbeeld-image; nu gaan de
+   echte poorten en de controles (`/health`, `/login`) aan.
+5. Rooktest: de loginpagina moet binnen 3 minuten antwoorden. Het adres staat in de samenvatting van de run.
+
+Nieuwe versie naar ACC: merge eerst in `prototype/iteration-2` (met review en groene checks), zet die versie daarna op `ACC`. Handmatig opnieuw uitrollen: Actions → *Uitrol Azure* → *Run workflow*. Vanaf je eigen computer kan ook: `azd up`.
+
+## Eerste gebruiker aanmaken
+
+Testaccounts (`seed-test-users`) horen niet in Azure. Maak een echte gebruiker aan in de backend-container:
+
+```bash
+az containerapp exec --resource-group rg-sourcing-demo --name ca-sourcing-backend \
+  --command "python -m app.cli create-user naam@voorbeeld.nl --role admin"
+```
+
+Het wachtwoord wordt gevraagd en komt niet in de shell-geschiedenis.
+
+## Let op
+
+- **Data blijft in de EU** (West Europe), maar Microsoft is een Amerikaans bedrijf (CLOUD Act). Neem die afweging op in
+  het adviesrapport en in AOE §4.3.
+- **Kosten:** de database, de registry en drie apps die altijd aan staan kosten samen elke maand geld, ook als niemand de
+  app gebruikt. Reken het na met de Azure-prijscalculator en zet de app uit als hij niet nodig is.
+- **Niets publiek behalve de frontend.** Zet nooit `external: true` op de backend of op SearXNG.
