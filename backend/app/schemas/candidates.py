@@ -48,6 +48,8 @@ class Candidate(ApiModel):
     id: UUID
     search_id: UUID
     name: str
+    # Openbaar e-mailadres uit de bron (bijv. ORCID). Leeg als de bron er geen gaf.
+    email: str = ""
     # Functie en werkgever, bijv. 'Inspecteur natuur bij Provincie Voorbeeld'.
     headline: str
     country: str

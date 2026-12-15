@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app import __version__
 from app.api.deps import current_user
 from app.main import create_app
-from tests.helpers import OPENAI_URL, TEST_KEY, TEST_MODEL, FakeOpenAI, fake_user
+from tests.helpers import OPENWEBUI_API_KEY, OPENWEBUI_URL, TEST_MODEL, FakeOpenWebUI, fake_user
 
 
 def test_health_is_down_when_database_is_unreachable(client: TestClient) -> None:
@@ -52,15 +52,18 @@ def test_system_health_is_always_200_with_the_state_per_part(admin_client: TestC
 
 @pytest.mark.parametrize(("models", "state"), [([TEST_MODEL], "up"), (["ander-model:1b"], "down")])
 def test_system_health_shows_the_ai_model_when_it_is_on(make_settings, models: list[str], state: str) -> None:
-    fake = FakeOpenAI()
-    fake.models = models
+    server = FakeOpenWebUI()
+    server.models = models
     settings = make_settings(
-        ai_enabled=True, openai_base_url=OPENAI_URL, openai_model=TEST_MODEL, openai_api_key=TEST_KEY
+        ai_enabled=True,
+        openwebui_url=OPENWEBUI_URL,
+        openwebui_api_key=OPENWEBUI_API_KEY,
+        openwebui_model=TEST_MODEL,
     )
-    app = create_app(settings, transport=httpx2.MockTransport(fake))
+    app = create_app(settings, transport=httpx2.MockTransport(server))
     app.dependency_overrides[current_user] = lambda: fake_user("admin")
     with TestClient(app) as client:
         checks = client.get("/api/v1/health").json()["checks"]
 
     # Zonder taalmodel staat er geen check 'ai-model' (zie de test hierboven); met taalmodel wel.
-    assert checks[-1] == {"id": "ai-model", "name": "AI-model (OpenAI)", "state": state}
+    assert checks[-1] == {"id": "ai-model", "name": "AI-model (Open WebUI)", "state": state}

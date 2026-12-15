@@ -1,0 +1,4 @@
+- searchTerms: 1 to 5 job titles to search for candidates with, the best first.
+  - The first is the job title as people in this profession write it on their own (LinkedIn) profile, in the language of the vacancy. Leave out hours, salary scale, location, the employer and words like "vacature". Example: "Banketbakker (32 uur) - Bakkerij X" becomes "Banketbakker".
+  - Then other common names for the same job: synonyms in the language of the vacancy and the usual English job title. Example for "Banketbakker": ["Banketbakker", "Pastry chef", "Patissier"].
+  - Short job titles only (at most 6 words), no sentences, no skills.

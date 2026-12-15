@@ -51,7 +51,7 @@ describe("SystemStatus", () => {
     expect(cardStatuses()).toEqual([
       ["Backend / API", "Werkt"],
       ["Database", "Werkt"],
-      ["AI-model (Ollama)", "Werkt"],
+      ["AI-model (Open WebUI)", "Werkt"],
       ["ORCID", "Werkt"],
       ["GitHub", "Storing"],
     ]);

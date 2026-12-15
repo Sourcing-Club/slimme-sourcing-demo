@@ -25,7 +25,7 @@ Staat iets niet in deze bestanden? **Vraag het.** Ga niet gokken.
 - **Mens beslist.** De app keurt nooit zelf een kandidaat goed en verstuurt nooit zelf een mail (AI-verordening, hoog risico).
 - **AI-label.** Elke tekst die door AI is gemaakt, krijgt in de interface een zichtbaar AI-label.
 - **Geen XSS.** Tekst van bronnen en van het taalmodel nooit als HTML tonen (`dangerouslySetInnerHTML` is verboden).
-- **Data blijft in de EU.** Het taalmodel draait lokaal (Ollama). Geen externe AI-dienst of tracking toevoegen.
+- **Data blijft in de EU.** Het taalmodel draait in onze eigen Open WebUI (eigen server in de EU). Geen externe AI-dienst of tracking toevoegen.
 - **Logs zonder persoonsgegevens.** Log met een `correlationId`, niet met namen of profielen.
 - **Inloggen:** eigen login (geen Entra ID). Wachtwoorden gehasht, sessie in een HTTPOnly-cookie, max. 8 uur.
 
@@ -35,7 +35,7 @@ Staat iets niet in deze bestanden? **Vraag het.** Ga niet gokken.
 |---|---|
 | Frontend | Next.js (App Router) + TypeScript, NL Design System, TanStack Query (serverdata), Zustand (ingelogde gebruiker) |
 | Backend | Python + FastAPI, PostgreSQL |
-| AI | Lokaal open-weight model via Ollama |
+| AI | Open-weight model via onze eigen Open WebUI (OpenAI-compatibele API); matching met Kev (lokaal) |
 | Draaien | Docker Compose (lokaal) |
 | Monitoring | `/health`, Prometheus + Grafana, gestructureerde logging |
 | Tests | Vitest + Testing Library + MSW (frontend), pytest (backend), Playwright (e2e), axe + Lighthouse |

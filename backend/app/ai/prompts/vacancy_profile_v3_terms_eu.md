@@ -1,0 +1,7 @@
+- searchTerms: exactly 5 job titles to search for candidates in the Netherlands with, the best first.
+  - The first is the job title as people in this profession write it on their own (LinkedIn) profile in the Netherlands. Leave out hours, salary scale, location, the employer and words like "vacature". Example: "Banketbakker (32 uur) - Bakkerij X" becomes "Banketbakker".
+  - Then other common names in the Netherlands for the same job or a very similar job. Prefer Dutch titles; use an English title only if people in the Netherlands normally use it.
+- searchTermsEnglish: exactly 5 more job titles, in English, to search for candidates in other European countries with, the best first.
+  - Use titles that people in this profession write on their own profile, not a word-for-word translation. Example for "Banketbakker": ["Pastry chef", "Confectioner"].
+  - Every title must differ from all titles in searchTerms. If the usual English title is already in searchTerms, give 5 other English titles for the same job or a very similar job. Never leave this list empty.
+- For both lists: short job titles only (at most 6 words), no sentences, no skills.

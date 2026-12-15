@@ -1,11 +1,11 @@
-"""Client voor het taalmodel via de API van OpenAI: binnen een limiet, met een time-out en nette Nederlandse fouten.
+"""Client voor het taalmodel via Open WebUI: binnen een limiet, met een time-out en nette Nederlandse fouten.
 
-Het antwoord moet JSON zijn volgens een schema dat we meesturen (Structured Outputs, `response_format`). OpenAI dwingt
-die vorm af; de inhoud controleren we daarna zelf (app/ai/vacancy.py).
+Open WebUI draait op een eigen server (niet bij een externe AI-dienst) en heeft een API zoals die van OpenAI:
+`POST /api/chat/completions` en `GET /api/models`, met een API-sleutel uit Open WebUI (Instellingen → Account).
 
-Let op: OpenAI is een Amerikaanse dienst. Naar het model gaat alleen de vacaturetekst zonder contactgegevens
-(`model_input` in app/ai/vacancy.py), nooit gegevens van kandidaten. De sleutel (OPENAI_API_KEY) staat alleen in .env.
-In de log komen alleen het model, de duur en aantallen: nooit de prompt, het antwoord of de sleutel.
+Het antwoord moet JSON zijn volgens een schema dat we meesturen (`response_format`). Open WebUI geeft dat door aan
+het model; de inhoud controleren we daarna zelf (app/ai/vacancy.py). In de log komen alleen het model, de duur en
+aantallen: nooit de prompt, het antwoord of de sleutel.
 """
 
 import json
@@ -14,7 +14,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
-from urllib.parse import quote
 
 import httpx2
 
@@ -27,18 +26,17 @@ HEALTH_TIMEOUT_SECONDS = 3.0
 HEALTH_TTL_SECONDS = 30.0
 
 SWITCHED_OFF = "Het taalmodel staat uit (AI_ENABLED)."
-NOT_CONFIGURED = "Het taalmodel is niet ingesteld (OPENAI_API_KEY of OPENAI_MODEL ontbreekt)."
+NOT_CONFIGURED = "Het taalmodel is niet ingesteld (OPENWEBUI_URL, OPENWEBUI_API_KEY of OPENWEBUI_MODEL ontbreekt)."
 
 
 class AiErrorKind(StrEnum):
-    NOT_CONFIGURED = "not_configured"  # staat uit, of sleutel of model ontbreekt
-    AUTH_FAILED = "auth_failed"  # OpenAI weigert de sleutel
-    QUOTA_EXHAUSTED = "quota_exhausted"  # het tegoed of budget is op
+    NOT_CONFIGURED = "not_configured"  # staat uit, of adres, sleutel of model ontbreekt
+    AUTH_FAILED = "auth_failed"  # Open WebUI weigert de sleutel
     RATE_LIMITED = "rate_limited"  # te veel verzoeken, ook na opnieuw proberen
-    UNREACHABLE = "unreachable"  # OpenAI is niet bereikbaar
+    UNREACHABLE = "unreachable"  # Open WebUI is niet bereikbaar
     TIMEOUT = "timeout"  # geen antwoord binnen AI_TIMEOUT_SECONDS
-    MODEL_MISSING = "model_missing"  # het model bestaat niet, of de sleutel mag het niet gebruiken
-    BAD_RESPONSE = "bad_response"  # fout van OpenAI, of geen geldig antwoord
+    MODEL_MISSING = "model_missing"  # het model staat niet in Open WebUI, of de sleutel mag het niet gebruiken
+    BAD_RESPONSE = "bad_response"  # fout van Open WebUI, of geen geldig antwoord
 
 
 class AiError(Exception):
@@ -54,14 +52,13 @@ class AiError(Exception):
 @dataclass(frozen=True)
 class ChatResult:
     data: dict[str, Any]
-    # Het model zoals OpenAI het noemt, met versie (bijv. 'gpt-4.1-mini-2025-04-14').
     model: str
     prompt_tokens: int | None
     output_tokens: int | None
     duration_ms: float
 
 
-class OpenAIClient:
+class OpenWebUIClient:
     """Eén exemplaar per proces (app.state.ai), gedeeld door alle gebruikers."""
 
     def __init__(
@@ -85,25 +82,25 @@ class OpenAIClient:
 
     @property
     def model(self) -> str:
-        return self._settings.openai_model or ""
+        return self._settings.openwebui_model or ""
 
     @property
     def timeout_seconds(self) -> int:
         return self._settings.ai_timeout_seconds
 
     @property
-    def _base_url(self) -> str:
-        return self._settings.openai_base_url.rstrip("/")
+    def _url(self) -> str:
+        return (self._settings.openwebui_url or "").rstrip("/")
 
     def _headers(self) -> dict[str, str]:
-        key = self._settings.openai_api_key
+        key = self._settings.openwebui_api_key
         return {"Authorization": f"Bearer {key.get_secret_value() if key else ''}"}
 
     def unavailable_reason(self) -> str | None:
         """None als het model gebruikt kan worden; anders waarom niet (staat uit, of is niet ingesteld)."""
         if not self.enabled:
             return SWITCHED_OFF
-        if not self._settings.openai_api_key or not self.model:
+        if not self._url or not self.model or self._settings.openwebui_api_key is None:
             return NOT_CONFIGURED
         return None
 
@@ -114,39 +111,41 @@ class OpenAIClient:
         body: dict[str, Any] = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "stream": False,
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {"name": "answer", "strict": True, "schema": strict_schema(schema)},
             },
-            # Zo veel mogelijk hetzelfde antwoord op dezelfde vacature: het model moet eisen letterlijk overnemen.
+            # Steeds hetzelfde antwoord op dezelfde vacature: het model moet eisen letterlijk kunnen overnemen.
             "temperature": 0,
-            "max_completion_tokens": max_tokens,
+            "max_tokens": max_tokens,
         }
         started = time.perf_counter()
         response = await self._post(body)
-        if response.status_code == 400 and "temperature" in response.text:
-            # Een model dat 'redeneert' accepteert alleen de standaardtemperatuur.
-            del body["temperature"]
+        if response.status_code == 400 and "response_format" in response.text:
+            # Het model achter Open WebUI kent geen JSON-schema: dan vragen we gewoon JSON, met het schema erbij.
+            body["response_format"] = {"type": "json_object"}
+            body["messages"][0]["content"] = (
+                f"{system}\n\nAnswer with JSON that follows this schema:\n{json.dumps(schema)}"
+            )
             response = await self._post(body)
         if response.status_code >= 400:
-            raise _error_for(response, self.model)
+            raise _error_for(response.status_code, self.model)
         payload: dict[str, Any] = {}
         try:
             payload = response.json()
             choice = payload["choices"][0]
             if choice.get("finish_reason") == "length":
                 raise AiError(AiErrorKind.BAD_RESPONSE, "Het antwoord van het taalmodel was te lang en is afgebroken.")
-            if choice["message"].get("refusal"):
-                raise AiError(AiErrorKind.BAD_RESPONSE, "Het taalmodel weigerde de vraag te beantwoorden.")
             data = json.loads(choice["message"]["content"])
         except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             data = None
         if not isinstance(data, dict):
             raise AiError(AiErrorKind.BAD_RESPONSE, "Het taalmodel gaf geen geldig antwoord.")
-        usage = payload.get("usage") or {}
+        usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
         return ChatResult(
             data=data,
-            model=str(payload.get("model") or self.model),
+            model=self.model,
             prompt_tokens=_count(usage.get("prompt_tokens")),
             output_tokens=_count(usage.get("completion_tokens")),
             duration_ms=round((time.perf_counter() - started) * 1000, 1),
@@ -155,7 +154,7 @@ class OpenAIClient:
     async def _post(self, body: dict[str, Any]) -> httpx2.Response:
         timeout = self.timeout_seconds
         request = self._http.build_request(
-            "POST", f"{self._base_url}/chat/completions", json=body, headers=self._headers(), timeout=timeout
+            "POST", f"{self._url}/api/chat/completions", json=body, headers=self._headers(), timeout=timeout
         )
         try:
             return await send_with_retry(self._http, self._limiter, request)
@@ -164,12 +163,12 @@ class OpenAIClient:
                 AiErrorKind.TIMEOUT, f"Het taalmodel gaf geen antwoord binnen {minutes_text(timeout)}."
             ) from None
         except httpx2.TransportError:
-            raise AiError(AiErrorKind.UNREACHABLE, "Kan OpenAI niet bereiken.") from None
+            raise AiError(AiErrorKind.UNREACHABLE, "Kan Open WebUI niet bereiken.") from None
 
     async def down_reason(self) -> str | None:
         """None als het model klaarstaat; anders een korte uitleg (voor `/api/v1/health`).
 
-        Kost geen tegoed: we vragen alleen de gegevens van het model op, hooguit elke 30 seconden.
+        Kost geen rekentijd: we vragen alleen de lijst met modellen op, hooguit elke 30 seconden.
         """
         if reason := self.unavailable_reason():
             return reason
@@ -180,25 +179,30 @@ class OpenAIClient:
         return reason
 
     async def _check_model(self) -> str | None:
-        url = f"{self._base_url}/models/{quote(self.model, safe='')}"
         try:
-            response = await self._http.get(url, headers=self._headers(), timeout=HEALTH_TIMEOUT_SECONDS)
+            response = await self._http.get(
+                f"{self._url}/api/models", headers=self._headers(), timeout=HEALTH_TIMEOUT_SECONDS
+            )
         except httpx2.TimeoutException:
-            return "OpenAI reageerde niet op tijd."
+            return "Open WebUI reageerde niet op tijd."
         except httpx2.TransportError:
-            return "Kan OpenAI niet bereiken."
-        if response.status_code == 200:
-            return None
+            return "Kan Open WebUI niet bereiken."
         if response.status_code in (401, 403):
-            return "OpenAI weigert de sleutel (OPENAI_API_KEY)."
-        if response.status_code == 404:
-            return f"Het model {self.model} bestaat niet bij OpenAI, of deze sleutel mag het niet gebruiken."
-        return f"OpenAI gaf een fout (HTTP {response.status_code})."
+            return "Open WebUI weigert de sleutel (OPENWEBUI_API_KEY)."
+        if response.status_code != 200:
+            return f"Open WebUI gaf een fout (HTTP {response.status_code})."
+        try:
+            ids = {entry.get("id") for entry in response.json()["data"]}
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return "Open WebUI gaf een onverwacht antwoord."
+        if self.model not in ids:
+            return f"Het model {self.model} staat niet in Open WebUI, of deze sleutel mag het niet gebruiken."
+        return None
 
 
 def strict_schema(schema: Any) -> Any:
-    """Het JSON-schema in de vorm die OpenAI eist voor `strict`: bij elk object `additionalProperties: false` en alle
-    velden verplicht, en zonder `title`. Zo kan het model geen velden weglaten of erbij verzinnen."""
+    """Het JSON-schema in de strikte vorm: bij elk object `additionalProperties: false` en alle velden verplicht, en
+    zonder `title`. Zo kan het model geen velden weglaten of erbij verzinnen."""
     if isinstance(schema, list):
         return [strict_schema(item) for item in schema]
     if not isinstance(schema, dict):
@@ -207,7 +211,7 @@ def strict_schema(schema: Any) -> Any:
     for key, value in schema.items():
         if key == "title":
             continue
-        if key in ("properties", "$defs"):
+        if key in ("properties", "$defs") and isinstance(value, dict):
             # Hier zijn de sleutels namen van velden of definities, geen schema-woorden.
             result[key] = {name: strict_schema(item) for name, item in value.items()}
         else:
@@ -218,29 +222,17 @@ def strict_schema(schema: Any) -> Any:
     return result
 
 
-def _error_for(response: httpx2.Response, model: str) -> AiError:
-    status = response.status_code
+def _error_for(status: int, model: str) -> AiError:
     if status in (401, 403):
-        return AiError(AiErrorKind.AUTH_FAILED, "OpenAI weigert de sleutel. Controleer OPENAI_API_KEY.")
+        return AiError(AiErrorKind.AUTH_FAILED, "Open WebUI weigert de sleutel. Controleer OPENWEBUI_API_KEY.")
     if status == 404:
         return AiError(
             AiErrorKind.MODEL_MISSING,
-            f"Het model {model} bestaat niet bij OpenAI, of deze sleutel mag het niet gebruiken (OPENAI_MODEL).",
+            f"Het model {model} staat niet in Open WebUI, of deze sleutel mag het niet gebruiken (OPENWEBUI_MODEL).",
         )
-    if status == 429 and _error_code(response) == "insufficient_quota":
-        return AiError(AiErrorKind.QUOTA_EXHAUSTED, "Het tegoed bij OpenAI is op.")
     if status == 429:
-        return AiError(AiErrorKind.RATE_LIMITED, "OpenAI meldt te veel verzoeken. Probeer het zo opnieuw.")
+        return AiError(AiErrorKind.RATE_LIMITED, "Open WebUI meldt te veel verzoeken. Probeer het zo opnieuw.")
     return AiError(AiErrorKind.BAD_RESPONSE, f"Het taalmodel gaf een fout (HTTP {status}).")
-
-
-def _error_code(response: httpx2.Response) -> str | None:
-    """De foutcode van OpenAI (bijv. 'insufficient_quota'), zonder de rest van de tekst te gebruiken."""
-    try:
-        code = response.json()["error"]["code"]
-    except (ValueError, KeyError, TypeError):
-        return None
-    return code if isinstance(code, str) else None
 
 
 def _count(value: object) -> int | None:

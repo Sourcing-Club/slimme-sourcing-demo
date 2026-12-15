@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     # EXA_KEY of EXA_API_KEY, net als in exa_zoeken.py.
     exa_key: SecretStr | None = Field(default=None, validation_alias=AliasChoices("EXA_KEY", "EXA_API_KEY"))
 
+    # ORCID (open register van onderzoekers): staat aan als 'orcid' in ENABLED_SOURCES staat. Werkt zonder client
+    # (anoniem, max. 25.000 verzoeken per dag). Met een gratis "public API client" van orcid.org: 100.000 per dag.
+    orcid_client_id: str | None = None
+    orcid_client_secret: SecretStr | None = None
+
     # Cache van bronantwoorden in dagen (0 = uit). Er staan persoonsgegevens in, dus nooit langer dan de
     # bewaartermijn van kandidaten (28 dagen).
     cache_ttl_days: int = Field(default=7, ge=0, le=28)
@@ -68,20 +73,26 @@ class Settings(BaseSettings):
     # Zoveel zoekopdrachten mag één gebruiker per uur starten. Met Exa aan kost elke zoekopdracht tegoed.
     searches_per_hour: int = Field(default=20, ge=1, le=500)
 
-    # Taalmodel via de API van OpenAI (#167, app/ai/openai_client.py). Staat uit: het zoekprofiel komt dan uit vaste
-    # regels (services/vacancy.py). Staat het aan, dan gaat de vacaturetekst (zonder contactgegevens) naar OpenAI, een
-    # Amerikaanse dienst. Nooit gegevens van kandidaten.
+    # Taalmodel via Open WebUI (#167, app/ai/openwebui.py). Staat uit: het zoekprofiel komt dan uit vaste regels
+    # (services/vacancy.py). Open WebUI draait op een eigen server in de EU; er gaat niets naar een externe AI-dienst.
     ai_enabled: bool = False
-    # Alleen in .env, nooit in de code of de log.
-    openai_api_key: SecretStr | None = None
-    # Het model, bijv. 'gpt-4.1-mini'. Welke modellen de sleutel mag gebruiken, staat op platform.openai.com.
-    openai_model: str | None = None
-    openai_base_url: str = "https://api.openai.com/v1"
-    # Zo lang mag het model over één vacature doen.
-    ai_timeout_seconds: int = Field(default=60, ge=10, le=600)
+    # Adres van Open WebUI, zonder /api (bijv. 'https://openwebui.example.nl').
+    openwebui_url: str | None = None
+    # API-sleutel uit Open WebUI (Instellingen → Account → API-sleutels). Alleen in .env, nooit in code of log.
+    openwebui_api_key: SecretStr | None = None
+    # Het model zoals Open WebUI het noemt (id uit /api/models). Zie docs/referentie/modelkeuze-taalmodel.md.
+    openwebui_model: str | None = None
+    # Zo lang mag het model over één vacature doen. Op een server zonder videokaart kan dat ruim een minuut zijn.
+    ai_timeout_seconds: int = Field(default=180, ge=10, le=600)
     # Zo lang mag het beoordelen van alle kandidaten van één zoekopdracht duren (services/matching.py). Daarna is de
     # zoekopdracht toch klaar, met kandidaten zonder beoordeling. Met de bronnen samen binnen 5 minuten.
     matching_timeout_seconds: int = Field(default=60, ge=1, le=600)
+    # Kev: het lokale beslismodel dat kandidaten op de eisen beoordeelt (app/ai/kev.py). Leeg: de matching staat uit.
+    kev_url: str | None = None
+    # Dezelfde sleutel als de Kev-container krijgt (KEV_API_KEY). Alleen in .env.
+    kev_api_key: SecretStr | None = None
+    # Welk Kev-model draait, bijv. 'kev-0.8b' of 'kev-4b'. Komt bij de zoekopdracht en op scherm 8 (modelVersion).
+    kev_model: str = Field(default="kev-0.8b", min_length=1, max_length=100)
 
     # Bewaartermijnen (AOE §5.2; nog af te stemmen met de privacy officer, #165). Een afgewezen kandidaat wordt
     # direct verwijderd; de rest ruimt de backend elk uur op.

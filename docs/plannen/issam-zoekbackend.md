@@ -22,7 +22,7 @@ Bron: de opdracht "kandidaten-zoekbackend", de losse scrapers van Issam (buiten 
 | 3 | Bronnen | LinkedIn X-ray (SearXNG, Serper, Brave), Exa, ORCID, GitHub. Elke bron is apart aan of uit te zetten. Exa, Serper en Brave staan standaard **uit** tot de privacy officer akkoord geeft | Open punt #165 |
 | 4 | Inloggen | Zoals frontend en AOE aannemen: Argon2id, sessietabel, cookie `HttpOnly` + `Secure` + `SameSite=Lax` (eis van Levi), `Path=/`, max. 8 uur, rollen recruiter en beheerder, rem op inlogpogingen (429), testaccounts via `python -m app.cli seed-test-users`. CSRF: herkomstcontrole (`Origin`) op elke POST, PUT, PATCH en DELETE, want `POST /searches` is geen JSON (bestand) | Gebouwd (stap 4) |
 | 8 | Zoektermen bij `POST /searches` | Scherm 3 stuurt alleen vacature, regio en methoden. Voorlopig wordt de vacaturetitel de functietitel (zoals `kandidaten_bulk.py`); later kunnen optionele velden op scherm 3 komen. Eerst alleen vacaturetekst; bestand en link later | Vervangen door besluit 9 |
-| 9 | Zoeken op een hele vacature | Tekst of bestand (pdf, docx); link later. Zoekprofiel (functie, eisen, opleiding, certificaten): stap 1 met regels, stap 2 met een lokaal taalmodel (Ollama, regels als terugval), stap 3 laat de recruiter het profiel controleren op scherm 3 (featurekaart scherm 3) | Akkoord Issam (13-11-2026); stap 1 en 2 gebouwd, model nog te kiezen |
+| 9 | Zoeken op een hele vacature | Tekst of bestand (pdf, docx); link later. Zoekprofiel (functie, eisen, opleiding, certificaten): stap 1 met regels, stap 2 met een lokaal taalmodel (Ollama, regels als terugval), stap 3 laat de recruiter het profiel controleren op scherm 3 (featurekaart scherm 3) | Akkoord Issam (13-11-2026); stap 1 en 2 gebouwd. **Gewijzigd 08-12-2026:** geen regels meer, alleen het taalmodel (zonder model: fout); link alleen van werkenvoornederland.nl; profiel = zoektermen (de beste eerst) + eisen; `POST /searches` alleen met het gecontroleerde profiel |
 | 5 | Database | PostgreSQL 17 met SQLAlchemy 2 en Alembic (psycopg 3). Tests draaien tegen een echte PostgreSQL (in CI als service) | Volgt AOE §4.3 |
 | 6 | CD en hosting | Nog open. CD pas na een besluit over de hosting | Open |
 | 7 | AVG-grondslag | Nog af te stemmen met de functionaris gegevensbescherming | Open |
@@ -38,8 +38,8 @@ De `title` van een fout is Nederlands (B1) en gaat letterlijk naar de gebruiker.
 | `GET /api/v1/searches` | 2 | 1 (lege lijst), 5 | Alleen de eigen zoekopdrachten |
 | `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | 1 | 4 | Zoals de frontend aanneemt |
 | `GET /api/v1/search-methods` | 3 | 2 | Per bron ook de opties (dezelfde als in het script) en of de bron beschikbaar is |
-| `POST /api/v1/vacancies/analyses`, `GET /api/v1/vacancies/analyses/{id}` | 3 | 5 | Nieuw: zoekprofiel uit tekst of bestand, als voorstel; met het taalmodel 202 en pollen (besluit 9) |
-| `POST /api/v1/searches` | 3 | 5 | `202` + id. Vacature als tekst of bestand; de bronnen zoeken op het zoekprofiel (besluit 9) |
+| `POST /api/v1/vacancies/analyses`, `GET /api/v1/vacancies/analyses/{id}` | 3 | 5 | Zoekprofiel (zoektermen en eisen) uit tekst, bestand of werkenvoornederland-link, met het taalmodel; 202 en pollen (besluit 9) |
+| `POST /api/v1/searches` | 3 | 5 | `202` + id. Met het gecontroleerde zoekprofiel (`criteria`); de bronnen zoeken op de zoektermen (besluit 9) |
 | `GET /api/v1/searches/{id}` | 4 | 5 | `202` zolang de zoekopdracht loopt. Status per bron, met een Nederlandse melding bij een fout |
 | `GET /api/v1/searches/{id}/candidates`, `GET /api/v1/candidates/{id}` | 5, 6 | 5 | AI-velden leeg (besluit 1). Extra: `location` en `details[]` (overige scriptvelden) |
 | `PATCH /api/v1/candidates/{id}` | 5 | 5 | Besluit of mail. Een afgewezen kandidaat wordt direct verwijderd |

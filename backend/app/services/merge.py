@@ -10,7 +10,7 @@ from app.sources.base import Profile, SourceResult
 from app.sources.linkedin_xray import COUNTRY_LABELS
 from app.sources.profiles import url_key
 
-_TEXT_FIELDS = ("name", "job_title", "company", "location")
+_TEXT_FIELDS = ("name", "email", "job_title", "company", "location")
 _SOURCE_LABELS = {"linkedin.com": "LinkedIn-profiel", "orcid.org": "ORCID-profiel", "github.com": "GitHub-profiel"}
 
 

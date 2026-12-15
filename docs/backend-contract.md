@@ -124,6 +124,10 @@ Alleen de zoekopdrachten van de ingelogde gebruiker; de backend filtert.
 
 - `202 Accepted` met `{ "id": "zoek-004" }`. De zoekopdracht loopt daarna op de achtergrond.
 - `400`/`422` bij foute invoer. De frontend controleert hetzelfde, maar de backend is leidend.
+- `503` als het taalmodel uit staat: zonder taalmodel geen zoekprofiel.
+- **Veranderd op 10-12-2026:** `POST /searches` neemt de vacature weer aan (zoals hierboven). Het taalmodel maakt
+  het zoekprofiel op de achtergrond en daarna wordt er meteen gezocht, zonder controle door de recruiter. Het veld
+  `criteria` is weg. Zie "Automatisch zoeken" onderaan.
 
 ### 6. `GET /search-methods` (veranderd: `state` erbij)
 
@@ -147,7 +151,7 @@ Alleen de zoekopdrachten van de ingelogde gebruiker; de backend filtert.
   "checks": [
     { "id": "api", "name": "Backend / API", "state": "up" },
     { "id": "database", "name": "Database", "state": "up" },
-    { "id": "ai-model", "name": "AI-model (OpenAI)", "state": "up" }
+    { "id": "ai-model", "name": "AI-model (Open WebUI)", "state": "up" }
   ]
 }
 ```
@@ -175,7 +179,7 @@ besluiten (dan `reviewedCount: 0`).
 | `reviewedCount` | aantal besluiten in die week: goedgekeurd + afgewezen |
 | `approvedCount` | aantal goedgekeurd |
 | `averageScore` | gemiddelde `score` (0–100) van de kandidaten die de AI die week voorstelde; `null` als er geen waren. Mag een kommagetal zijn: de frontend rondt af en toont het als percentage (bijv. 77%) |
-| `modelVersion` | het model dat die week de kandidaten voorstelde (het meest gebruikte) |
+| `modelVersion` | het taalmodel dat die week de kandidaten voorstelde (het meest gebruikte) |
 
 - **Let op:** afgewezen kandidaten worden direct verwijderd (AVG). Tel daarom bij elk besluit in `PATCH /candidates/{id}`
   (bijv. een tabel of teller per week en model), niet achteraf uit de tabel met kandidaten. Sla daarbij geen
@@ -250,6 +254,7 @@ De kandidaten van één zoekopdracht. Afgewezen kandidaten zitten er niet in: di
     "id": "kand-sterk",
     "searchId": "zoek-001",
     "name": "Lotte Voorbeeld",
+    "email": "",
     "headline": "Levensmiddelentechnoloog, voedselveiligheid",
     "country": "België",
     "location": "Gent, België",
@@ -276,7 +281,9 @@ De kandidaten van één zoekopdracht. Afgewezen kandidaten zitten er niet in: di
   - `matchGroup`: `"proposed"` (alle harde eisen gehaald), `"little_info"` (een harde eis is onbekend of maar deels
     gehaald) of `"fails_requirement"` (een harde eis is niet gehaald). Niemand valt weg: de recruiter kan elke groep
     openen. Advies: alleen `"proposed"` standaard open.
-  - `score` (0–100): het percentage gehaalde harde eisen (zonder harde eisen: van alle eisen).
+  - `score` (0–100): het percentage gehaalde harde eisen (zonder harde eisen: van alle eisen). **Veranderd
+    08-12-2026:** een eis die deels gehaald is (`"partial"`), telt half. Bijv. 1 gehaald en 1 deels van 2 = 75. De
+    groepen veranderen niet.
   - `explanation`: korte samenvatting, bijv. "2 van 3 harde eisen gehaald, 1 onbekend."
   - De lijst komt **gesorteerd**: per groep (in de volgorde hierboven), dan op score, dan op gehaalde pluspunten, dan
     in de volgorde waarin de bronnen de kandidaten vonden. Houd die volgorde aan.
@@ -288,7 +295,9 @@ De kandidaten van één zoekopdracht. Afgewezen kandidaten zitten er niet in: di
   recruiter controleert de beoordeling met de hele `profileText`.
 - `sources[].methodId` is het `id` van de zoekmethode uit endpoint 6 (advies Levi). `url` alleen `https:`; al het andere
   toont de frontend als "bron niet te openen".
-- **Geen e-mailadres** van de kandidaat (dataminimalisatie).
+- `email` (sinds 08-12-2026): het **openbare** e-mailadres uit de bron (nu alleen ORCID), zodat de recruiter contact
+  kan opnemen. Lege tekst `""` als de bron er geen gaf. Tonen als platte tekst (eventueel als `mailto:`-link). Het gaat
+  nooit naar het taalmodel en nooit in de logs. (Was: "geen e-mailadres"; besluit Issam, 08-12-2026, zie onderaan.)
 - `location` en `details` (label en waarde, bijv. "Opleiding") komen van de bron, niet van de AI. De frontend toont ze op
   scherm 5 en 6 als platte tekst, ook als de AI-velden leeg zijn (#175, 24-11-2026).
 - `404` als de zoekopdracht niet bestaat of niet van deze gebruiker is.
@@ -551,3 +560,97 @@ De goedgekeurde kandidaten van één zoekopdracht, als JSON. De browser maakt er
 
 - LinkedIn X-ray zoekt ook op `alternativeTitles` (OF). Zo vindt hij ook profielen met de Engelse functietitel.
 - Met het taalmodel aan heeft `GET /health` (`/api/v1/health`) ook de check `ai-model`. Uit: geen check, zoals nu.
+
+**Zoeken op een hele vacature, stap 3: alleen het taalmodel, met zoektermen (08-12-2026).** Vervangt stap 1 en 2
+waar ze verschillen. Vacatures hebben geen vaste opbouw, dus de vaste regels (regex) zijn weg: één service met het
+taalmodel maakt van elke vacature de eisen en de zoektermen.
+
+1. **Analyseren:** `POST /vacancies/analyses` (multipart), precies één van:
+   - `vacancyText`: geplakte tekst;
+   - `vacancyFile`: pdf of docx, max. 5 MB (zoals stap 1);
+   - `vacancyUrl`: **alleen** een vacature op werkenvoornederland.nl, bijv.
+     `https://www.werkenvoornederland.nl/vacatures/directiesecretaris-NVWA-2026-5774`. De backend haalt de pagina op en
+     geeft alles behalve scripts, menu's, footer en cookiemelding aan het taalmodel. Een andere site of een
+     overzichtspagina geeft `422`, een vacature die niet (meer) bestaat `422`, een site die niet antwoordt `502`; steeds
+     met `{ "name": "vacancyUrl", "reason": "…" }` in `invalidParams`.
+
+   Antwoord `202` met `{ "id": "8d3c…", "status": "running", "profile": null, "modelVersion": null, "message": null }`.
+   Staat het taalmodel uit (of niet ingesteld): **`503`**, er is geen terugval meer. `429` bij twee lopende analyses.
+2. **Pollen:** `GET /vacancies/analyses/{id}`: `202` zolang het model bezig is, daarna `200` met:
+   - `status: "done"` en het voorstel in `profile`, of
+   - `status: "failed"`, `profile: null` en de reden in `message` (bijv. "Het taalmodel vond geen eisen in de
+     vacature."). De recruiter kan het dan opnieuw proberen.
+
+```json
+{
+  "id": "8d3c…",
+  "status": "done",
+  "profile": {
+    "vacancyTitle": "Inspecteur natuur (36 uur)",
+    "searchTerms": ["Inspecteur natuur", "Toezichthouder natuur", "Nature inspector"],
+    "requirements": [{ "label": "Je hebt een hbo-opleiding Bos- en natuurbeheer.", "kind": "education", "mustHave": true }],
+    "educationLevel": "hbo"
+  },
+  "modelVersion": "ministral-3:3b · vacancy_profile_v2",
+  "message": null
+}
+```
+
+   - `searchTerms`: 1 tot 5 zoektermen, **de beste eerst**. `[0]` is de functietitel zoals mensen die op hun profiel
+     zetten; daarna synoniemen en de Engelse titel. Elke bron kiest zelf hoeveel hij er gebruikt: LinkedIn X-ray alle
+     (OF), Exa de eerste twee plus het opleidingsniveau, ORCID alle (OF).
+   - `requirements`: de eisen (max. 20) met `kind` en `mustHave`. Daarop beoordeelt de matching straks elke kandidaat.
+   - Weg: `jobTitle`, `alternativeTitles`, `keywords` en `aiGenerated`. Het profiel komt altijd van het taalmodel,
+     dus er hoort altijd een AI-label bij. Certificaten staan als eis met `kind: "certification"`.
+3. **Controleren en zoeken:** de recruiter bewerkt de eisen (en zo nodig de zoektermen) op scherm 3 en de frontend
+   stuurt het profiel mee met `POST /searches` als `criteria`, naast `region` en `methodIds`. **`criteria` is nu
+   verplicht**: `vacancyText`, `vacancyUrl` en `vacancyFile` kan `POST /searches` niet meer lezen (zonder `criteria`:
+   `422` met `{ "name": "criteria", "reason": "verplicht" }`). Een fout in het profiel geeft bijv.
+   `{ "name": "criteria.searchTerms", "reason": "te weinig waarden" }`.
+
+- **Engelse zoektermen bij de EU (15-12-2026).** `POST /vacancies/analyses` heeft een optioneel formulierveld `region`
+  (`nl` of `eu`, standaard `nl`). Bij `eu` maakt het taalmodel 5 Nederlandse zoektermen (`searchTerms`) en 5 Engelse
+  (`searchTermsEnglish`, 0 tot 5). Bij `nl` is `searchTermsEnglish` leeg. De promptversie is nu `vacancy_profile_v3`.
+  - `POST /searches` met `region=eu` doet dit vanzelf (zie "Automatisch zoeken" onderaan): aan de frontend verandert
+    niets. De bronnen gebruiken de Engelse zoektermen alleen bij `region=eu`.
+- `GET /searches/{id}` geeft `criteria` in de nieuwe vorm. Oudere zoekopdrachten (met `jobTitle`) krijgen
+  `searchTerms` = `jobTitle` + `alternativeTitles`.
+- **Voor Levi:** de frontend stuurt nu nog `vacancyText` naar `POST /searches`; dat geeft `422` tot scherm 3 de
+  analyse gebruikt.
+
+## ORCID als bron en e-mailadres bij een kandidaat (Issam, 08-12-2026)
+
+- Nieuwe zoekmethode **`orcid`** in `GET /search-methods`. Staat aan met `ENABLED_SOURCES=…,orcid`. Werkt zonder
+  account (anoniem, max. 25.000 verzoeken per dag, ±25 zoekopdrachten van 1000). Met een gratis ORCID public API
+  client (`ORCID_CLIENT_ID` en `ORCID_CLIENT_SECRET` in `.env`) wordt dat 100.000 per dag.
+- **Ruimer zoeken (15-12-2026):** alle woorden van een zoekterm moeten op het profiel staan, maar niet meer naast
+  elkaar. Profielen met de letterlijke term komen eerst.
+- Per zoekopdracht bekijkt ORCID tot **1000** profielen (optie `maxResults`). Per profiel vraagt de backend het hele
+  record op. Daarna houdt hij alleen de profielen over die bij de regio passen (`nl`: huidige werkgever of adres in
+  Nederland; `eu`: EU en EER). Profielen zonder bekend land vallen af.
+- **Kandidaat** heeft een nieuw veld `email` (zie endpoint 11). In `details` staan bij ORCID:
+  - `Werkervaring`: **alle** dienstverbanden, de lopende eerst, bijv.
+    `2019-03 – heden: Senior onderzoeker, Afdeling X, Instituut Voorbeeld (Nederland) | 2016-09 – 2019-02: …`
+  - `Opleiding`, `Trefwoorden` en `Publicaties` (aantal en de drie nieuwste titels).
+  - De huidige baan staat ook in `headline`, de plaats en het land in `location` en `country`.
+- **Voor Joran:** `email` en `details.Werkervaring` op scherm 5/6 tonen (platte tekst). Een ORCID-zoekopdracht kan
+  honderden kandidaten geven; `GET /searches/{id}/candidates` heeft (nog) geen paginering.
+
+## Automatisch zoeken: analyse en zoeken in één stap (Issam, 10-12-2026)
+
+Besluit van het team: voorlopig geen controle door de recruiter tussen analyse en zoeken. Die stap komt later.
+Dit vervangt "stap 3" uit de vorige sectie.
+
+- `POST /searches` krijgt weer `vacancyText`, `vacancyUrl` of `vacancyFile` (precies één), naast `region` en
+  `methodIds`. Het veld `criteria` is weg. Dit is wat de frontend al stuurt: aan de frontend verandert niets.
+- In het verzoek: methoden, grens per uur, taalmodel aan (anders `503`) en de vacature lezen (een foute link of
+  een fout bestand geeft `422` met het veld in `invalidParams`). Daarna meteen `202` met het id.
+- Op de achtergrond: het taalmodel maakt het zoekprofiel, de zoekopdracht krijgt de titel en `criteria` van het
+  model, daarna zoeken de bronnen en beoordeelt de matching de kandidaten.
+- Tot de analyse klaar is: `vacancyTitle` is `"Vacature wordt geanalyseerd"`, `criteria` is `null` en elke bron
+  staat op `running`.
+- Mislukt de analyse, dan krijgen de zoekopdracht en elke bron `failed`, met een `message` die begint met "De
+  vacature kon niet worden geanalyseerd." Er komt ook een regel in het foutenlog (scherm 8).
+- `POST /vacancies/analyses` blijft bestaan voor de latere controlestap.
+- **Voor Levi en Joran:** `vacancyTitle` en `criteria` komen nu van het taalmodel. Ze hebben nog geen AI-label op
+  scherm 2 en 4.

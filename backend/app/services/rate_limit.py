@@ -27,8 +27,13 @@ SERVICE_LIMITS: dict[str, RateLimit] = {
     "serper": RateLimit(min_interval=0.5),
     # Exa staat 10 verzoeken per seconde toe op /search (docs.exa.ai); wij blijven daar ruim onder.
     "exa": RateLimit(min_interval=0.2, max_concurrency=2),
-    # Het taalmodel bij OpenAI: een paar analyses tegelijk is genoeg voor een handvol recruiters.
-    "openai": RateLimit(min_interval=0.0, max_concurrency=4),
+    # ORCID (openbare API met eigen client): 12 verzoeken per seconde, piek 40 (info.orcid.org, API limits).
+    # Wij doen er ±10 per seconde, max. 4 tegelijk: 1000 profielen in ruim anderhalve minuut.
+    "orcid": RateLimit(min_interval=0.1, max_concurrency=4),
+    # Het taalmodel in Open WebUI: één aanroep tegelijk, zodat we de gedeelde server niet overbelasten.
+    "openwebui": RateLimit(min_interval=0.0),
+    # Kev (beoordelen): twee kandidaten tegelijk. Kev zet de vragen van één kandidaat zelf in batches.
+    "kev": RateLimit(min_interval=0.0, max_concurrency=2),
 }
 DEFAULT_LIMIT = RateLimit(min_interval=1.0)
 

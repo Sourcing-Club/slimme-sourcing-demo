@@ -21,7 +21,7 @@ Lees ook [AGENTS.md](AGENTS.md) en [docs/ai-workflow/01-projectcontext.md](docs/
 - Mens beslist: de app keurt nooit zelf een kandidaat goed en verstuurt nooit zelf een mail.
 - Elke AI-tekst krijgt in de interface een zichtbaar AI-label.
 - Geen XSS: geen `dangerouslySetInnerHTML`, geen HTML uit bronnen of het taalmodel. Links alleen `https:`.
-- Geen externe AI-dienst of tracking in de app. Het taalmodel draait lokaal via Ollama.
+- Geen externe AI-dienst of tracking in de app. Het taalmodel draait in onze eigen Open WebUI (eigen server in de EU).
 - Logs zonder persoonsgegevens, met `correlationId`.
 - Inloggen: eigen login, wachtwoorden gehasht, sessie in een HTTPOnly-cookie, max. 8 uur.
 

@@ -14,7 +14,7 @@ Team: Joran Floor, Levi Janssen, Issam Amarnis · Praktijkbegeleider: Theo Buddi
 
 ## Lokaal draaien
 
-De hele app (frontend, backend, PostgreSQL en SearXNG) met Docker Compose:
+De hele app (frontend, backend, PostgreSQL, SearXNG en Kev) met Docker Compose:
 
 ```bash
 cp .env.example .env      # vul POSTGRES_PASSWORD en SEARXNG_SECRET in
@@ -22,6 +22,8 @@ docker compose up -d --build
 ```
 
 De app draait dan op http://localhost:3000, de backend op http://localhost:8000 (OpenAPI op `/docs`).
+De eerste keer duurt lang: Kev (beoordeelt kandidaten) bouwt een groot image en downloadt zijn model. Zonder Kev:
+zet `KEV_URL=` (leeg) in `.env` en start `docker compose up -d --build postgres searxng backend frontend`.
 De frontend stuurt `/api/v1` door naar de backend ([frontend/proxy.ts](frontend/proxy.ts)). Meer in [backend/README.md](backend/README.md).
 Nog niet in Docker Compose: Prometheus en Grafana (#173, Issam).
 

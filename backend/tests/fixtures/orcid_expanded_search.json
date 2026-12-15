@@ -1,0 +1,49 @@
+{
+  "num-found": 4,
+  "expanded-result": [
+    {
+      "orcid-id": "0000-0000-0000-0001",
+      "given-names": "Testpersoon",
+      "family-names": "Een",
+      "credit-name": null,
+      "other-name": [],
+      "email": [],
+      "institution-name": [
+        "Universiteit Voorbeeld"
+      ]
+    },
+    {
+      "orcid-id": "0000-0000-0000-0002",
+      "given-names": "Voorbeeld",
+      "family-names": "Twee",
+      "credit-name": null,
+      "other-name": [],
+      "email": [
+        "voorbeeld.twee@example.org"
+      ],
+      "institution-name": [
+        "Instituut Fictief"
+      ]
+    },
+    {
+      "orcid-id": "0000-0000-0000-0003",
+      "given-names": "Proef",
+      "family-names": "Drie",
+      "credit-name": null,
+      "other-name": [],
+      "email": [],
+      "institution-name": [
+        "Example College"
+      ]
+    },
+    {
+      "orcid-id": "0000-0000-0000-0004",
+      "given-names": "Fictief",
+      "family-names": "Vier",
+      "credit-name": null,
+      "other-name": [],
+      "email": [],
+      "institution-name": []
+    }
+  ]
+}

@@ -5,14 +5,14 @@
 | **Issue** | #167 |
 | **Eigenaar** | Issam |
 | **Leeruitkomsten** | `BSD 4` `DEV 3` |
-| **Hangt af van** | backend-skelet, Ollama in Docker Compose |
+| **Hangt af van** | backend-skelet, toegang tot onze Open WebUI |
 | **Ontwerp** | AOE §4.3, verslag scraping-demo |
 
 ## Wat moet het doen
-Het lokale taalmodel (Ollama) en de bronnen (ORCID, LinkedIn binnen de voorwaarden) aansluiten, veilig en zo dat uitval van één bron het resultaat niet kapotmaakt.
+Het taalmodel (via onze eigen Open WebUI) en de bronnen (ORCID, LinkedIn binnen de voorwaarden) aansluiten, veilig en zo dat uitval van één bron het resultaat niet kapotmaakt.
 
 ## Acceptatiecriteria
-- [ ] Eén Ollama-client met time-out en retry; het model is instelbaar via `.env`
+- [ ] Eén Open WebUI-client met time-out en retry; het model is instelbaar via `.env`
 - [ ] Modelkeuze in de eerste bouwweek onderbouwd (kwaliteit, snelheid) en vastgelegd in AOE §4.3
 - [ ] Naar het model alleen vacature + beroepsgegevens; **geen achternaam, geen e-mail** (test dit)
 - [ ] Prompts staan in aparte bestanden, met versie, zodat je ze kunt vergelijken (matchkwaliteit, modeldrift)
@@ -20,7 +20,7 @@ Het lokale taalmodel (Ollama) en de bronnen (ORCID, LinkedIn binnen de voorwaard
 - [ ] Bescherming tegen prompt-injectie uit profieltekst (OWASP LLM01): profieltekst als data, niet als instructie
 - [ ] Eén bron per bestand met dezelfde interface; uitval van één bron → waarschuwing, andere resultaten blijven
 - [ ] LinkedIn alleen binnen de voorwaarden en pas na akkoord privacy officer (#165)
-- [ ] pytest met een nep-Ollama en nep-bronnen (geen echte netwerkcalls in tests)
+- [ ] pytest met een nep-Open WebUI en nep-bronnen (geen echte netwerkcalls in tests)
 
 ## Let op
 - Rate limits van bronnen respecteren (wachten bij 429).

@@ -6,29 +6,26 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Form, Request, Response
-from pydantic import ValidationError
 from sqlalchemy import func, select
 
+from app.ai.openwebui import OpenWebUIClient
 from app.api.deps import CurrentUser, DbSession
 from app.api.routing import api_router
-from app.api.v1.vacancies import VacancyFileField, VacancyText, VacancyUrl, has_vacancy, read_vacancy
-from app.core.errors import AppError, InvalidParam, reason_for
+from app.api.v1.vacancies import AI_OFF, VacancyFileField, VacancyText, VacancyUrl, read_vacancy
+from app.core.errors import AppError, InvalidParam
 from app.core.text import minutes_text
 from app.db import models
 from app.schemas.candidates import Candidate
 from app.schemas.searches import CreatedSearch, Region, Search, SearchSummary, SourceProgress
 from app.schemas.vacancies import VacancyProfile
 from app.services.candidates import load_candidates, to_schema
-from app.services.searches import SearchRuntime, SourcePlan, start_search
-from app.services.vacancy import VacancyTextError, sanitize_profile
+from app.services.searches import SearchRuntime, start_search
 from app.sources import ALL_SOURCES, enabled_sources
 from app.sources.base import Source
 
 logger = logging.getLogger(__name__)
 
 router = api_router("/searches", tag="zoekopdrachten")
-
-CRITERIA_OR_VACANCY = "Stuur het gecontroleerde zoekprofiel (criteria) of de vacature, niet allebei."
 
 
 async def own_search(db: DbSession, search_id: UUID, user: models.User) -> models.Search:
@@ -60,52 +57,23 @@ async def create_search(
     vacancy_text: VacancyText = None,
     vacancy_url: VacancyUrl = None,
     vacancy_file: VacancyFileField = None,
-    criteria: Annotated[str | None, Form(max_length=30_000)] = None,
 ) -> CreatedSearch:
     """Start een zoekopdracht (scherm 3): 202 met het id. De zoekopdracht loopt daarna op de achtergrond.
 
-    Twee manieren:
-    - `criteria`: het zoekprofiel dat de recruiter heeft gecontroleerd (JSON, de vorm van `profile` uit
-      POST /vacancies/analyses). De vacature zelf stuur je dan niet mee.
-    - of precies één van `vacancyText` en `vacancyFile` (pdf of docx, max. 5 MB). De backend haalt het zoekprofiel
-      er dan met vaste regels uit. Een link (`vacancyUrl`) kan nog niet.
-
-    Elke gekozen methode zoekt op het profiel. Het staat daarna bij de zoekopdracht (`criteria` in
-    GET /searches/{id}).
+    Precies één van `vacancyText`, `vacancyFile` (pdf of docx, max. 5 MB) en `vacancyUrl` (een vacature op
+    werkenvoornederland.nl). Op de achtergrond maakt het taalmodel eerst het zoekprofiel (zoektermen en eisen);
+    daarna zoekt elke gekozen methode op de zoektermen en beoordeelt de matching de kandidaten op de eisen. Het
+    profiel staat daarna bij de zoekopdracht (`criteria` in GET /searches/{id}). Staat het taalmodel uit: `503`.
     """
     sources = _chosen_sources(request, method_ids)
     runtime: SearchRuntime = request.app.state.search_runtime
     await _check_search_limit(db, user, runtime.settings.searches_per_hour)
-    if criteria:
-        if has_vacancy(vacancy_text, vacancy_url, vacancy_file):
-            raise AppError(422, detail=CRITERIA_OR_VACANCY)
-        vacancy = _checked_profile(criteria)
-    else:
-        _, vacancy = await read_vacancy(vacancy_text, vacancy_url, vacancy_file)
-    plans = [SourcePlan(source=source, options=source.options_for_vacancy(vacancy, region)) for source in sources]
-    search = await start_search(
-        runtime, db, user, vacancy, region, plans, profile_source="checked" if criteria else "rules"
-    )
+    ai: OpenWebUIClient = request.app.state.ai
+    if ai.unavailable_reason():
+        raise AppError(503, detail=AI_OFF)
+    text = await read_vacancy(request, vacancy_text, vacancy_url, vacancy_file)
+    search = await start_search(runtime, ai, db, user, text, region, sources)
     return CreatedSearch(id=search.id)
-
-
-def _checked_profile(raw: str) -> VacancyProfile:
-    """Het zoekprofiel dat scherm 3 meestuurt. Het komt van buiten: dus opnieuw controleren en opschonen."""
-    try:
-        return sanitize_profile(VacancyProfile.model_validate_json(raw))
-    except ValidationError as exc:
-        invalid = [
-            InvalidParam(name=".".join(["criteria", *map(str, error["loc"])]), reason=reason_for(error["type"]))
-            for error in exc.errors()
-        ]
-        names = ", ".join(dict.fromkeys(param.name for param in invalid))
-        raise AppError(
-            422, detail=f"Het zoekprofiel klopt niet. Controleer: {names}.", invalid_params=invalid
-        ) from None
-    except VacancyTextError as exc:
-        raise AppError(
-            422, detail=str(exc), invalid_params=[InvalidParam(name="criteria.jobTitle", reason="te kort")]
-        ) from None
 
 
 async def _check_search_limit(db: DbSession, user: models.User, per_hour: int) -> None:

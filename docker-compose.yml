@@ -4,7 +4,8 @@
 #   open http://localhost:3000
 #
 # Poorten staan alleen op 127.0.0.1 open, niet op het netwerk. Open de database en SearXNG nooit naar buiten.
-# Het taalmodel draait bij OpenAI (AI_ENABLED, OPENAI_API_KEY). Nog niet in deze opzet: Prometheus en Grafana (#173).
+# Het taalmodel draait in Open WebUI op een eigen server (OPENWEBUI_* in .env). Nog niet in deze opzet: Prometheus en
+# Grafana (#173).
 # In Azure draaien dezelfde images via azd (azure.yaml, docs/azure-uitrol.md).
 
 name: slimme-sourcing
@@ -52,11 +53,18 @@ services:
       LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
       LOGIN_WINDOW_MINUTES: ${LOGIN_WINDOW_MINUTES:-15}
       SEED_PASSWORD: ${SEED_PASSWORD:-}
-      # Taalmodel bij OpenAI (zie backend/README.md). Staat uit; zet AI_ENABLED=true met een sleutel en een model.
+      # Taalmodel via Open WebUI (zie backend/README.md). Staat uit; zet AI_ENABLED=true met adres, sleutel en model.
       AI_ENABLED: ${AI_ENABLED:-false}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_MODEL: ${OPENAI_MODEL:-}
-      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-60}
+      OPENWEBUI_URL: ${OPENWEBUI_URL:-}
+      OPENWEBUI_API_KEY: ${OPENWEBUI_API_KEY:-}
+      OPENWEBUI_MODEL: ${OPENWEBUI_MODEL:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-180}
+      # Kev beoordeelt kandidaten (zie backend/README.md). Niet gezet: de Kev-container hieronder. KEV_URL= (leeg): uit.
+      # Geen depends_on: de backend start ook als Kev nog bezig is met laden; het beoordelen mislukt dan netjes.
+      KEV_URL: ${KEV_URL-http://kev:8009}
+      KEV_API_KEY: ${KEV_API_KEY:-}
+      KEV_MODEL: ${KEV_MODEL:-kev-0.8b}
+      MATCHING_TIMEOUT_SECONDS: ${MATCHING_TIMEOUT_SECONDS:-60}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     depends_on:
@@ -96,5 +104,22 @@ services:
       - "127.0.0.1:${SEARXNG_HOST_PORT:-8888}:8080"
     restart: unless-stopped
 
+  # Kev: beoordeelt kandidaten op de eisen. Draait lokaal en start standaard mee. De eerste keer duurt lang: het image
+  # bouwen (PyTorch) en het model downloaden (in het volume kev-models). Uitzetten: KEV_URL= (leeg) in .env.
+  kev:
+    build: ./kev
+    environment:
+      # Hugging Face-id van het model: jaredpalmer/kev-0.8b (laptop) of jaredpalmer/kev-4b (videokaart of 32 GB Mac).
+      KEV_RUN: ${KEV_RUN:-jaredpalmer/kev-0.8b}
+      # Zonder sleutel staat Kev open binnen het Compose-netwerk. Zet hem in .env (dezelfde als voor de backend).
+      KEV_API_KEY: ${KEV_API_KEY:-}
+    volumes:
+      - kev-models:/home/kev/.cache/huggingface
+    # Alleen op deze computer, voor een backend buiten Docker (KEV_URL=http://localhost:8009).
+    ports:
+      - "127.0.0.1:${KEV_HOST_PORT:-8009}:8009"
+    restart: unless-stopped
+
 volumes:
   postgres-data:
+  kev-models:

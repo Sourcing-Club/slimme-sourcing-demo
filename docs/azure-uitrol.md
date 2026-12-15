@@ -19,8 +19,9 @@ Alles staat in één resourcegroep in **West Europe** (Nederland). Het sjabloon 
 | Images | Azure Container Registry (Basic), of een bestaande via `AZURE_EXISTING_REGISTRY` | Apps halen images op met een eigen identiteit, zonder wachtwoord |
 | Logs | Log Analytics (30 dagen) | Onze logs bevatten geen persoonsgegevens |
 
-Nog niet in Azure: het taalmodel (OpenAI, `AI_ENABLED=false`) en Prometheus + Grafana (#173). Voor het taalmodel moeten
-`OPENAI_API_KEY` (als secret) en `OPENAI_MODEL` nog naar de backend-app; daarna kan `aiEnabled` aan.
+Nog niet in Azure: het taalmodel (Open WebUI, `AI_ENABLED=false`), Kev (matching, `KEV_URL` leeg) en Prometheus +
+Grafana (#173). Voor het taalmodel moeten `OPENWEBUI_URL`, `OPENWEBUI_API_KEY` (als secret) en `OPENWEBUI_MODEL` nog
+naar de backend-app; daarna kan `aiEnabled` aan.
 
 ## Eenmalig instellen
 
@@ -169,7 +170,9 @@ Startup command leeg laten: `npm start` start `server.js`.
 | `ALLOWED_ORIGINS` | `https://<adres-van-sourcing-demo-frontend>` |
 | `LOG_LEVEL` | `INFO` |
 | `AI_ENABLED` | `false` |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | alleen als `AI_ENABLED=true`; zet de sleutel als Key Vault-referentie of verborgen instelling |
+| `OPENWEBUI_URL`, `OPENWEBUI_API_KEY`, `OPENWEBUI_MODEL` | alleen als `AI_ENABLED=true`; zet de sleutel als Key Vault-referentie of verborgen instelling |
+| `KEV_URL` | leeg laten: Kev (matching) draait nog niet in Azure |
+| `ENABLED_SOURCES` | ook `orcid` kan (open register, geen sleutel nodig) |
 | `ENABLED_SOURCES`, `XRAY_PROVIDERS`, `SEARXNG_URL` | `linkedin-xray`, `searxng`, adres van SearXNG |
 
 De database hoef je niet in te stellen: de backend gebruikt `AZURE_POSTGRESQL_CONNECTIONSTRING` die de wizard al zette
