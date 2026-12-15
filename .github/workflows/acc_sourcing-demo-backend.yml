@@ -1,0 +1,70 @@
+# Backend (FastAPI) naar Azure App Service (Web App "sourcing-demo-backend", Publish = Code) bij elke push op ACC.
+# Gemaakt door het Deployment Center van Azure en aangepast: de backend staat in backend/, niet in de hoofdmap.
+# Geen startup command nodig: App Service start `gunicorn application:app`, en gunicorn leest gunicorn.conf.py
+# (database bijwerken, één uvicorn-worker). De pakketten zitten in het pakket. In de portal alleen: runtime Python 3.13
+# en de omgevingsvariabelen (docs/azure-uitrol.md, paragraaf App Service).
+# Docs: https://github.com/Azure/webapps-deploy
+
+name: Build and deploy Python app to Azure Web App - sourcing-demo-backend
+
+on:
+  push:
+    branches:
+      - 'ACC'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read #This is required for actions/checkout
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python version
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      # De pakketten gaan mee in het pakket (map vendor): Azure hoeft niets te installeren. Daarom moet de Web App op
+      # Python 3.13 staan, dezelfde versie als hier. gunicorn start de app (appservice/gunicorn.conf.py).
+      - name: Pakketten in vendor
+        run: pip install --target pkg/vendor -r requirements.txt gunicorn==23.0.0 a2wsgi==1.10.11
+
+      # Alleen wat de app nodig heeft (zoals in backend/Dockerfile), plus het startpunt voor App Service in de root.
+      # Geen requirements.txt in het pakket: dan slaat Azure de eigen build over.
+      - name: Pakket maken
+        run: |
+          cp -r app alembic.ini appservice/application.py appservice/gunicorn.conf.py appservice/azure_env.py appservice/manage.py pkg/
+          DATABASE_URL=postgresql://controle@localhost/controle \
+            python -c "import sys; sys.path[:0] = ['pkg/vendor', 'pkg']; import application"
+          cd pkg && zip -qr "$GITHUB_WORKSPACE/release.zip" . -x '*/__pycache__/*' '*.pyc'
+
+      - name: Upload artifact for deployment jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-app
+          path: release.zip
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    
+    steps:
+      - name: Download artifact from build job
+        uses: actions/download-artifact@v4
+        with:
+          name: python-app
+      
+      - name: 'Deploy to Azure Web App'
+        uses: azure/webapps-deploy@v3
+        id: deploy-to-webapp
+        with:
+          app-name: 'sourcing-demo-backend'
+          slot-name: 'Production'
+          package: release.zip
+          publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_709CA802EB374DE790C0468CC363D95E }}

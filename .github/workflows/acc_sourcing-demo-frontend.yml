@@ -1,0 +1,79 @@
+# Frontend naar Azure App Service (Web App "sourcing-demo-frontend", Publish = Code, Node 24) bij elke push op ACC.
+# Gemaakt door het Deployment Center van Azure en aangepast: de frontend staat in frontend/, niet in de hoofdmap.
+# We bouwen de Next.js-'standalone'-uitvoer (next.config.ts) en zetten alleen die op de Web App: geen dev-pakketten.
+# Docs: https://github.com/Azure/webapps-deploy
+
+name: Build and deploy Node.js app to Azure Web App - sourcing-demo-frontend
+
+on:
+  push:
+    branches:
+      - 'ACC'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read #This is required for actions/checkout
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js version
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # De tests draaien al in frontend.yml bij elke pull request; hier alleen bouwen.
+      - name: npm ci en build
+        run: |
+          npm ci
+          npm run build
+
+      # Standalone-map compleet maken (zoals in frontend/Dockerfile) en inpakken.
+      # App Service start de app met `npm start`; die start hier de standalone-server op poort $PORT.
+      - name: Pakket maken
+        run: |
+          cp -r .next/static .next/standalone/.next/static
+          cp -r public .next/standalone/public
+          cat > .next/standalone/package.json <<'JSON'
+          {
+            "name": "slimme-sourcing-frontend",
+            "private": true,
+            "scripts": { "start": "HOSTNAME=0.0.0.0 node server.js" }
+          }
+          JSON
+          cd .next/standalone && zip -qr "$GITHUB_WORKSPACE/release.zip" .
+
+      - name: Upload artifact for deployment job
+        uses: actions/upload-artifact@v4
+        with:
+          name: node-app
+          path: release.zip
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    
+    steps:
+      - name: Download artifact from build job
+        uses: actions/download-artifact@v4
+        with:
+          name: node-app
+      
+      - name: 'Deploy to Azure Web App'
+        id: deploy-to-webapp
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: 'sourcing-demo-frontend'
+          slot-name: 'Production'
+          package: release.zip
+          publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_267F135814C44FFD908F662CC98BAAE3 }}
