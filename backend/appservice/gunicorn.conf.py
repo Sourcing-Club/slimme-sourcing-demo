@@ -30,3 +30,4 @@ def on_starting(server):  # noqa: ARG001 - vaste naam en argument van gunicorn
     """Database bijwerken voordat de app start."""
     env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(VENDOR), str(ROOT)])}
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, env=env, check=True)
+    os.environ["SOURCING_DB_MIGRATED"] = "1"  # application.py hoeft het dan niet nog eens te doen
