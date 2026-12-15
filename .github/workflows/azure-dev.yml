@@ -1,5 +1,6 @@
-# Rolt de app uit naar Azure Container Apps na een merge op de hoofdbranch (eis: uitrollen max. 15 minuten, zonder handwerk).
-# De checks (frontend.yml, backend.yml, integration.yml) zijn dan al groen: zonder die checks kan er niet gemerged worden.
+# Rolt de app uit naar de acceptatieomgeving (ACC) in Azure Container Apps bij elke push op de branch ACC
+# (eis: uitrollen max. 15 minuten, zonder handwerk). Wat op ACC komt, is eerst via prototype/iteration-2 gemerged,
+# met groene checks (frontend.yml, backend.yml, integration.yml).
 #
 # Gebruikt de Azure Developer CLI (azd, azure.yaml). De variabelen en secrets zet `azd pipeline config` eenmalig in GitHub
 # (docs/azure-uitrol.md). Zolang AZURE_CLIENT_ID leeg is, slaat deze workflow alles over.
@@ -8,7 +9,7 @@ name: Uitrol Azure
 
 on:
   push:
-    branches: [prototype/iteration-2]
+    branches: [ACC]
   workflow_dispatch:
 
 # Nooit twee uitrollen tegelijk. Een lopende uitrol maken we wel af.
@@ -22,7 +23,7 @@ permissions:
 
 jobs:
   deploy:
-    name: Uitrol naar Azure
+    name: Uitrol naar Azure (ACC)
     if: vars.AZURE_CLIENT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15

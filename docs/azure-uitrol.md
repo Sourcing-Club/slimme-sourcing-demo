@@ -2,7 +2,7 @@
 
 De app draait in Azure Container Apps, in het Azure-abonnement van de NVWA. We gebruiken de
 [Azure Developer CLI](https://learn.microsoft.com/azure/developer/azure-developer-cli/pipeline-github-actions) (`azd`,
-[azure.yaml](../azure.yaml)). Na elke merge op `prototype/iteration-2` rolt GitHub Actions de nieuwe versie uit
+[azure.yaml](../azure.yaml)). Elke push op de branch **`ACC`** (acceptatie) rolt GitHub Actions uit naar de acceptatieomgeving in Azure
 ([azure-dev.yml](../.github/workflows/azure-dev.yml)). Keuze van 15-12-2026: GitHub Actions, geen Azure DevOps, omdat de
 checks en de verplichte reviews daar al staan (#155).
 
@@ -25,12 +25,12 @@ Files staan, anders is het weg na een herstart.
 
 ## Eenmalig instellen
 
-Doe dit op je eigen computer, in de map van de repo, op de branch `prototype/iteration-2`. Nodig:
+Doe dit op je eigen computer, in de map van de repo, op de branch `ACC` (`azd pipeline config` maakt de OIDC-koppeling voor de branch waar je op staat). Nodig:
 [azd](https://learn.microsoft.com/azure/developer/azure-developer-cli/install-azd) en Docker.
 
 ```bash
 azd auth login
-azd env new nvwa-demo                                   # naam van de azd-omgeving
+azd env new acc                                         # naam van de azd-omgeving: acceptatie
 azd env set AZURE_LOCATION westeurope
 azd env set AZURE_SUBSCRIPTION_ID <id-van-het-NVWA-abonnement>
 azd env set AZURE_RESOURCE_GROUP rg-sourcing-demo
@@ -66,7 +66,7 @@ Zolang `AZURE_CLIENT_ID` leeg is, slaat de workflow alles over. Er gaat dus niet
 ### Zonder azd pipeline config
 
 1. App-registratie met federated credential: issuer `https://token.actions.githubusercontent.com`, subject
-   `repo:Sourcing-Club/slimme-sourcing-demo:ref:refs/heads/prototype/iteration-2`, audience `api://AzureADTokenExchange`.
+   `repo:Sourcing-Club/slimme-sourcing-demo:ref:refs/heads/ACC`, audience `api://AzureADTokenExchange`.
 2. Rollen op `rg-sourcing-demo`: **Contributor** en **Role Based Access Control Administrator** (die laatste geeft de apps
    het recht `AcrPull` op de registry).
 3. Resource providers: `Microsoft.App`, `Microsoft.ContainerRegistry`, `Microsoft.DBforPostgreSQL`, `Microsoft.Network`,
@@ -82,7 +82,7 @@ Zolang `AZURE_CLIENT_ID` leeg is, slaat de workflow alles over. Er gaat dus niet
    echte poorten en de controles (`/health`, `/login`) aan.
 5. Rooktest: de loginpagina moet binnen 3 minuten antwoorden. Het adres staat in de samenvatting van de run.
 
-Handmatig opnieuw uitrollen: Actions → *Uitrol Azure* → *Run workflow*. Vanaf je eigen computer kan ook: `azd up`.
+Nieuwe versie naar ACC: merge eerst in `prototype/iteration-2` (met review en groene checks), zet die versie daarna op `ACC`. Handmatig opnieuw uitrollen: Actions → *Uitrol Azure* → *Run workflow*. Vanaf je eigen computer kan ook: `azd up`.
 
 ## Eerste gebruiker aanmaken
 
