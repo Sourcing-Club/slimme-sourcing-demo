@@ -73,6 +73,23 @@ Zolang `AZURE_CLIENT_ID` leeg is, slaat de workflow alles over. Er gaat dus niet
    `Microsoft.OperationalInsights`.
 4. In GitHub (Settings → Secrets and variables → Actions) de variabelen en secrets van hierboven met de hand zetten.
 
+### Zonder app-registratie: managed identity in de resourcegroep
+
+Mag je geen app-registratie of service principal maken (bijv. *configure service principal* faalt), gebruik dan een
+**user-assigned managed identity**. Die maak je in de resourcegroep zelf, dus zonder rechten in Entra ID. De workflow
+werkt er zonder aanpassing mee: `azd auth login --federated-credential-provider github` gebruikt de client-id van de
+identity.
+
+1. Portal → *Managed Identities* → *Create*: resourcegroep `rg-sourcing-demo`, regio West Europe, naam bijv.
+   `id-github-acc`.
+2. In die identity: *Federated credentials* → *Add* → scenario *GitHub Actions deploying Azure resources*.
+   Organisatie `Sourcing-Club`, repository `slimme-sourcing-demo`, entity *Branch*, branch `ACC`.
+3. `rg-sourcing-demo` → *Access control (IAM)* → *Add role assignment*: geef de identity **Contributor** en
+   **Role Based Access Control Administrator**. Dit lukt alleen als jij zelf Owner of User Access Administrator op de
+   resourcegroep bent; anders vraag je het aan wie dat wel is.
+4. In GitHub: `AZURE_CLIENT_ID` = de *Client ID* van de identity (tabblad *Overview*), `AZURE_TENANT_ID` en
+   `AZURE_SUBSCRIPTION_ID` zoals hierboven, plus de overige variabelen en het secret `POSTGRES_PASSWORD`.
+
 ## Wat de workflow doet
 
 1. Inloggen bij Azure met OIDC (een kortlevend token per run, geen wachtwoord in GitHub).
