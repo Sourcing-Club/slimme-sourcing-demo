@@ -1,8 +1,8 @@
 # Backend (FastAPI) naar Azure App Service (Web App "sourcing-demo-backend", Publish = Code) bij elke push op ACC.
 # Gemaakt door het Deployment Center van Azure en aangepast: de backend staat in backend/, niet in de hoofdmap.
-# De app vraagt Python 3.13 (backend/pyproject.toml): zet de Web App op runtime Python 3.13.
-# Azure installeert requirements.txt zelf bij het uitrollen (app-instelling SCM_DO_BUILD_DURING_DEPLOYMENT=true).
-# Startup command en omgevingsvariabelen: docs/azure-uitrol.md, paragraaf App Service.
+# Geen startup command nodig: App Service start `gunicorn application:app`, en gunicorn leest gunicorn.conf.py
+# (database bijwerken, één uvicorn-worker). De pakketten zitten in het pakket. In de portal alleen: runtime Python 3.13
+# en de omgevingsvariabelen (docs/azure-uitrol.md, paragraaf App Service).
 # Docs: https://github.com/Azure/webapps-deploy
 
 name: Build and deploy Python app to Azure Web App - sourcing-demo-backend
@@ -30,15 +30,19 @@ jobs:
         with:
           python-version: '3.13'
 
-      # Controle dat de pakketten installeren en de app importeert. De tests draaien al in backend.yml bij elke PR.
-      - name: Pakketten controleren
-        run: |
-          pip install -r requirements.txt
-          python -c "import app.main"
+      # De pakketten gaan mee in het pakket (map vendor): Azure hoeft niets te installeren. Daarom moet de Web App op
+      # Python 3.13 staan, dezelfde versie als hier. gunicorn start de app (appservice/gunicorn.conf.py).
+      - name: Pakketten in vendor
+        run: pip install --target pkg/vendor -r requirements.txt gunicorn==23.0.0
 
-      # Alleen wat de app nodig heeft (zoals in backend/Dockerfile): geen tests, geen caches.
+      # Alleen wat de app nodig heeft (zoals in backend/Dockerfile), plus het startpunt voor App Service in de root.
+      # Geen requirements.txt in het pakket: dan slaat Azure de eigen build over.
       - name: Pakket maken
-        run: zip -qr "$GITHUB_WORKSPACE/release.zip" app alembic.ini requirements.txt -x '*/__pycache__/*' '*.pyc'
+        run: |
+          cp -r app alembic.ini appservice/application.py appservice/gunicorn.conf.py pkg/
+          DATABASE_URL=postgresql://controle@localhost/controle \
+            python -c "import sys; sys.path[:0] = ['pkg/vendor', 'pkg']; import application"
+          cd pkg && zip -qr "$GITHUB_WORKSPACE/release.zip" . -x '*/__pycache__/*' '*.pyc'
 
       - name: Upload artifact for deployment jobs
         uses: actions/upload-artifact@v4
