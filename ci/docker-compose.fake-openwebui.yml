@@ -1,5 +1,6 @@
 # Alleen voor de integratietest in CI: een nep-Open WebUI (ci/fake-openwebui/server.py) in plaats van onze echte.
 #   docker compose -f docker-compose.yml -f ci/docker-compose.fake-openwebui.yml up -d --build --wait
+# Paden zijn vanaf de hoofdmap van de repo (de map van het eerste compose-bestand).
 services:
   fake-openwebui:
     image: python:3.13-slim
@@ -8,7 +9,7 @@ services:
       FAKE_OPENWEBUI_API_KEY: ${OPENWEBUI_API_KEY:-}
       FAKE_OPENWEBUI_MODEL: ${OPENWEBUI_MODEL:-nep-model}
     volumes:
-      - ./fake-openwebui:/app:ro
+      - ./ci/fake-openwebui:/app:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
       interval: 2s
