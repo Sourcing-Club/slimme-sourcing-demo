@@ -1,0 +1,43 @@
+# Azure Developer CLI (azd): hoe de app naar Azure gaat. Uitleg: docs/azure-uitrol.md.
+#   azd provision   maakt of werkt de resources bij (infra/main.bicep)
+#   azd deploy      bouwt de drie images, zet ze in de registry en in de Container Apps
+#   azd pipeline config   zet eenmalig de koppeling tussen GitHub Actions en Azure op (OIDC)
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+name: slimme-sourcing
+
+infra:
+  provider: bicep
+  path: infra
+  module: main
+
+services:
+  frontend:
+    project: ./frontend
+    language: ts
+    host: containerapp
+    docker:
+      path: Dockerfile
+  backend:
+    project: ./backend
+    language: python
+    host: containerapp
+    docker:
+      path: Dockerfile
+  # Eigen image met searxng/settings.yml erin. Blijft intern: de limiter staat uit.
+  searxng:
+    project: ./searxng
+    language: docker
+    host: containerapp
+    docker:
+      path: Dockerfile
+
+# Wat `azd pipeline config` in GitHub zet, naast de vaste AZURE_*-variabelen.
+pipeline:
+  provider: github
+  variables:
+    - AZURE_RESOURCE_GROUP
+    - AZURE_CONTAINER_APPS_ENVIRONMENT
+    - AZURE_FRONTEND_APP
+  secrets:
+    - POSTGRES_PASSWORD
+    - SEARXNG_SECRET

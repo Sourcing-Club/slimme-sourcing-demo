@@ -1,8 +1,10 @@
 # Uitrol naar Azure
 
-De app draait in Azure Container Apps, in het Azure-abonnement van de NVWA. Na elke merge op `prototype/iteration-2` rolt
-GitHub Actions de nieuwe versie uit ([deploy-azure.yml](../.github/workflows/deploy-azure.yml)). Keuze van 15-12-2026: we
-houden GitHub Actions (geen Azure DevOps), omdat de checks en de verplichte reviews daar al staan (#155).
+De app draait in Azure Container Apps, in het Azure-abonnement van de NVWA. We gebruiken de
+[Azure Developer CLI](https://learn.microsoft.com/azure/developer/azure-developer-cli/pipeline-github-actions) (`azd`,
+[azure.yaml](../azure.yaml)). Na elke merge op `prototype/iteration-2` rolt GitHub Actions de nieuwe versie uit
+([azure-dev.yml](../.github/workflows/azure-dev.yml)). Keuze van 15-12-2026: GitHub Actions, geen Azure DevOps, omdat de
+checks en de verplichte reviews daar al staan (#155).
 
 ## Wat er in Azure staat
 
@@ -23,42 +25,57 @@ Files staan, anders is het weg na een herstart.
 
 ## Eenmalig instellen
 
-**In Azure** (vaak via NVWA-IT, want een app-registratie maak je in Entra ID):
+Doe dit op je eigen computer, in de map van de repo, op de branch `prototype/iteration-2`. Nodig:
+[azd](https://learn.microsoft.com/azure/developer/azure-developer-cli/install-azd) en Docker.
 
-1. De resourcegroep `rg-sourcing-demo` in West Europe (bestaat al).
-2. Een app-registratie voor GitHub, met een *federated credential*:
-   - Issuer: `https://token.actions.githubusercontent.com`
-   - Subject: `repo:Sourcing-Club/slimme-sourcing-demo:environment:azure`
-   - Audience: `api://AzureADTokenExchange`
-3. Voor die app-registratie, op de resourcegroep: **Contributor** en **Role Based Access Control Administrator**
-   (die laatste geeft de apps het recht `AcrPull` op de registry).
-4. Geregistreerde resource providers: `Microsoft.App`, `Microsoft.ContainerRegistry`, `Microsoft.DBforPostgreSQL`,
-   `Microsoft.Network`, `Microsoft.OperationalInsights`.
+```bash
+azd auth login
+azd env new nvwa-demo                                   # naam van de azd-omgeving
+azd env set AZURE_LOCATION westeurope
+azd env set AZURE_SUBSCRIPTION_ID <id-van-het-NVWA-abonnement>
+azd env set AZURE_RESOURCE_GROUP rg-sourcing-demo
+azd env set POSTGRES_PASSWORD "$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+azd env set SEARXNG_SECRET "$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+# Optioneel, als je een bestaande omgeving of frontend-app wilt gebruiken:
+# azd env set AZURE_CONTAINER_APPS_ENVIRONMENT <naam>
+# azd env set AZURE_FRONTEND_APP <naam>
 
-**In GitHub** (Settings → Environments → nieuwe omgeving `azure`). Zet er een verplichte goedkeuring op als een mens elke
-uitrol moet goedkeuren.
+azd pipeline config                                     # kies GitHub
+```
 
-| Soort | Naam | Waarde |
-|---|---|---|
-| Variabele | `AZURE_CLIENT_ID` | Client-id van de app-registratie |
-| Variabele | `AZURE_TENANT_ID` | Tenant-id van de NVWA |
-| Variabele | `AZURE_SUBSCRIPTION_ID` | Id van het abonnement |
-| Variabele | `AZURE_RESOURCE_GROUP` | `rg-sourcing-demo` |
-| Variabele (optioneel) | `AZURE_ENVIRONMENT_NAME`, `AZURE_FRONTEND_APP` | Namen als die al bestaan; anders kiest het sjabloon ze |
-| Secret | `POSTGRES_PASSWORD` | Lang en willekeurig, nergens anders gebruikt |
-| Secret | `SEARXNG_SECRET` | Lang en willekeurig: `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` |
+`azd pipeline config` doet in één keer:
+
+- een app-registratie (service principal) maken voor GitHub, met een *federated credential* (OIDC) voor deze branch;
+- die rollen geven op het abonnement (standaard Contributor en User Access Administrator);
+- in GitHub de variabelen `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_ENV_NAME`,
+  `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP` zetten, en de secrets `POSTGRES_PASSWORD` en `SEARXNG_SECRET`.
+
+**Rechten.** Daarvoor moet je in Entra ID een app-registratie mogen maken en op het abonnement rollen mogen geven. Bij de
+NVWA mag dat vaak alleen IT. Dan maakt IT de app-registratie (liefst met rollen op alleen `rg-sourcing-demo`) en geef je
+die mee: `azd pipeline config --principal-id <id>`. Zelf de stappen doen kan ook: zie *Zonder azd pipeline config*.
 
 Zolang `AZURE_CLIENT_ID` leeg is, slaat de workflow alles over. Er gaat dus niets mis voordat Azure klaar is.
+
+### Zonder azd pipeline config
+
+1. App-registratie met federated credential: issuer `https://token.actions.githubusercontent.com`, subject
+   `repo:Sourcing-Club/slimme-sourcing-demo:ref:refs/heads/prototype/iteration-2`, audience `api://AzureADTokenExchange`.
+2. Rollen op `rg-sourcing-demo`: **Contributor** en **Role Based Access Control Administrator** (die laatste geeft de apps
+   het recht `AcrPull` op de registry).
+3. Resource providers: `Microsoft.App`, `Microsoft.ContainerRegistry`, `Microsoft.DBforPostgreSQL`, `Microsoft.Network`,
+   `Microsoft.OperationalInsights`.
+4. In GitHub (Settings → Secrets and variables → Actions) de variabelen en secrets van hierboven met de hand zetten.
 
 ## Wat de workflow doet
 
 1. Inloggen bij Azure met OIDC (een kortlevend token per run, geen wachtwoord in GitHub).
-2. De basis bijwerken: registry, netwerk, database, logs (`deployApps=false`).
-3. De images van frontend, backend en SearXNG bouwen en in de registry zetten, met de commit-hash als tag.
-4. De apps naar die tag zetten (`deployApps=true`). De backend werkt bij het starten de database bij (alembic).
-5. Rooktest: de loginpagina moet binnen 3 minuten antwoorden. Het adres staat daarna bij de run in GitHub.
+2. `azd provision`: registry, netwerk, database, logs en de apps bijwerken ([infra/main.bicep](../infra/main.bicep)).
+3. `azd deploy`: de images van frontend, backend en SearXNG bouwen, in de registry zetten en in de apps zetten.
+4. Alleen de eerste keer: nog één keer `azd provision`. Bij de eerste provision draaide er een voorbeeld-image; nu gaan de
+   echte poorten en de controles (`/health`, `/login`) aan.
+5. Rooktest: de loginpagina moet binnen 3 minuten antwoorden. Het adres staat in de samenvatting van de run.
 
-Handmatig opnieuw uitrollen: Actions → *Uitrol Azure* → *Run workflow*.
+Handmatig opnieuw uitrollen: Actions → *Uitrol Azure* → *Run workflow*. Vanaf je eigen computer kan ook: `azd up`.
 
 ## Eerste gebruiker aanmaken
 

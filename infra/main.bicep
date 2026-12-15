@@ -1,6 +1,6 @@
 // Slimme Sourcing in Azure: dezelfde onderdelen als docker-compose.yml, maar dan in Azure Container Apps.
-// Uitleg en eenmalige stappen: docs/azure-uitrol.md. De uitrol-workflow (.github/workflows/deploy-azure.yml) draait dit
-// bestand twee keer: eerst met deployApps=false (registry, netwerk, database), dan met de nieuwe images.
+// Dit sjabloon hoort bij de Azure Developer CLI (azd, zie azure.yaml): `azd provision` maakt de resources,
+// `azd deploy` bouwt de images en zet ze in de apps. Uitleg en eenmalige stappen: docs/azure-uitrol.md.
 //
 // Wat naar buiten open staat: alleen de frontend (https). Backend, SearXNG en de database zijn alleen intern
 // bereikbaar. SearXNG nooit openzetten: de limiter staat uit (searxng/settings.yml).
@@ -15,11 +15,14 @@ param appName string = 'sourcing'
 @description('Regio. West Europe = Nederland. Data blijft zo in de EU.')
 param location string = resourceGroup().location
 
-@description('false = alleen de basis (registry, netwerk, database, logs). true = ook de apps.')
-param deployApps bool = true
+@description('Naam van de azd-omgeving (AZURE_ENV_NAME). Komt als tag op alle resources.')
+param environmentName string
 
-@description('Tag van de images in de registry, bijv. de commit-hash.')
-param imageTag string = 'latest'
+// azd zet deze op true als de app al bestaat. Dan houden we het image dat er nu in draait; anders een tijdelijk
+// voorbeeld-image tot de eerste `azd deploy`.
+param frontendExists bool = false
+param backendExists bool = false
+param searxngExists bool = false
 
 @description('Wachtwoord van de databasebeheerder. Komt uit een GitHub-secret, nooit uit de repo.')
 @secure()
@@ -33,7 +36,7 @@ param postgresUser string = 'sourcing'
 param postgresDb string = 'sourcing'
 
 @description('Naam van de Container Apps-omgeving. Leeg = cae-<appName>.')
-param environmentName string = ''
+param containerAppsEnvironmentName string = ''
 
 @description('Naam van de Container App voor de frontend (het publieke adres). Leeg = ca-<appName>-frontend.')
 param frontendAppName string = ''
@@ -42,13 +45,17 @@ param frontendAppName string = ''
 param aiEnabled bool = false
 
 var suffix = uniqueString(resourceGroup().id)
+var tags = { 'azd-env-name': environmentName }
+// Tijdelijk image voor de allereerste keer, tot `azd deploy` het echte image zet.
+// Dat image luistert op poort 80; daarom staat targetPort de eerste keer ook op 80.
+var placeholderImage = 'mcr.microsoft.com/azuredocs/containerapps-helloworld:latest'
 var names = {
   logs: 'log-${appName}'
   identity: 'id-${appName}'
   registry: toLower('acr${appName}${suffix}')
   vnet: 'vnet-${appName}'
   postgres: 'psql-${appName}-${suffix}'
-  environment: empty(environmentName) ? 'cae-${appName}' : environmentName
+  environment: empty(containerAppsEnvironmentName) ? 'cae-${appName}' : containerAppsEnvironmentName
   frontend: empty(frontendAppName) ? 'ca-${appName}-frontend' : frontendAppName
   backend: 'ca-${appName}-backend'
   searxng: 'ca-${appName}-searxng'
@@ -59,6 +66,7 @@ var names = {
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   name: names.logs
   location: location
+  tags: tags
   properties: {
     sku: { name: 'PerGB2018' }
     retentionInDays: 30
@@ -70,11 +78,13 @@ resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: names.identity
   location: location
+  tags: tags
 }
 
 resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
   name: names.registry
   location: location
+  tags: tags
   sku: { name: 'Basic' }
   properties: {
     adminUserEnabled: false
@@ -99,6 +109,7 @@ resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
   name: names.vnet
   location: location
+  tags: tags
   properties: {
     addressSpace: { addressPrefixes: ['10.20.0.0/16'] }
     subnets: [
@@ -123,12 +134,14 @@ resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
 resource postgresDns 'Microsoft.Network/privateDnsZones@2020-06-01' = {
   name: '${names.postgres}.private.postgres.database.azure.com'
   location: 'global'
+  tags: tags
 }
 
 resource postgresDnsLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@2020-06-01' = {
   parent: postgresDns
   name: 'vnet-link'
   location: 'global'
+  tags: tags
   properties: {
     registrationEnabled: false
     virtualNetwork: { id: vnet.id }
@@ -140,6 +153,7 @@ resource postgresDnsLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   name: names.postgres
   location: location
+  tags: tags
   sku: {
     name: 'Standard_B1ms'
     tier: 'Burstable'
@@ -177,6 +191,7 @@ resource postgresDatabase 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2
 resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
   name: names.environment
   location: location
+  tags: tags
   properties: {
     appLogsConfiguration: {
       destination: 'log-analytics'
@@ -201,15 +216,20 @@ var identityConfig = {
 }
 
 // SearXNG: alleen intern bereikbaar (ingress external=false).
-resource searxng 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
+resource searxngExisting 'Microsoft.App/containerApps@2024-03-01' existing = if (searxngExists) {
+  name: names.searxng
+}
+
+resource searxng 'Microsoft.App/containerApps@2024-03-01' = {
   name: names.searxng
   location: location
+  tags: union(tags, { 'azd-service-name': 'searxng' })
   identity: identityConfig
   properties: {
     environmentId: environment.id
     workloadProfileName: 'Consumption'
     configuration: {
-      ingress: { external: false, targetPort: 8080, transport: 'http' }
+      ingress: { external: false, targetPort: searxngExists ? 8080 : 80, transport: 'http' }
       registries: registryConfig
       secrets: [{ name: 'searxng-secret', value: searxngSecret }]
     }
@@ -217,7 +237,7 @@ resource searxng 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
       containers: [
         {
           name: 'searxng'
-          image: '${registry.properties.loginServer}/searxng:${imageTag}'
+          image: searxngExists ? searxngExisting!.properties.template.containers[0].image : placeholderImage
           resources: { cpu: json('0.5'), memory: '1Gi' }
           env: [
             { name: 'SEARXNG_SECRET', secretRef: 'searxng-secret' }
@@ -232,15 +252,20 @@ resource searxng 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
 }
 
 // Backend: alleen intern. Precies één replica: één proces = één gedeelde limiet per externe dienst (backend/Dockerfile).
-resource backend 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
+resource backendExisting 'Microsoft.App/containerApps@2024-03-01' existing = if (backendExists) {
+  name: names.backend
+}
+
+resource backend 'Microsoft.App/containerApps@2024-03-01' = {
   name: names.backend
   location: location
+  tags: union(tags, { 'azd-service-name': 'backend' })
   identity: identityConfig
   properties: {
     environmentId: environment.id
     workloadProfileName: 'Consumption'
     configuration: {
-      ingress: { external: false, targetPort: 8000, transport: 'http' }
+      ingress: { external: false, targetPort: backendExists ? 8000 : 80, transport: 'http' }
       registries: registryConfig
       secrets: [{ name: 'postgres-password', value: postgresPassword }]
     }
@@ -248,7 +273,7 @@ resource backend 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
       containers: [
         {
           name: 'backend'
-          image: '${registry.properties.loginServer}/backend:${imageTag}'
+          image: backendExists ? backendExisting!.properties.template.containers[0].image : placeholderImage
           resources: { cpu: json('0.5'), memory: '1Gi' }
           env: [
             { name: 'POSTGRES_HOST', value: postgres.properties.fullyQualifiedDomainName }
@@ -264,14 +289,15 @@ resource backend 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
             { name: 'SESSION_MAX_HOURS', value: '8' }
             { name: 'AI_ENABLED', value: string(aiEnabled) }
           ]
-          probes: [
+          // Het voorbeeld-image luistert niet op /health: de controle pas aanzetten als het echte image draait.
+          probes: backendExists ? [
             {
               type: 'Liveness'
               httpGet: { path: '/health', port: 8000 }
               initialDelaySeconds: 20
               periodSeconds: 15
             }
-          ]
+          ] : []
         }
       ]
       scale: { minReplicas: 1, maxReplicas: 1 }
@@ -281,32 +307,37 @@ resource backend 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
 }
 
 // Frontend: het enige dat publiek is (https, het certificaat regelt Azure).
-resource frontend 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
+resource frontendExisting 'Microsoft.App/containerApps@2024-03-01' existing = if (frontendExists) {
+  name: names.frontend
+}
+
+resource frontend 'Microsoft.App/containerApps@2024-03-01' = {
   name: names.frontend
   location: location
+  tags: union(tags, { 'azd-service-name': 'frontend' })
   identity: identityConfig
   properties: {
     environmentId: environment.id
     workloadProfileName: 'Consumption'
     configuration: {
-      ingress: { external: true, targetPort: 3000, transport: 'http', allowInsecure: false }
+      ingress: { external: true, targetPort: frontendExists ? 3000 : 80, transport: 'http', allowInsecure: false }
       registries: registryConfig
     }
     template: {
       containers: [
         {
           name: 'frontend'
-          image: '${registry.properties.loginServer}/frontend:${imageTag}'
+          image: frontendExists ? frontendExisting!.properties.template.containers[0].image : placeholderImage
           resources: { cpu: json('0.5'), memory: '1Gi' }
           env: [{ name: 'BACKEND_URL', value: 'http://${names.backend}' }]
-          probes: [
+          probes: frontendExists ? [
             {
               type: 'Liveness'
               httpGet: { path: '/login', port: 3000 }
               initialDelaySeconds: 20
               periodSeconds: 15
             }
-          ]
+          ] : []
         }
       ]
       scale: { minReplicas: 1, maxReplicas: 2 }
@@ -315,7 +346,10 @@ resource frontend 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
   dependsOn: [acrPull]
 }
 
-output registryName string = registry.name
-output registryLoginServer string = registry.properties.loginServer
-output frontendUrl string = frontendUrl
-output backendApp string = names.backend
+// azd leest deze uitvoer: naar deze registry pusht `azd deploy` de images.
+output AZURE_CONTAINER_REGISTRY_ENDPOINT string = registry.properties.loginServer
+output AZURE_CONTAINER_REGISTRY_NAME string = registry.name
+output SERVICE_FRONTEND_URL string = frontendUrl
+// true bij de allereerste uitrol: de workflow draait dan na `azd deploy` nog één keer `azd provision`, zodat de
+// poorten en de controles van de echte images aan gaan.
+output APPS_WERE_NEW bool = !frontendExists || !backendExists || !searxngExists

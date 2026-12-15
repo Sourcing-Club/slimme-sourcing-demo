@@ -1,0 +1,88 @@
+# Rolt de app uit naar Azure Container Apps na een merge op de hoofdbranch (eis: uitrollen max. 15 minuten, zonder handwerk).
+# De checks (frontend.yml, backend.yml, integration.yml) zijn dan al groen: zonder die checks kan er niet gemerged worden.
+#
+# Gebruikt de Azure Developer CLI (azd, azure.yaml). De variabelen en secrets zet `azd pipeline config` eenmalig in GitHub
+# (docs/azure-uitrol.md). Zolang AZURE_CLIENT_ID leeg is, slaat deze workflow alles over.
+# Inloggen gaat met OIDC: GitHub krijgt per run een kortlevend token. Er staat geen Azure-wachtwoord in GitHub.
+name: Uitrol Azure
+
+on:
+  push:
+    branches: [prototype/iteration-2]
+  workflow_dispatch:
+
+# Nooit twee uitrollen tegelijk. Een lopende uitrol maken we wel af.
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # nodig voor OIDC
+
+jobs:
+  deploy:
+    name: Uitrol naar Azure
+    if: vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_ENV_NAME: ${{ vars.AZURE_ENV_NAME }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      # Optioneel: namen van een omgeving en frontend-app die al in Azure staan. Leeg = de namen uit infra/main.bicep.
+      AZURE_CONTAINER_APPS_ENVIRONMENT: ${{ vars.AZURE_CONTAINER_APPS_ENVIRONMENT }}
+      AZURE_FRONTEND_APP: ${{ vars.AZURE_FRONTEND_APP }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Azure Developer CLI installeren
+        uses: Azure/setup-azd@v2
+
+      - name: Inloggen bij Azure (OIDC)
+        run: |
+          azd auth login \
+            --client-id "$AZURE_CLIENT_ID" \
+            --federated-credential-provider github \
+            --tenant-id "$AZURE_TENANT_ID"
+
+      # Registry, netwerk, database, logs en de apps (infra/main.bicep). Verandert er niets, dan is dit snel klaar.
+      - name: Resources bijwerken (azd provision)
+        run: azd provision --no-prompt
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          SEARXNG_SECRET: ${{ secrets.SEARXNG_SECRET }}
+
+      # De drie images bouwen, in de eigen registry zetten (in de EU, niet op Docker Hub) en de apps bijwerken.
+      # De backend werkt bij het starten zelf de database bij (alembic).
+      - name: Images uitrollen (azd deploy)
+        run: azd deploy --no-prompt
+
+      # Alleen de allereerste keer: de apps draaiden bij provision nog een voorbeeld-image. Nog één keer provision zet
+      # de poorten en de controles (/health, /login) van de echte images aan.
+      - name: Eerste uitrol afmaken
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          SEARXNG_SECRET: ${{ secrets.SEARXNG_SECRET }}
+        run: |
+          if [ "$(azd env get-value APPS_WERE_NEW)" = "true" ]; then
+            azd provision --no-prompt
+          fi
+
+      # Werkt de app echt? De loginpagina moet binnen 3 minuten antwoorden.
+      - name: Rooktest
+        run: |
+          url=$(azd env get-value SERVICE_FRONTEND_URL)
+          for _ in $(seq 1 36); do
+            if curl --fail --silent --output /dev/null "$url/login"; then
+              echo "De app draait op $url" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::De loginpagina antwoordt niet na 3 minuten. Kijk in Azure bij Log Analytics."
+          exit 1
