@@ -138,7 +138,7 @@ Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van Joran voor 
   footer en cookiemelding naar het taalmodel. Een andere site geeft `422`, een site die niet antwoordt `502` (met
   `vacancyUrl` in `invalidParams`).
 - **Van vacature naar zoekprofiel:** alleen met het taalmodel (zie "Taalmodel" hieronder), geen vaste regels meer.
-  Het profiel heeft `searchTerms` (1–5, de beste eerst), `requirements` (eisen met soort en of het een pré is) en
+  Het profiel heeft `searchTerms` (1–5, de beste eerst), `searchTermsEnglish` (0–5, alleen bij de EU), `requirements` (eisen met soort en of het een pré is) en
   `educationLevel`.
 - **Automatisch (voorlopig):** `POST /searches` neemt de vacature aan en zet de zoekopdracht meteen op `running`
   met de titel "Vacature wordt geanalyseerd". Op de achtergrond maakt het taalmodel het zoekprofiel; daarna krijgt
@@ -148,6 +148,10 @@ Volgens `docs/backend-contract.md` (endpoint 4 en 5) en de types van Joran voor 
 - **Per bron** (`options_for_vacancy()`): LinkedIn X-ray zoekt op alle zoektermen (OF); eisen maken een
   X-ray-zoekopdracht te smal. Exa krijgt de beste twee zoektermen en het niveau, bijv. "Inspecteur natuur of
   Toezichthouder natuur die werkt in Nederland, met hbo-niveau".
+  Bij de EU tellen ook de Engelse zoektermen mee, om en om met de Nederlandse (`VacancyProfile.terms_for()`). LinkedIn
+  X-ray laat de laatste weg als de zoekopdracht te lang wordt; Exa krijgt de beste Nederlandse en de beste Engelse.
+  ORCID zoekt op alle zoektermen (OF): alle woorden van een term moeten op het profiel staan, niet per se naast
+  elkaar. Profielen met de letterlijke term komen eerst.
 - **Bewaren:** de vacaturetekst en het bestand bewaren en loggen we niet. Het zoekprofiel staat bij de zoekopdracht.
 - **Uitvoeren:** alle gekozen bronnen tegelijk, elk met `SOURCE_TIMEOUT_SECONDS`. Een bron die faalt krijgt `failed`
   en een melding; de andere resultaten blijven. Alleen als alle bronnen falen, is de zoekopdracht `failed`.
@@ -204,10 +208,12 @@ vacaturepagina er niet in.
 - **Prompt-injectie** (OWASP LLM01): de vacature staat tussen `<vacancy>`-tekens, de prompt zegt dat opdrachten erin
   genegeerd worden, en het antwoord moet JSON zijn volgens een vast schema.
 - **Uitvoer:** zoektermen (max. 5, max. 6 woorden, zonder dubbelen, in de volgorde van het model) en eisen (max. 20).
+  Bij `region=eu` ook max. 5 Engelse zoektermen; geeft het model er minder, dan gaat de analyse gewoon door.
   Geen zoekterm of geen eisen: de analyse mislukt.
 - **Als het mislukt** (model weg, te traag, geen geldig antwoord): `status: failed` met een melding voor de recruiter.
   De reden staat in het foutenlog van scherm 8.
-- **Prompt met versie:** `app/ai/prompts/vacancy_profile_v2.md`. Een nieuwe prompt = een nieuw bestand. Model en
+- **Prompt met versie:** `app/ai/prompts/vacancy_profile_v3.md`, met het stuk over zoektermen per regio in
+  `vacancy_profile_v3_terms_nl.md` en `_terms_eu.md`. Een nieuwe prompt = een nieuw bestand. Model en
   promptversie staan in de log en in het antwoord (`modelVersion`).
 - **Log:** model, duur, aantallen tokens en eisen. Nooit tekst uit de vacature of uit het antwoord van het model.
 - **Status:** met het taalmodel aan heeft `GET /api/v1/health` de check `ai-model` (werkt de sleutel en staat het model

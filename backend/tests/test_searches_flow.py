@@ -359,6 +359,7 @@ def test_failing_source_keeps_the_results_of_the_other(make_settings, db_url: st
 RICH_PROFILE = {
     "vacancyTitle": TITLE,
     "searchTerms": ["Inspecteur natuur", "Toezichthouder natuur", "Nature inspector"],
+    "searchTermsEnglish": [],
     "requirements": [
         {"label": "Je hebt een hbo-opleiding Bos- en natuurbeheer.", "kind": "education", "mustHave": True},
         {"label": "Ervaring met dierenwelzijn is een pré.", "kind": "experience", "mustHave": False},

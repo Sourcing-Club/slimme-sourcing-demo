@@ -17,6 +17,7 @@ from app.services.vacancy_profile import normalize_profile
 from app.sources.base import Profile, SourceResult
 from app.sources.exa import ExaSource
 from app.sources.linkedin_xray import LinkedInXraySource, build_query
+from app.sources.orcid import OrcidSource
 from tests.helpers import source_settings
 
 # ---------- zoekprofiel naar zoekopdracht ----------
@@ -96,6 +97,32 @@ def test_xray_searches_on_all_search_terms_and_exa_on_the_best_two_with_the_leve
         [],
     )
     assert exa.query == "Inspecteur natuur of Toezichthouder natuur die werkt in Nederland, met hbo-niveau"
+
+
+def test_eu_search_uses_dutch_and_english_terms_and_nl_only_the_dutch() -> None:
+    dutch = ["Inspecteur natuur", "Toezichthouder natuur", "Boswachter", "Handhaver natuur", "Groene boa"]
+    english = ["Nature inspector", "Ranger", "boswachter", "Wildlife officer", "Forest officer"]
+    profile = _profile(*dutch, search_terms_english=english)
+    mixed = ["Inspecteur natuur", "Nature inspector", "Toezichthouder natuur", "Ranger", "Boswachter"]
+    mixed += ["Handhaver natuur", "Wildlife officer", "Groene boa", "Forest officer"]
+
+    for source, field in ((LinkedInXraySource(), "job_titles"), (OrcidSource(), "search_terms")):
+        assert getattr(source.options_for_vacancy(profile, "nl"), field) == dutch
+        assert getattr(source.options_for_vacancy(profile, "eu"), field) == mixed
+    assert ExaSource().options_for_vacancy(profile, "eu").query == (
+        "Inspecteur natuur of Nature inspector die werkt in Europa"
+    )
+    assert normalize_profile(profile).search_terms_english == ["Nature inspector", "Ranger", *english[3:]]
+
+
+def test_xray_drops_the_last_terms_when_the_query_gets_too_long() -> None:
+    dutch = [f"functie met vier woorden{n}" for n in range(5)]
+    english = [f"title with four words{n}" for n in range(5)]
+    profile = _profile(*dutch, search_terms_english=english)
+
+    titles = LinkedInXraySource().options_for_vacancy(profile, "eu").job_titles
+
+    assert titles == [dutch[0], english[0], dutch[1], english[1], dutch[2], english[2]]
 
 
 # ---------- samenvoegen ----------

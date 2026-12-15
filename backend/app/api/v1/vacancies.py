@@ -23,6 +23,7 @@ from app.ai.vacancy import AiOutcome, analyze_vacancy
 from app.api.deps import CurrentUser
 from app.api.routing import api_router
 from app.core.errors import AppError, InvalidParam
+from app.schemas.searches import Region
 from app.schemas.vacancies import VacancyAnalysis
 from app.services.error_log import ErrorLog
 from app.services.vacancy_analyses import MAX_RUNNING_PER_USER, Analysis, VacancyAnalyses
@@ -112,9 +113,9 @@ async def _read_page(request: Request, url: str) -> str:
         ) from None
 
 
-async def _analyze(ai: OpenWebUIClient, error_log: ErrorLog, text: str) -> AiOutcome:
+async def _analyze(ai: OpenWebUIClient, error_log: ErrorLog, text: str, region: Region) -> AiOutcome:
     try:
-        return await analyze_vacancy(ai, text)
+        return await analyze_vacancy(ai, text, region)
     except AiError as exc:
         # De reden is voor de beheerder (scherm 8).
         await error_log.record("ai.failed", f"Taalmodel: {exc.message}")
@@ -143,12 +144,15 @@ async def start_analysis(
     vacancy_text: VacancyText = None,
     vacancy_url: VacancyUrl = None,
     vacancy_file: VacancyFileField = None,
+    region: Annotated[Region, Form()] = "nl",
 ) -> VacancyAnalysis:
     """Laat het taalmodel uit de vacature de eisen en de zoektermen halen: een voorstel voor scherm 3.
 
     Precies één van `vacancyText`, `vacancyFile` (pdf of docx, max. 5 MB) en `vacancyUrl` (een vacature op
-    werkenvoornederland.nl). Het antwoord (`202`) bevat het id met `status` `running`: vraag het voorstel op met
-    `GET /vacancies/analyses/{id}`. Staat het taalmodel uit: `503`. De analyse verdwijnt na een kwartier.
+    werkenvoornederland.nl). Met `region` `eu` komen er naast de Nederlandse ook Engelse zoektermen
+    (`searchTermsEnglish`); standaard `nl`. Het antwoord (`202`) bevat het id met `status` `running`: vraag het
+    voorstel op met `GET /vacancies/analyses/{id}`. Staat het taalmodel uit: `503`. De analyse verdwijnt na een
+    kwartier.
     """
     ai: OpenWebUIClient = request.app.state.ai
     if ai.unavailable_reason():
@@ -161,7 +165,7 @@ async def start_analysis(
             headers={"Retry-After": "30"},
         )
     text = await read_vacancy(request, vacancy_text, vacancy_url, vacancy_file)
-    work = partial(_analyze, ai, request.app.state.error_log, text)
+    work = partial(_analyze, ai, request.app.state.error_log, text, region)
     return _to_schema(analyses.create(user.id, work))
 
 

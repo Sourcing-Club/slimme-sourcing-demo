@@ -12,11 +12,13 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from pydantic import ValidationError
 
 from app.ai.openwebui import AiError, AiErrorKind, ChatResult, OpenWebUIClient
 from app.schemas.base import ApiModel
+from app.schemas.searches import Region
 from app.schemas.vacancies import (
     MAX_REQUIREMENTS,
     MAX_SEARCH_TERMS,
@@ -24,13 +26,23 @@ from app.schemas.vacancies import (
     RequirementKind,
     VacancyProfile,
     VacancyRequirement,
+    unique_terms,
 )
 
 logger = logging.getLogger(__name__)
 
 # De versie zit in de bestandsnaam. Een nieuwe prompt = een nieuw bestand, zodat we versies kunnen vergelijken.
-PROMPT_VERSION = "vacancy_profile_v2"
-SYSTEM_PROMPT = (Path(__file__).parent / "prompts" / f"{PROMPT_VERSION}.md").read_text(encoding="utf-8").strip()
+PROMPT_VERSION = "vacancy_profile_v3"
+
+
+def _prompt(region: Region) -> str:
+    """De prompt voor deze regio. Alleen het stuk over de zoektermen verschilt: bij de EU ook Engelse."""
+    folder = Path(__file__).parent / "prompts"
+    terms = (folder / f"{PROMPT_VERSION}_terms_{region}.md").read_text(encoding="utf-8").strip()
+    return (folder / f"{PROMPT_VERSION}.md").read_text(encoding="utf-8").strip().replace("{{SEARCH_TERMS}}", terms)
+
+
+SYSTEM_PROMPTS: dict[Region, str] = {"nl": _prompt("nl"), "eu": _prompt("eu")}
 
 # Een hele pagina van werkenvoornederland.nl past erin (ongeveer 20.000 tekens).
 MAX_INPUT_CHARS = 24_000
@@ -52,17 +64,28 @@ class AiVacancyProfile(ApiModel):
 
     vacancy_title: str
     search_terms: list[str]
+    # Alleen gevraagd bij de EU. Laat het model ze weg, dan gaat de analyse gewoon door.
+    search_terms_english: list[str] = []
     requirements: list[AiRequirement]
     education_level: EducationLevel | None
 
 
-AI_SCHEMA = AiVacancyProfile.model_json_schema(by_alias=True)
+def _schema(region: Region) -> dict[str, Any]:
+    schema = AiVacancyProfile.model_json_schema(by_alias=True)
+    if region == "eu":
+        schema["required"].append("searchTermsEnglish")
+    else:
+        del schema["properties"]["searchTermsEnglish"]
+    return schema
+
+
+AI_SCHEMAS: dict[Region, dict[str, Any]] = {"nl": _schema("nl"), "eu": _schema("eu")}
 
 
 @dataclass(frozen=True)
 class AiOutcome:
     profile: VacancyProfile
-    # Model en promptversie, bijv. 'ministral-3:3b · vacancy_profile_v2'.
+    # Model en promptversie, bijv. 'ministral-3:3b · vacancy_profile_v3'.
     model_version: str
 
 
@@ -79,19 +102,21 @@ def _one_line(value: str, limit: int) -> str:
     return value
 
 
+def _usable_terms(values: list[str]) -> list[str]:
+    """Zonder dubbelen en zonder termen die te kort of te lang zijn om op te zoeken."""
+    return [term for term in unique_terms(values) if 2 <= len(term) <= MAX_TERM and len(term.split()) <= MAX_TERM_WORDS]
+
+
 def to_profile(proposal: AiVacancyProfile) -> VacancyProfile:
     """Het antwoord van het model als zoekprofiel: getrimd, zonder dubbelen en binnen de grenzen.
 
     Gooit AiError als er geen bruikbare zoekterm of geen enkele eis in staat.
     """
-    terms: list[str] = []
-    seen: set[str] = set()
-    for term in (" ".join(value.split()) for value in proposal.search_terms):
-        if 2 <= len(term) <= MAX_TERM and len(term.split()) <= MAX_TERM_WORDS and term.casefold() not in seen:
-            seen.add(term.casefold())
-            terms.append(term)
+    terms = _usable_terms(proposal.search_terms)[:MAX_SEARCH_TERMS]
+    # Een Engelse term die al bij de Nederlandse staat, voegt niets toe.
+    english = unique_terms([*terms, *_usable_terms(proposal.search_terms_english)])[len(terms) :]
     requirements: list[VacancyRequirement] = []
-    seen = set()
+    seen: set[str] = set()
     for item in proposal.requirements:
         label = _one_line(item.label, MAX_LABEL)
         if label and label.casefold() not in seen:
@@ -103,21 +128,22 @@ def to_profile(proposal: AiVacancyProfile) -> VacancyProfile:
         raise AiError(AiErrorKind.BAD_RESPONSE, "Het taalmodel vond geen eisen in de vacature.")
     return VacancyProfile(
         vacancy_title=_one_line(proposal.vacancy_title, MAX_TITLE) or terms[0],
-        search_terms=terms[:MAX_SEARCH_TERMS],
+        search_terms=terms,
+        search_terms_english=english[:MAX_SEARCH_TERMS],
         requirements=requirements[:MAX_REQUIREMENTS],
         education_level=proposal.education_level,
     )
 
 
-async def ask_model(ai: OpenWebUIClient, text: str) -> tuple[ChatResult, AiVacancyProfile]:
+async def ask_model(ai: OpenWebUIClient, text: str, region: Region = "nl") -> tuple[ChatResult, AiVacancyProfile]:
     """Eén vraag aan het model. Gooit AiError als het niet lukt of als het antwoord niet de afgesproken vorm heeft."""
     try:
         # Ook het wachten op een eerdere analyse telt mee (het model doet er één tegelijk).
         async with asyncio.timeout(ai.timeout_seconds * 2):
             result = await ai.chat_json(
-                system=SYSTEM_PROMPT,
+                system=SYSTEM_PROMPTS[region],
                 user=f"<vacancy>\n{model_input(text)}\n</vacancy>",
-                schema=AI_SCHEMA,
+                schema=AI_SCHEMAS[region],
                 max_tokens=MAX_OUTPUT_TOKENS,
             )
     except TimeoutError:
@@ -132,10 +158,13 @@ async def ask_model(ai: OpenWebUIClient, text: str) -> tuple[ChatResult, AiVacan
         ) from None
 
 
-async def analyze_vacancy(ai: OpenWebUIClient, text: str) -> AiOutcome:
-    """Het zoekprofiel van een vacature: zoektermen (de beste eerst) en eisen. Gooit AiError als het niet lukt."""
+async def analyze_vacancy(ai: OpenWebUIClient, text: str, region: Region = "nl") -> AiOutcome:
+    """Het zoekprofiel van een vacature: zoektermen (de beste eerst; bij de EU ook Engelse) en eisen.
+
+    Gooit AiError als het niet lukt.
+    """
     try:
-        result, proposal = await ask_model(ai, text)
+        result, proposal = await ask_model(ai, text, region)
         profile = to_profile(proposal)
     except AiError as exc:
         logger.warning(
@@ -164,7 +193,9 @@ async def analyze_vacancy(ai: OpenWebUIClient, text: str) -> AiOutcome:
                 "promptTokens": result.prompt_tokens,
                 "outputTokens": result.output_tokens,
                 "inputChars": min(len(text), MAX_INPUT_CHARS),
+                "region": region,
                 "searchTermCount": len(profile.search_terms),
+                "englishTermCount": len(profile.search_terms_english),
                 "requirementCount": len(profile.requirements),
             }
         },

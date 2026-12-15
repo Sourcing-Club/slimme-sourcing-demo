@@ -44,6 +44,7 @@ DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 MODEL_ANSWER = {
     "vacancyTitle": "Inspecteur natuur (36 uur)",
     "searchTerms": ["Inspecteur natuur", "Toezichthouder natuur", "Nature inspector"],
+    "searchTermsEnglish": [],
     "requirements": [
         {"label": "Je hebt een hbo-opleiding Bos- en natuurbeheer.", "kind": "education", "mustHave": True},
         {"label": "Je hebt rijbewijs B.", "kind": "certification", "mustHave": True},
@@ -158,6 +159,26 @@ def test_analysis_runs_in_the_background_and_gives_requirements_and_search_terms
     # De hele vacature ging naar het model.
     [body] = server.chat_bodies()
     assert "Je hebt een hbo-opleiding Bos- en natuurbeheer." in body["messages"][1]["content"]
+
+
+@pytest.mark.parametrize(("data", "asked"), [({}, False), ({"region": "nl"}, False), ({"region": "eu"}, True)])
+def test_region_decides_if_english_terms_are_asked(make_settings, data: dict[str, str], asked: bool) -> None:
+    server = FakeOpenWebUI({**MODEL_ANSWER, "searchTermsEnglish": ["Wildlife officer"] if asked else []})
+    with _ai_client(make_settings, server) as client:
+        analysis = _analyze(client, data={"vacancyText": VACANCY, **data})
+
+    [body] = server.chat_bodies()
+    assert ("searchTermsEnglish" in body["response_format"]["json_schema"]["schema"]["properties"]) is asked
+    assert analysis["profile"]["searchTermsEnglish"] == (["Wildlife officer"] if asked else [])
+
+
+def test_unknown_region_is_refused(make_settings) -> None:
+    server = FakeOpenWebUI(MODEL_ANSWER)
+    with _ai_client(make_settings, server) as client:
+        response = client.post(ANALYSES, data={"vacancyText": VACANCY, "region": "world"})
+
+    assert response.status_code == 422
+    assert server.requests == []
 
 
 @pytest.mark.parametrize(

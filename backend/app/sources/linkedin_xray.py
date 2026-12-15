@@ -91,6 +91,10 @@ SEARXNG_LANGUAGES: dict[str, str] = {
 }
 # Zoekmachines geven per zoekopdracht maar een beperkt aantal pagina's (Brave: offset 0-9).
 MAX_PAGES = 10
+# Zoekmachines kappen een lange zoekopdracht af (Google na ongeveer 32 woorden, Brave na 50 woorden of 400 tekens).
+# Vijf functietitels gaan altijd mee; meer (bij de EU) alleen zolang ze samen binnen dit aantal woorden blijven.
+MIN_TITLES = 5
+MAX_TITLE_WORDS = 25
 # Kort: scherm 3 wacht op deze controle (GET /search-methods).
 SEARXNG_HEALTH_TIMEOUT_SECONDS = 3.0
 
@@ -320,7 +324,13 @@ class LinkedInXraySource(Source):
         # Zoals kandidaten_bulk.py: alle zoektermen (OF). Geen eisen erbij: een zoekmachine ziet maar een stukje van
         # het profiel, dus elke extra term maakt de zoekopdracht veel smaller.
         # Nederland = nl.linkedin.com, EU = alle landen.
-        titles = list(dict.fromkeys(vacancy.search_terms))[:5]
+        titles: list[str] = []
+        words = 0
+        for term in vacancy.terms_for(region):
+            words += len(term.split())
+            if len(titles) >= MIN_TITLES and words > MAX_TITLE_WORDS:
+                break
+            titles.append(term)
         return LinkedInXrayOptions(job_titles=titles, country="nl" if region == "nl" else "all")
 
     def cache_scope(self, options: LinkedInXrayOptions, settings: Settings) -> str:

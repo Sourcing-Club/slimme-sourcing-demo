@@ -191,10 +191,11 @@ class ExaSource(Source):
 
     def options_for_vacancy(self, vacancy: VacancyProfile, region: str) -> ExaOptions:
         # Zoals kandidaten_bulk.py: "{functie} die werkt in Nederland", met de twee beste zoektermen en het niveau.
+        # Bij de EU is dat de beste Nederlandse en de beste Engelse.
         # Exa zoekt op betekenis: extra uitleg helpt bij het ordenen, zonder iemand uit te sluiten.
         # Voor de EU zonder landfilter.
         place = "Nederland" if region == "nl" else "Europa"
-        titles = " of ".join(vacancy.search_terms[:2])
+        titles = " of ".join(vacancy.terms_for(region)[:2])
         extras = [f"{vacancy.education_level}-niveau"] if vacancy.education_level else []
         query = f"{titles} die werkt in {place}" + (f", met {_and_list(extras)}" if extras else "")
         return ExaOptions(query=query[:500], country="NL" if region == "nl" else "all")

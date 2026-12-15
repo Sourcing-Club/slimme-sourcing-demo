@@ -608,6 +608,11 @@ taalmodel maakt van elke vacature de eisen en de zoektermen.
    `422` met `{ "name": "criteria", "reason": "verplicht" }`). Een fout in het profiel geeft bijv.
    `{ "name": "criteria.searchTerms", "reason": "te weinig waarden" }`.
 
+- **Engelse zoektermen bij de EU (15-12-2026).** `POST /vacancies/analyses` heeft een optioneel formulierveld `region`
+  (`nl` of `eu`, standaard `nl`). Bij `eu` maakt het taalmodel 5 Nederlandse zoektermen (`searchTerms`) en 5 Engelse
+  (`searchTermsEnglish`, 0 tot 5). Bij `nl` is `searchTermsEnglish` leeg. De promptversie is nu `vacancy_profile_v3`.
+  - Stuur `searchTermsEnglish` mee in `criteria` bij `POST /searches`. De bronnen gebruiken ze alleen bij `region=eu`.
+  - Kiest de recruiter pas na de analyse voor de EU, start de analyse dan opnieuw met `region=eu`.
 - `GET /searches/{id}` geeft `criteria` in de nieuwe vorm. Oudere zoekopdrachten (met `jobTitle`) krijgen
   `searchTerms` = `jobTitle` + `alternativeTitles`.
 - **Voor Levi:** de frontend stuurt nu nog `vacancyText` naar `POST /searches`; dat geeft `422` tot scherm 3 de
@@ -618,6 +623,8 @@ taalmodel maakt van elke vacature de eisen en de zoektermen.
 - Nieuwe zoekmethode **`orcid`** in `GET /search-methods`. Staat aan met `ENABLED_SOURCES=…,orcid`. Werkt zonder
   account (anoniem, max. 25.000 verzoeken per dag, ±25 zoekopdrachten van 1000). Met een gratis ORCID public API
   client (`ORCID_CLIENT_ID` en `ORCID_CLIENT_SECRET` in `.env`) wordt dat 100.000 per dag.
+- **Ruimer zoeken (15-12-2026):** alle woorden van een zoekterm moeten op het profiel staan, maar niet meer naast
+  elkaar. Profielen met de letterlijke term komen eerst.
 - Per zoekopdracht bekijkt ORCID tot **1000** profielen (optie `maxResults`). Per profiel vraagt de backend het hele
   record op. Daarna houdt hij alleen de profielen over die bij de regio passen (`nl`: huidige werkgever of adres in
   Nederland; `eu`: EU en EER). Profielen zonder bekend land vallen af.

@@ -45,7 +45,25 @@ def _by_url(result: SourceResult) -> dict[str, Profile]:
 def test_query_quotes_terms_and_escapes_quotes() -> None:
     options = OrcidOptions(search_terms=["dierenarts", 'data "science"'], keywords=["epidemiologie"])
 
-    assert build_query(options) == ('text:("dierenarts" OR "data \\"science\\"") AND keyword:("epidemiologie")')
+    assert build_query(options) == (
+        'text:("dierenarts" OR "data \\"science\\""^10 OR ("data" AND "\\"science\\"")) AND keyword:("epidemiologie")'
+    )
+
+
+def test_query_finds_loose_words_but_ranks_the_exact_phrase_first() -> None:
+    options = OrcidOptions(search_terms=["Inspecteur natuur", "Research & Development"])
+
+    # Een los leesteken is geen woord; woorden als AND staan tussen aanhalingstekens en zijn dus geen operator.
+    assert build_query(options) == (
+        'text:("Inspecteur natuur"^10 OR ("Inspecteur" AND "natuur")'
+        ' OR "Research & Development"^10 OR ("Research" AND "Development"))'
+    )
+
+
+def test_query_is_part_of_the_cache_key() -> None:
+    options = OrcidOptions(search_terms=["Inspecteur natuur"])
+
+    assert OrcidSource().cache_scope(options, _settings()) == build_query(options)
 
 
 @pytest.mark.anyio

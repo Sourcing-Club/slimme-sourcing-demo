@@ -9,8 +9,9 @@ import httpx2
 import pytest
 
 from app.ai.openwebui import AiError, AiErrorKind
-from app.ai.vacancy import MAX_INPUT_CHARS, PROMPT_VERSION, SYSTEM_PROMPT, AiOutcome, analyze_vacancy
+from app.ai.vacancy import MAX_INPUT_CHARS, PROMPT_VERSION, SYSTEM_PROMPTS, AiOutcome, analyze_vacancy
 from app.core.logging import JsonFormatter
+from app.schemas.searches import Region
 from tests.helpers import TEST_MODEL, FakeOpenWebUI, openwebui_client
 
 pytestmark = pytest.mark.anyio
@@ -35,9 +36,9 @@ def _requirement(label: str, kind: str = "other", must_have: bool = True) -> dic
     return {"label": label, "kind": kind, "mustHave": must_have}
 
 
-async def _analyze(server: FakeOpenWebUI, text: str = INSPECTOR) -> AiOutcome:
+async def _analyze(server: FakeOpenWebUI, text: str = INSPECTOR, region: Region = "nl") -> AiOutcome:
     async with openwebui_client(server) as client:
-        return await analyze_vacancy(client, text)
+        return await analyze_vacancy(client, text, region)
 
 
 # ---------- wat naar het model gaat ----------
@@ -50,12 +51,24 @@ async def test_whole_vacancy_goes_to_the_model_between_vacancy_tags() -> None:
 
     [body] = server.chat_bodies()
     system, user = (message["content"] for message in body["messages"])
-    assert system == SYSTEM_PROMPT
+    assert system == SYSTEM_PROMPTS["nl"]
     assert user == "<vacancy>\nInspecteur natuur\nWat vragen wij\n- hbo\n</vacancy>"
     # De vorm van het antwoord ligt vast: het model kan er geen velden bij verzinnen.
     schema = body["response_format"]["json_schema"]["schema"]
     assert set(schema["properties"]) == {"vacancyTitle", "searchTerms", "requirements", "educationLevel"}
     assert schema["additionalProperties"] is False
+
+
+async def test_eu_asks_for_english_terms_in_the_prompt_and_the_schema() -> None:
+    server = FakeOpenWebUI(_answer(searchTermsEnglish=["Nature inspector"]))
+
+    await _analyze(server, region="eu")
+
+    [body] = server.chat_bodies()
+    assert body["messages"][0]["content"] == SYSTEM_PROMPTS["eu"]
+    assert "searchTermsEnglish" in SYSTEM_PROMPTS["eu"] and "searchTermsEnglish" not in SYSTEM_PROMPTS["nl"]
+    assert all("{{" not in prompt for prompt in SYSTEM_PROMPTS.values())
+    assert "searchTermsEnglish" in body["response_format"]["json_schema"]["schema"]["required"]
 
 
 async def test_very_long_vacancy_is_cut_off() -> None:
@@ -113,6 +126,29 @@ async def test_answer_becomes_a_profile_with_the_best_search_term_first() -> Non
         ("Ervaring met dierenwelzijn is een pré.", "experience", False),
     ]
     assert profile.education_level == "hbo"
+
+
+async def test_english_terms_are_cleaned_and_kept_apart() -> None:
+    english = ["Nature  inspector", "inspecteur natuur", "nature inspector", "x", "A", "Ranger", "Warden"]
+    english += ["Wildlife officer", "Forest officer", "Game warden"]
+
+    profile = (await _analyze(FakeOpenWebUI(_answer(searchTermsEnglish=english)), region="eu")).profile
+
+    assert profile.search_terms == ["Inspecteur natuur"]
+    # Zonder dubbelen (ook niet met de Nederlandse) en te korte termen; max. 5.
+    assert profile.search_terms_english == [
+        "Nature inspector",
+        "Ranger",
+        "Warden",
+        "Wildlife officer",
+        "Forest officer",
+    ]
+
+
+async def test_missing_english_terms_do_not_fail_the_analysis() -> None:
+    profile = (await _analyze(FakeOpenWebUI(_answer()), region="eu")).profile
+
+    assert (profile.search_terms, profile.search_terms_english) == (["Inspecteur natuur"], [])
 
 
 async def test_at_most_twenty_requirements_and_long_labels_are_shortened() -> None:

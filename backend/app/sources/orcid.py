@@ -51,6 +51,8 @@ ACCEPT = "application/vnd.orcid+json"
 SEARCH_PAGE = "https://orcid.org/orcid-search/search?searchQuery="
 PAGE_SIZE = 200
 MAX_RESULTS = 1000
+# Zoveel zwaarder telt een letterlijke treffer dan losse woorden (Solr-boost).
+PHRASE_BOOST = 10
 SNIPPET_LENGTH = 600
 LABEL = "ORCID"
 
@@ -148,9 +150,19 @@ def _quoted(term: str) -> str:
     return '"' + term.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def _loose(term: str) -> str:
+    """Alle woorden van de term moeten op het profiel staan, maar niet naast elkaar. De letterlijke frase weegt
+    zwaarder: ORCID zet die profielen vooraan, en dat telt omdat we er hooguit `max_results` bekijken."""
+    words = [word for word in term.split() if any(char.isalnum() for char in word)]
+    if len(words) < 2:
+        return _quoted(term)
+    return f"{_quoted(term)}^{PHRASE_BOOST} OR (" + " AND ".join(_quoted(word) for word in words) + ")"
+
+
 def build_query(options: OrcidOptions) -> str:
-    """'text:("a" OR "b")', eventueel met 'AND keyword:(...)'. Operatoren in hoofdletters (ORCID-documentatie)."""
-    query = "text:(" + " OR ".join(_quoted(term) for term in options.search_terms) + ")"
+    """'text:("a b"^10 OR ("a" AND "b") OR "c")', eventueel met 'AND keyword:(...)'. Operatoren in hoofdletters
+    (ORCID-documentatie)."""
+    query = "text:(" + " OR ".join(_loose(term) for term in options.search_terms) + ")"
     if options.keywords:
         query += " AND keyword:(" + " OR ".join(_quoted(term) for term in options.keywords) + ")"
     return query
@@ -360,8 +372,12 @@ class OrcidSource(Source):
         return self.unavailable_reason(context.settings) or closed_reason(context.limiters.get("orcid"), LABEL)
 
     def options_for_vacancy(self, vacancy: VacancyProfile, region: str) -> OrcidOptions:
-        # De zoektermen bevatten ook de Engelse functienaam; ORCID-profielen zijn meestal Engels.
-        return OrcidOptions(search_terms=vacancy.search_terms[:5], region="nl" if region == "nl" else "eu")
+        # Alle zoektermen, bij de EU ook de Engelse: ORCID-profielen zijn meestal Engels.
+        return OrcidOptions(search_terms=vacancy.terms_for(region), region="nl" if region == "nl" else "eu")
+
+    def cache_scope(self, options: OrcidOptions, settings: Settings) -> str:
+        # De zoekvraag hoort in de cachesleutel: verandert build_query, dan telt een ouder antwoord niet meer.
+        return build_query(options)
 
     async def _get_token(self, context: SearchContext) -> str | None:
         """De sleutel van onze ORCID-client, of None zonder client (dan zoeken we anoniem)."""
