@@ -21,6 +21,7 @@ from app.ai.vacancy import analyze_vacancy
 from app.core.config import Settings
 from app.core.text import minutes_text
 from app.db import models
+from app.schemas.searches import Region
 from app.schemas.vacancies import VacancyProfile
 from app.services.cache import SourceCache
 from app.services.error_log import ErrorLog
@@ -94,7 +95,7 @@ async def start_search(
     db: AsyncSession,
     user: models.User,
     text: str,
-    region: str,
+    region: Region,
     sources: list[Source],
 ) -> models.Search:
     """Slaat de zoekopdracht op (status 'running', per bron ook) en start hem op de achtergrond: eerst maakt het
@@ -140,7 +141,7 @@ async def analyze_then_search(
     ai: OpenWebUIClient,
     search_id: uuid.UUID,
     text: str,
-    region: str,
+    region: Region,
     sources: list[Source],
 ) -> None:
     """Laat het taalmodel het zoekprofiel maken, slaat het op bij de zoekopdracht en zoekt er dan mee.
@@ -149,7 +150,7 @@ async def analyze_then_search(
     foutenlog (scherm 8).
     """
     try:
-        outcome = await analyze_vacancy(ai, text)
+        outcome = await analyze_vacancy(ai, text, region)
     except AiError as exc:
         await runtime.error_log.record("ai.failed", f"Taalmodel: {exc.message}")
         await _mark_failed(runtime, search_id, f"{ANALYSIS_FAILED} {exc.message}")

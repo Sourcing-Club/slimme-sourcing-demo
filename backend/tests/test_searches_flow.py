@@ -58,6 +58,7 @@ PAGE_URL = "https://www.werkenvoornederland.nl/vacatures/directiesecretaris-NVWA
 PROFILE = {
     "vacancyTitle": TITLE,
     "searchTerms": ["Inspecteur natuur"],
+    "searchTermsEnglish": [],
     "requirements": [
         {"label": "Je hebt een hbo-opleiding Bos- en natuurbeheer.", "kind": "education", "mustHave": True}
     ],
@@ -269,6 +270,19 @@ def test_vacancy_link_is_read_analyzed_and_searched(client: TestClient, network:
     # De tekst van de pagina ging naar het taalmodel, niet de link.
     [question] = network.ai.chat_bodies()
     assert PAGE_URL not in question["messages"][-1]["content"]
+
+
+def test_eu_search_asks_for_english_terms_and_searches_on_them(client: TestClient, network: FakeNetwork) -> None:
+    network.ai.answer = {**PROFILE, "searchTermsEnglish": ["Nature inspector"]}
+
+    search_id = _start(client, region="eu")
+    _wait(client)
+
+    [question] = network.ai.chat_bodies()
+    assert "searchTermsEnglish" in question["response_format"]["json_schema"]["schema"]["properties"]
+    assert client.get(f"/api/v1/searches/{search_id}").json()["criteria"]["searchTermsEnglish"] == ["Nature inspector"]
+    xray_query = next(r for r in network.requests if r.url.host == "searxng.test").url.params["q"]
+    assert xray_query.startswith('("Inspecteur natuur" OR "Nature inspector") ')
 
 
 def test_without_ai_no_search_is_started(make_settings, db_url: str, network: FakeNetwork) -> None:

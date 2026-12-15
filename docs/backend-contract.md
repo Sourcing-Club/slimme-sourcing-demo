@@ -611,8 +611,8 @@ taalmodel maakt van elke vacature de eisen en de zoektermen.
 - **Engelse zoektermen bij de EU (15-12-2026).** `POST /vacancies/analyses` heeft een optioneel formulierveld `region`
   (`nl` of `eu`, standaard `nl`). Bij `eu` maakt het taalmodel 5 Nederlandse zoektermen (`searchTerms`) en 5 Engelse
   (`searchTermsEnglish`, 0 tot 5). Bij `nl` is `searchTermsEnglish` leeg. De promptversie is nu `vacancy_profile_v3`.
-  - Stuur `searchTermsEnglish` mee in `criteria` bij `POST /searches`. De bronnen gebruiken ze alleen bij `region=eu`.
-  - Kiest de recruiter pas na de analyse voor de EU, start de analyse dan opnieuw met `region=eu`.
+  - `POST /searches` met `region=eu` doet dit vanzelf (zie "Automatisch zoeken" onderaan): aan de frontend verandert
+    niets. De bronnen gebruiken de Engelse zoektermen alleen bij `region=eu`.
 - `GET /searches/{id}` geeft `criteria` in de nieuwe vorm. Oudere zoekopdrachten (met `jobTitle`) krijgen
   `searchTerms` = `jobTitle` + `alternativeTitles`.
 - **Voor Levi:** de frontend stuurt nu nog `vacancyText` naar `POST /searches`; dat geeft `422` tot scherm 3 de
