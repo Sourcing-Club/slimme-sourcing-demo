@@ -33,7 +33,7 @@ jobs:
       # De pakketten gaan mee in het pakket (map vendor): Azure hoeft niets te installeren. Daarom moet de Web App op
       # Python 3.13 staan, dezelfde versie als hier. gunicorn start de app (appservice/gunicorn.conf.py).
       - name: Pakketten in vendor
-        run: pip install --target pkg/vendor -r requirements.txt gunicorn==23.0.0
+        run: pip install --target pkg/vendor -r requirements.txt gunicorn==23.0.0 a2wsgi==1.10.11
 
       # Alleen wat de app nodig heeft (zoals in backend/Dockerfile), plus het startpunt voor App Service in de root.
       # Geen requirements.txt in het pakket: dan slaat Azure de eigen build over.
