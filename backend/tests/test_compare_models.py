@@ -1,10 +1,10 @@
-"""Het meetscript voor de modelkeuze (scripts/compare_models.py), met een nep-Ollama: er is geen echt model nodig."""
+"""Het meetscript voor de modelkeuze (scripts/compare_models.py), met een nep-OpenAI: er is geen echt model nodig."""
 
 import httpx2
 import pytest
 
 from scripts.compare_models import load_vacancies, model_rows, rules_rows, to_markdown
-from tests.helpers import OLLAMA_URL, TEST_MODEL, FakeOllama
+from tests.helpers import OPENAI_URL, TEST_KEY, TEST_MODEL, FakeOpenAI
 
 
 def test_rules_alone_are_the_baseline() -> None:
@@ -20,7 +20,9 @@ def test_rules_alone_are_the_baseline() -> None:
 
 
 @pytest.mark.anyio
-async def test_each_vacancy_goes_to_the_model_and_ends_up_in_the_table() -> None:
+async def test_each_vacancy_goes_to_the_model_and_ends_up_in_the_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Het script leest de sleutel uit de omgeving, net als bij echt gebruik.
+    monkeypatch.setenv("OPENAI_API_KEY", TEST_KEY)
     vacancies, expected = load_vacancies()
     answer = {
         "jobTitle": "Data engineer",
@@ -29,14 +31,14 @@ async def test_each_vacancy_goes_to_the_model_and_ends_up_in_the_table() -> None
         "educationLevel": None,
         "keywords": [],
     }
-    ollama = FakeOllama(answer)
+    fake = FakeOpenAI(answer)
 
     rows, load_seconds = await model_rows(
-        TEST_MODEL, OLLAMA_URL, 60, vacancies, expected, transport=httpx2.MockTransport(ollama)
+        TEST_MODEL, OPENAI_URL, 60, vacancies, expected, transport=httpx2.MockTransport(fake)
     )
 
-    # Eén keer laden, daarna één vraag per vacature.
-    assert len(ollama.chat_bodies()) == 1 + len(vacancies)
+    # Eén proefvraag, daarna één vraag per vacature.
+    assert len(fake.chat_bodies()) == 1 + len(vacancies)
     assert all(row.valid for row in rows)
     prose = next(row for row in rows if row.fixture == "data_engineer_proza.txt")
     assert (prose.title_ok, prose.alternative_titles) == (True, "Data developer")

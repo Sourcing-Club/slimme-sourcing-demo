@@ -1,6 +1,6 @@
 """Analyses van een vacature die nog lopen of net klaar zijn (POST en GET /api/v1/vacancies/analyses).
 
-Het taalmodel doet op een laptop ruim een minuut over een vacature. Daarom is een analyse een lange taak
+Het taalmodel doet al gauw tientallen seconden over een vacature. Daarom is een analyse een lange taak
 (AGENTS.md §5): de frontend krijgt meteen een id en vraagt daarna de status op.
 
 Alles staat alleen in het geheugen van dit proces en verdwijnt na een kwartier: de backend bewaart een vacature
@@ -21,7 +21,7 @@ from app.schemas.vacancies import VacancyProfile
 logger = logging.getLogger(__name__)
 
 TTL_SECONDS = 15 * 60
-# Het model doet er één tegelijk; meer dan twee wachtende analyses per gebruiker heeft geen zin.
+# Meer dan twee analyses tegelijk per gebruiker heeft geen zin (en kost tegoed).
 MAX_RUNNING_PER_USER = 2
 UNEXPECTED = "Er ging iets mis bij het taalmodel. Dit voorstel is gemaakt met vaste regels."
 

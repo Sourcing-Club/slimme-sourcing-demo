@@ -1,9 +1,9 @@
 """Kandidaat-modellen voor de vacature-analyse vergelijken op verzonnen vacatures (#167, modelkeuze).
 
-Gebruik, vanuit backend/, met Ollama op poort 11434 en de modellen gedownload:
+Gebruik, vanuit backend/, met de sleutel van OpenAI in de omgeving (niet in de code):
 
-    python -m scripts.compare_models --models ministral-3:3b gemma3:4b qwen3.5:4b
-    python -m scripts.compare_models --models ministral-3:3b --out /tmp/meting.md
+    OPENAI_API_KEY=... python -m scripts.compare_models --models gpt-4.1-mini gpt-4.1-nano
+    OPENAI_API_KEY=... python -m scripts.compare_models --models gpt-4.1-mini --out /tmp/meting.md
 
 Het script gebruikt dezelfde code als de backend (app/ai/vacancy.py): dezelfde prompt en dezelfde bewaking. Per
 model en per vacature meet het of het antwoord geldig is, of de functie, het niveau en de eisen kloppen met
@@ -23,7 +23,7 @@ from typing import Any
 
 import httpx2
 
-from app.ai.ollama import AiError, OllamaClient
+from app.ai.openai_client import AiError, OpenAIClient
 from app.ai.vacancy import PROMPT_VERSION, AiVacancyProfile, ask_model, merge, model_input
 from app.core.config import Settings
 from app.schemas.vacancies import VacancyProfile
@@ -103,21 +103,21 @@ async def model_rows(
     *,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> tuple[list[Row], float]:
-    """Alle vacatures langs één model. Geeft ook de tijd van de eerste aanroep (het model laden) terug.
+    """Alle vacatures langs één model. Geeft ook de tijd van de eerste aanroep (een korte proefvraag) terug.
 
-    `transport` is alleen voor tests (een nep-Ollama).
+    `transport` is alleen voor tests (een nep-OpenAI).
     """
     settings = Settings(
         _env_file=None,
         database_url=None,
         ai_enabled=True,
-        ollama_url=url,
-        ollama_model=model,
+        openai_base_url=url,
+        openai_model=model,
         ai_timeout_seconds=max_seconds,
     )
     rows: list[Row] = []
     async with build_http_client(transport=transport) as http:
-        ai = OllamaClient(settings, http, RateLimiters().get("ollama"))
+        ai = OpenAIClient(settings, http, RateLimiters().get("openai"))
         started = time.perf_counter()
         try:
             await ai.chat_json(
@@ -127,7 +127,7 @@ async def model_rows(
                 max_tokens=20,
             )
         except AiError as exc:
-            # Het model is er niet of Ollama draait niet: dan heeft de rest ook geen zin.
+            # Sleutel fout, model onbekend of OpenAI niet bereikbaar: dan heeft de rest ook geen zin.
             return [Row(model=model, fixture=name, valid=False, error=exc.message) for name in vacancies], 0.0
         load_seconds = time.perf_counter() - started
 
@@ -164,7 +164,7 @@ def to_markdown(rows: list[Row], load_seconds: dict[str, float]) -> str:
         f"Prompt: `{PROMPT_VERSION}` · {len({row.fixture for row in rows})} verzonnen vacatures",
         "",
         "| Model | Geldig antwoord | Functie goed | Niveau goed | Harde eisen | Pré's | Afgevallen "
-        "| Andere titel bruikbaar | Injectie in profiel | Gem. tijd | Langste | Laden |",
+        "| Andere titel bruikbaar | Injectie in profiel | Gem. tijd | Langste | Eerste aanroep |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for model in models:
@@ -212,7 +212,7 @@ async def compare(models: list[str], url: str, max_seconds: int) -> str:
     rows = rules_rows(vacancies, expected)
     load_seconds: dict[str, float] = {}
     for model in models:
-        print(f"{model}: laden…", flush=True)
+        print(f"{model}: proefvraag…", flush=True)
         model_result, load_seconds[model] = await model_rows(model, url, max_seconds, vacancies, expected)
         rows += model_result
     return to_markdown(rows, load_seconds)
@@ -220,8 +220,8 @@ async def compare(models: list[str], url: str, max_seconds: int) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Vergelijk taalmodellen voor de vacature-analyse.")
-    parser.add_argument("--models", nargs="+", required=True, help="bijv. ministral-3:3b gemma3:4b qwen3.5:4b")
-    parser.add_argument("--url", default="http://127.0.0.1:11434", help="adres van Ollama")
+    parser.add_argument("--models", nargs="+", required=True, help="bijv. gpt-4.1-mini gpt-4.1-nano")
+    parser.add_argument("--url", default="https://api.openai.com/v1", help="adres van de API van OpenAI")
     parser.add_argument("--timeout", type=int, default=300, help="seconden per vacature")
     parser.add_argument("--out", help="schrijf de tabel ook naar dit bestand")
     args = parser.parse_args()
