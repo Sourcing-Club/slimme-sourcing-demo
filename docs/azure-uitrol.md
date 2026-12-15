@@ -73,6 +73,43 @@ Zolang `AZURE_CLIENT_ID` leeg is, slaat de workflow alles over. Er gaat dus niet
    `Microsoft.OperationalInsights`.
 4. In GitHub (Settings → Secrets and variables → Actions) de variabelen en secrets van hierboven met de hand zetten.
 
+### Zonder app-registratie: managed identity in de resourcegroep
+
+Mag je geen app-registratie of service principal maken (bijv. *configure service principal* faalt), gebruik dan een
+**user-assigned managed identity**. Die maak je in de resourcegroep zelf, dus zonder rechten in Entra ID. De workflow
+werkt er zonder aanpassing mee: `azd auth login --federated-credential-provider github` gebruikt de client-id van de
+identity.
+
+1. Portal → *Managed Identities* → *Create*: resourcegroep `rg-sourcing-demo`, regio West Europe, naam bijv.
+   `id-github-acc`.
+2. In die identity: *Federated credentials* → *Add* → scenario *GitHub Actions deploying Azure resources*.
+   Organisatie `Sourcing-Club`, repository `slimme-sourcing-demo`, entity *Branch*, branch `ACC`.
+3. `rg-sourcing-demo` → *Access control (IAM)* → *Add role assignment*: geef de identity **Contributor** en
+   **Role Based Access Control Administrator**. Dit lukt alleen als jij zelf Owner of User Access Administrator op de
+   resourcegroep bent; anders vraag je het aan wie dat wel is.
+4. In GitHub: `AZURE_CLIENT_ID` = de *Client ID* van de identity (tabblad *Overview*), `AZURE_TENANT_ID` en
+   `AZURE_SUBSCRIPTION_ID` zoals hierboven, plus de overige variabelen en het secret `POSTGRES_PASSWORD`.
+
+### Snelste start: met de hand vanuit de Cloud Shell
+
+Zonder GitHub-koppeling, alles in `rg-sourcing-demo`. Open de Cloud Shell (Bash) in de portal; `azd` staat er al op.
+
+```bash
+git clone -b ACC https://github.com/Sourcing-Club/slimme-sourcing-demo.git
+cd slimme-sourcing-demo
+azd config set auth.useAzCliAuth true          # inloggen met je Cloud Shell-account
+azd env new acc
+azd env set AZURE_SUBSCRIPTION_ID "$(az account show --query id -o tsv)"
+azd env set AZURE_LOCATION westeurope
+azd env set AZURE_RESOURCE_GROUP rg-sourcing-demo
+azd env set AZURE_EXISTING_REGISTRY <naam-registry>   # weglaten = het sjabloon maakt er een
+azd env set POSTGRES_PASSWORD "$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9')"
+azd up
+```
+
+De images worden in de registry gebouwd (`remoteBuild` in `azure.yaml`), dus Docker is niet nodig. Je eigen account
+heeft dan wel Contributor en Role Based Access Control Administrator (of Owner) op `rg-sourcing-demo` nodig.
+
 ## Wat de workflow doet
 
 1. Inloggen bij Azure met OIDC (een kortlevend token per run, geen wachtwoord in GitHub).
