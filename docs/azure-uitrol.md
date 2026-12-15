@@ -50,6 +50,12 @@ azd pipeline config                                     # kies GitHub
 - in GitHub de variabelen `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_ENV_NAME`,
   `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP` zetten, en de secrets `POSTGRES_PASSWORD` en `SEARXNG_SECRET`.
 
+**Sandbox: alles blijft in `rg-sourcing-demo`.** Het sjabloon (`targetScope = 'resourceGroup'`) maakt niets buiten die
+resourcegroep, en `azd provision` heeft met `AZURE_RESOURCE_GROUP` alleen rechten op de resourcegroep nodig
+([bron](https://learn.microsoft.com/azure/developer/azure-developer-cli/resource-group-scoped-deployments)). Alleen
+`azd pipeline config` wil standaard rollen op het hele abonnement geven. In een sandbox lukt dat meestal niet: volg dan
+*Zonder azd pipeline config* hieronder.
+
 **Rechten.** Daarvoor moet je in Entra ID een app-registratie mogen maken en op het abonnement rollen mogen geven. Bij de
 NVWA mag dat vaak alleen IT. Dan maakt IT de app-registratie (liefst met rollen op alleen `rg-sourcing-demo`) en geef je
 die mee: `azd pipeline config --principal-id <id>`. Zelf de stappen doen kan ook: zie *Zonder azd pipeline config*.
