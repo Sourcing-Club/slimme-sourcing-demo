@@ -179,6 +179,9 @@ De database hoef je niet in te stellen: de backend gebruikt `AZURE_POSTGRESQL_CO
 App Service start dan zelf `gunicorn application:app`, en gunicorn werkt eerst de database bij (alembic) en start één
 uvicorn-worker. De pakketten zitten in het pakket (`vendor`), dus `SCM_DO_BUILD_DURING_DEPLOYMENT` maakt niet uit.
 
+Eerste gebruiker: open *Development Tools → SSH* bij de backend en voer uit:
+`cd /home/site/wwwroot && python manage.py create-user naam@voorbeeld.nl --role admin` (vraagt om het wachtwoord).
+
 Eén ding wel in de portal: runtime **Python 3.13** (Settings → Configuration → General settings), dezelfde versie als
 waarmee de workflow de pakketten bouwt.
 

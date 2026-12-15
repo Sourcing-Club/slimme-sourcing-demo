@@ -39,7 +39,7 @@ jobs:
       # Geen requirements.txt in het pakket: dan slaat Azure de eigen build over.
       - name: Pakket maken
         run: |
-          cp -r app alembic.ini appservice/application.py appservice/gunicorn.conf.py pkg/
+          cp -r app alembic.ini appservice/application.py appservice/gunicorn.conf.py appservice/azure_env.py appservice/manage.py pkg/
           DATABASE_URL=postgresql://controle@localhost/controle \
             python -c "import sys; sys.path[:0] = ['pkg/vendor', 'pkg']; import application"
           cd pkg && zip -qr "$GITHUB_WORKSPACE/release.zip" . -x '*/__pycache__/*' '*.pyc'
