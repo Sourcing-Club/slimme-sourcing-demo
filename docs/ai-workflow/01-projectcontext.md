@@ -66,7 +66,7 @@ Scherm 4 t/m 6 hebben een kruimelpad (Mijn zoekopdrachten › vacature › …).
 | Inloggen | Eigen login, geen Entra ID. Gehashte wachtwoorden, HTTPOnly-cookie, max. 8 uur | AOE §4.3, §5.1, H7 (v1.6) |
 | AI-model | Lokaal open-weight model via Ollama. Exact model kiezen we in de eerste bouwweek | AOE §4.3 (v1.7) |
 | Bronnen | ORCID (open API) en LinkedIn – LinkedIn alleen binnen de voorwaarden, na toets privacy officer (#165) | AOE §4.3 (v1.7) |
-| Hosting | Lokaal met Docker Compose | AOE §4.3 (v1.7) |
+| Hosting | Lokaal met Docker Compose. Testomgeving in Azure Container Apps (West Europe, NVWA-abonnement), uitrol met GitHub Actions: [docs/azure-uitrol.md](../azure-uitrol.md) | AOE §4.3 (v1.7); Azure: besluit 15-12-2026 (AOE §4.3 nog bijwerken) |
 | Monitoring | `/health`, Prometheus + Grafana, gestructureerde logging zonder persoonsgegevens. Grafana toont ook de matchscore (modeldrift) | AOE §4.3 (v1.7) |
 | Word-export | **Vervallen.** Paste niet bij de werkwijze van de HR-medewerker. Scherm 7, de link op scherm 5, het `docx`-pakket en het exportblok op beheer zijn uit de frontend. De backend-endpoints voor export en exportlog staan nog (opruimen: zie §10) | Besluit 26-11-2026 (was teambesluit 27-10-2026; AOE H7 nog bijwerken) |
 | Tests | Vitest (frontend), pytest (backend), testdata via MSW, e2e met Playwright | Testplan, #152 |
@@ -126,7 +126,7 @@ Scherm 4 t/m 6 hebben een kruimelpad (Mijn zoekopdrachten › vacature › …).
 ## 10. Open punten (eerst beslissen, dan genereren)
 
 - [ ] **Beheer haalt Lighthouse-performance ≥ 90 nog niet** (mobiel ± 0,81): de blokken laden los en duwen elkaar weg (CLS ± 0,29, gemeten met vier blokken; sinds 26-11-2026 zijn het er drie, opnieuw meten). Oplossen door de blokken samen te tonen als alles geladen is; tot dan staat de performance-check van beheer uit in `tests/integration/lighthouse.spec.ts` (#172).
-- [ ] **CI-platform:** AOE noemt Azure DevOps + Azure Pipelines, maar de repo staat op GitHub. Kiezen en in AOE §4.3 zetten (#155).
+- [ ] **CI-platform:** gekozen op 15-12-2026: GitHub Actions, ook voor de uitrol naar Azure (niet Azure DevOps). Nog in AOE §4.3 zetten (#155).
 - [ ] **Welke AI-codeerassistent mag** binnen de NVWA (en met welke instellingen)? Navragen bij Theo/Rashid. Hoort ook in de reflectie (#180).
 - [ ] **Exact taalmodel** voor Ollama kiezen in de eerste bouwweek (#167).
 - [ ] **Word-export vervallen** (26-11-2026). Nog doen: AOE H7 en Bijlage A bijwerken, issue #163 bijwerken, en in de backend `GET /searches/{id}/export`, `/export.csv`, `GET /admin/exports` en de tabel `export_log` opruimen (Issam).

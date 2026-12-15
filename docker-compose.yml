@@ -5,6 +5,7 @@
 #
 # Poorten staan alleen op 127.0.0.1 open, niet op het netwerk. Open de database en SearXNG nooit naar buiten.
 # Het taalmodel (Ollama) start alleen mee met --profile ai. Nog niet in deze opzet: Prometheus en Grafana (#173).
+# In Azure draaien dezelfde images via azd (azure.yaml, docs/azure-uitrol.md).
 
 name: slimme-sourcing
 
@@ -85,12 +86,12 @@ services:
   # Eigen zoekserver voor de LinkedIn X-ray-bron: stuurt een zoekopdracht door naar DuckDuckGo en Bing.
   # Instellingen in searxng/settings.yml. De limiter staat uit, dus nooit openzetten op internet.
   searxng:
-    image: searxng/searxng:2026.10.27-b5ed73fcb
+    # Hetzelfde image als in Azure: searxng/Dockerfile zet settings.yml erin. Na een wijziging in settings.yml:
+    # docker compose up -d --build searxng
+    build: ./searxng
     environment:
       SEARXNG_SECRET: ${SEARXNG_SECRET:?zet SEARXNG_SECRET in .env}
       SEARXNG_BASE_URL: http://localhost:${SEARXNG_HOST_PORT:-8888}/
-    volumes:
-      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
     ports:
       - "127.0.0.1:${SEARXNG_HOST_PORT:-8888}:8080"
     restart: unless-stopped
