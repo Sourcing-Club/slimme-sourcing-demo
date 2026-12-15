@@ -41,4 +41,6 @@ Bij elke pull request draait GitHub Actions:
 - [Frontend](.github/workflows/frontend.yml): lint, typecheck, tests, `npm audit` (geen high/critical) en build.
 - [Backend](.github/workflows/backend.yml): ruff, pytest (met een echte PostgreSQL), `pip-audit`, controle van `docker-compose.yml` en de Docker-build. Plus gitleaks op gelekte geheimen in de hele repo.
 
+Na een merge op `prototype/iteration-2` rolt [Uitrol Azure](.github/workflows/deploy-azure.yml) de app uit naar Azure Container Apps (West Europe). Eenmalige stappen: [docs/azure-uitrol.md](docs/azure-uitrol.md).
+
 Geen merge zonder review en groene build: zet in GitHub bij **Settings → Branches** een regel op `prototype/iteration-2`, `develop` en `main` met *Require a pull request* (1 approval) en de required checks *Lint, typecheck, test en build*, *Backend lint, test, audit en build* en *Geheimen (gitleaks)*.

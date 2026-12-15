@@ -1,0 +1,106 @@
+# Rolt de app uit naar Azure Container Apps na een merge op de hoofdbranch (eis: uitrollen max. 15 minuten, zonder handwerk).
+# De checks (frontend.yml, backend.yml, integration.yml) zijn dan al groen: zonder die checks kan er niet gemerged worden.
+# Eenmalige stappen in Azure en GitHub: docs/azure-uitrol.md. Zolang AZURE_CLIENT_ID niet is ingesteld, slaat deze workflow
+# alles over.
+#
+# Inloggen bij Azure gaat met OIDC: GitHub krijgt per run een kortlevend token. Er staat geen Azure-wachtwoord in GitHub.
+name: Uitrol Azure
+
+on:
+  push:
+    branches: [prototype/iteration-2]
+  workflow_dispatch:
+
+# Nooit twee uitrollen tegelijk. Een lopende uitrol maken we wel af.
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # nodig voor OIDC
+
+jobs:
+  deploy:
+    name: Uitrol naar Azure
+    if: vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # De GitHub-omgeving 'azure': hier staan de geheimen, en je kunt er een verplichte goedkeuring op zetten.
+    environment:
+      name: azure
+      url: ${{ steps.apps.outputs.frontend_url }}
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      IMAGE_TAG: ${{ github.sha }}
+      # Optioneel: namen van een omgeving en frontend-app die al in Azure staan. Leeg = de namen uit infra/main.bicep.
+      ENVIRONMENT_NAME: ${{ vars.AZURE_ENVIRONMENT_NAME }}
+      FRONTEND_APP: ${{ vars.AZURE_FRONTEND_APP }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Inloggen bij Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # Stap 1: registry, netwerk, database en logs. Verandert er niets, dan is dit snel klaar.
+      - name: Basis in Azure (Bicep)
+        id: base
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          SEARXNG_SECRET: ${{ secrets.SEARXNG_SECRET }}
+        run: |
+          registry=$(az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "basis-${GITHUB_RUN_NUMBER}" \
+            --template-file infra/main.bicep \
+            --parameters deployApps=false environmentName="$ENVIRONMENT_NAME" frontendAppName="$FRONTEND_APP" postgresPassword="$POSTGRES_PASSWORD" searxngSecret="$SEARXNG_SECRET" \
+            --query properties.outputs.registryName.value --output tsv)
+          echo "registry=$registry" >> "$GITHUB_OUTPUT"
+
+      # Stap 2: de drie images bouwen en in de eigen registry zetten (in de EU, niet op Docker Hub).
+      - name: Images bouwen en pushen
+        env:
+          REGISTRY: ${{ steps.base.outputs.registry }}
+        run: |
+          az acr login --name "$REGISTRY"
+          server="$REGISTRY.azurecr.io"
+          for app in frontend backend searxng; do
+            docker build --tag "$server/$app:$IMAGE_TAG" "$app"
+            docker push "$server/$app:$IMAGE_TAG"
+          done
+
+      # Stap 3: de apps naar de nieuwe images zetten. De backend werkt bij het starten zelf de database bij (alembic).
+      - name: Apps bijwerken (Bicep)
+        id: apps
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          SEARXNG_SECRET: ${{ secrets.SEARXNG_SECRET }}
+        run: |
+          url=$(az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "apps-${GITHUB_RUN_NUMBER}" \
+            --template-file infra/main.bicep \
+            --parameters deployApps=true imageTag="$IMAGE_TAG" environmentName="$ENVIRONMENT_NAME" frontendAppName="$FRONTEND_APP" \
+              postgresPassword="$POSTGRES_PASSWORD" searxngSecret="$SEARXNG_SECRET" \
+            --query properties.outputs.frontendUrl.value --output tsv)
+          echo "frontend_url=$url" >> "$GITHUB_OUTPUT"
+
+      # Stap 4: werkt de app echt? De loginpagina moet binnen 3 minuten antwoorden.
+      - name: Rooktest
+        env:
+          FRONTEND_URL: ${{ steps.apps.outputs.frontend_url }}
+        run: |
+          for _ in $(seq 1 36); do
+            if curl --fail --silent --output /dev/null "$FRONTEND_URL/login"; then
+              echo "De app draait op $FRONTEND_URL"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::De loginpagina antwoordt niet na 3 minuten. Kijk in Azure bij Log Analytics."
+          exit 1
