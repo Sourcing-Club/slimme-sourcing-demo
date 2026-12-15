@@ -49,7 +49,7 @@ jobs:
       # Wegwerpwachtwoorden die alleen in deze job bestaan: geen geheimen in de repo, en niet zichtbaar in de log.
       - name: Wachtwoorden maken
         run: |
-          for name in POSTGRES_PASSWORD SEARXNG_SECRET SEED_PASSWORD; do
+          for name in POSTGRES_PASSWORD SEARXNG_SECRET SEED_PASSWORD OPENWEBUI_API_KEY; do
             value=$(openssl rand -hex 24)
             echo "::add-mask::$value"
             echo "$name=$value" >> "$GITHUB_ENV"
@@ -57,12 +57,18 @@ jobs:
 
       # Zonder Kev: dat image is groot (PyTorch) en het model downloaden duurt lang. De backend beoordeelt dan niemand.
       - name: App starten
+        # Het taalmodel is een nep-Open WebUI (ci/fake-openwebui): zonder taalmodel kan de backend niet zoeken.
         env:
           KEV_URL: ""
-        run: docker compose up -d --build --wait postgres searxng backend frontend
+          AI_ENABLED: "true"
+          OPENWEBUI_URL: http://fake-openwebui:8080
+          OPENWEBUI_MODEL: nep-model
+        run: >-
+          docker compose -f docker-compose.yml -f ci/docker-compose.fake-openwebui.yml
+          up -d --build --wait postgres searxng fake-openwebui backend frontend
 
       - name: Testaccounts aanmaken
-        run: docker compose exec -T backend python -m app.cli seed-test-users
+        run: docker compose -f docker-compose.yml -f ci/docker-compose.fake-openwebui.yml exec -T backend python -m app.cli seed-test-users
 
       - uses: actions/setup-node@v7
         with:
@@ -82,7 +88,7 @@ jobs:
       # Bij een fout: de logs van alle onderdelen (zonder persoonsgegevens) en het rapport met trace.
       - name: Logs van de app
         if: failure()
-        run: docker compose logs --no-color
+        run: docker compose -f docker-compose.yml -f ci/docker-compose.fake-openwebui.yml logs --no-color
 
       # Altijd bewaren, ook als alles slaagt: de scores zijn bewijs voor het testverslag (#172).
       - name: Lighthouse-rapporten bewaren
