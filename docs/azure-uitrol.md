@@ -90,6 +90,26 @@ identity.
 4. In GitHub: `AZURE_CLIENT_ID` = de *Client ID* van de identity (tabblad *Overview*), `AZURE_TENANT_ID` en
    `AZURE_SUBSCRIPTION_ID` zoals hierboven, plus de overige variabelen en het secret `POSTGRES_PASSWORD`.
 
+### Snelste start: met de hand vanuit de Cloud Shell
+
+Zonder GitHub-koppeling, alles in `rg-sourcing-demo`. Open de Cloud Shell (Bash) in de portal; `azd` staat er al op.
+
+```bash
+git clone -b ACC https://github.com/Sourcing-Club/slimme-sourcing-demo.git
+cd slimme-sourcing-demo
+azd config set auth.useAzCliAuth true          # inloggen met je Cloud Shell-account
+azd env new acc
+azd env set AZURE_SUBSCRIPTION_ID "$(az account show --query id -o tsv)"
+azd env set AZURE_LOCATION westeurope
+azd env set AZURE_RESOURCE_GROUP rg-sourcing-demo
+azd env set AZURE_EXISTING_REGISTRY <naam-registry>   # weglaten = het sjabloon maakt er een
+azd env set POSTGRES_PASSWORD "$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9')"
+azd up
+```
+
+De images worden in de registry gebouwd (`remoteBuild` in `azure.yaml`), dus Docker is niet nodig. Je eigen account
+heeft dan wel Contributor en Role Based Access Control Administrator (of Owner) op `rg-sourcing-demo` nodig.
+
 ## Wat de workflow doet
 
 1. Inloggen bij Azure met OIDC (een kortlevend token per run, geen wachtwoord in GitHub).
