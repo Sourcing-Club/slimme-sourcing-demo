@@ -183,8 +183,8 @@ Startup command (Settings → Configuration):
 alembic upgrade head && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --proxy-headers --no-access-log
 ```
 
-Eenmalig voor de backend-workflow: Overview → *Download publish profile*, inhoud in GitHub als secret
-`AZUREAPPSERVICE_PUBLISHPROFILE_BACKEND`.
+Runtime van de backend-app: **Python 3.13** (Settings → Configuration → General settings), want de backend vraagt
+`>=3.13`.
 
 **Let op:** SearXNG is een container en past niet in een Web App met *Code*: gebruik daarvoor een Web App for Containers
 of een Container App met `searxng/Dockerfile`. Een Web App is standaard publiek: zet bij de backend en SearXNG
