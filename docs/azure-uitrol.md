@@ -166,25 +166,21 @@ Startup command leeg laten: `npm start` start `server.js`.
 
 | Naam | Waarde |
 |---|---|
-| `POSTGRES_HOST` | `sourcing-demo-backend-server.postgres.database.azure.com` |
-| `POSTGRES_PORT` | `5432` |
-| `POSTGRES_DB` | `sourcing-demo-backend-database` |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD` | uit `AZURE_POSTGRESQL_CONNECTIONSTRING` |
 | `ALLOWED_ORIGINS` | `https://<adres-van-sourcing-demo-frontend>` |
 | `LOG_LEVEL` | `INFO` |
 | `AI_ENABLED` | `false` |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | alleen als `AI_ENABLED=true`; zet de sleutel als Key Vault-referentie of verborgen instelling |
 | `ENABLED_SOURCES`, `XRAY_PROVIDERS`, `SEARXNG_URL` | `linkedin-xray`, `searxng`, adres van SearXNG |
-| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `true` (Azure installeert `requirements.txt`) |
 
-Startup command (Settings → Configuration):
+De database hoef je niet in te stellen: de backend gebruikt `AZURE_POSTGRESQL_CONNECTIONSTRING` die de wizard al zette
+(`backend/appservice/gunicorn.conf.py`). Wil je een andere database, zet dan `DATABASE_URL` of de `POSTGRES_*`-waarden.
 
-```
-alembic upgrade head && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --proxy-headers --no-access-log
-```
+**Geen startup command nodig** (laat het veld leeg). De workflow zet `application.py` en `gunicorn.conf.py` in de root;
+App Service start dan zelf `gunicorn application:app`, en gunicorn werkt eerst de database bij (alembic) en start één
+uvicorn-worker. De pakketten zitten in het pakket (`vendor`), dus `SCM_DO_BUILD_DURING_DEPLOYMENT` maakt niet uit.
 
-Runtime van de backend-app: **Python 3.13** (Settings → Configuration → General settings), want de backend vraagt
-`>=3.13`.
+Eén ding wel in de portal: runtime **Python 3.13** (Settings → Configuration → General settings), dezelfde versie als
+waarmee de workflow de pakketten bouwt.
 
 **Let op:** SearXNG is een container en past niet in een Web App met *Code*: gebruik daarvoor een Web App for Containers
 of een Container App met `searxng/Dockerfile`. Een Web App is standaard publiek: zet bij de backend en SearXNG
