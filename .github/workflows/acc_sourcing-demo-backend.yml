@@ -1,0 +1,66 @@
+# Backend (FastAPI) naar Azure App Service (Web App "sourcing-demo-backend", Publish = Code) bij elke push op ACC.
+# Gemaakt door het Deployment Center van Azure en aangepast: de backend staat in backend/, niet in de hoofdmap.
+# De app vraagt Python 3.13 (backend/pyproject.toml): zet de Web App op runtime Python 3.13.
+# Azure installeert requirements.txt zelf bij het uitrollen (app-instelling SCM_DO_BUILD_DURING_DEPLOYMENT=true).
+# Startup command en omgevingsvariabelen: docs/azure-uitrol.md, paragraaf App Service.
+# Docs: https://github.com/Azure/webapps-deploy
+
+name: Build and deploy Python app to Azure Web App - sourcing-demo-backend
+
+on:
+  push:
+    branches:
+      - 'ACC'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read #This is required for actions/checkout
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python version
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      # Controle dat de pakketten installeren en de app importeert. De tests draaien al in backend.yml bij elke PR.
+      - name: Pakketten controleren
+        run: |
+          pip install -r requirements.txt
+          python -c "import app.main"
+
+      # Alleen wat de app nodig heeft (zoals in backend/Dockerfile): geen tests, geen caches.
+      - name: Pakket maken
+        run: zip -qr "$GITHUB_WORKSPACE/release.zip" app alembic.ini requirements.txt -x '*/__pycache__/*' '*.pyc'
+
+      - name: Upload artifact for deployment jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-app
+          path: release.zip
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    
+    steps:
+      - name: Download artifact from build job
+        uses: actions/download-artifact@v4
+        with:
+          name: python-app
+      
+      - name: 'Deploy to Azure Web App'
+        uses: azure/webapps-deploy@v3
+        id: deploy-to-webapp
+        with:
+          app-name: 'sourcing-demo-backend'
+          slot-name: 'Production'
+          package: release.zip
+          publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_709CA802EB374DE790C0468CC363D95E }}

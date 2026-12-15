@@ -138,3 +138,54 @@ Het wachtwoord wordt gevraagd en komt niet in de shell-geschiedenis.
 - **Kosten:** de database, de registry en drie apps die altijd aan staan kosten samen elke maand geld, ook als niemand de
   app gebruikt. Reken het na met de Azure-prijscalculator en zet de app uit als hij niet nodig is.
 - **Niets publiek behalve de frontend.** Zet nooit `external: true` op de backend of op SearXNG.
+
+## App Service (Web Apps, Publish = Code)
+
+Op ACC draait de app nu ook als twee Web Apps, elk met een workflow van het Deployment Center:
+
+| Web App | Workflow | Runtime |
+|---|---|---|
+| `sourcing-demo-frontend` | [acc_sourcing-demo-frontend.yml](../.github/workflows/acc_sourcing-demo-frontend.yml) | Node 24 LTS |
+| `sourcing-demo-backend` | [acc_sourcing-demo-backend.yml](../.github/workflows/acc_sourcing-demo-backend.yml) | Python 3.13 |
+
+De database is de PostgreSQL-server `sourcing-demo-backend-server` met database `sourcing-demo-backend-database`
+(gemaakt met *Web App + Database*). Gebruikersnaam en wachtwoord staan in de app-instelling
+`AZURE_POSTGRESQL_CONNECTIONSTRING` die de wizard maakte.
+
+**Omgevingsvariabelen frontend** (Settings → Environment variables)
+
+| Naam | Waarde |
+|---|---|
+| `BACKEND_URL` | `https://<adres-van-sourcing-demo-backend>` (zie Overview → Default domain) |
+| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `false` (de workflow levert een gebouwd pakket) |
+| `NEXT_TELEMETRY_DISABLED` | `1` |
+
+Startup command leeg laten: `npm start` start `server.js`.
+
+**Omgevingsvariabelen backend**
+
+| Naam | Waarde |
+|---|---|
+| `POSTGRES_HOST` | `sourcing-demo-backend-server.postgres.database.azure.com` |
+| `POSTGRES_PORT` | `5432` |
+| `POSTGRES_DB` | `sourcing-demo-backend-database` |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD` | uit `AZURE_POSTGRESQL_CONNECTIONSTRING` |
+| `ALLOWED_ORIGINS` | `https://<adres-van-sourcing-demo-frontend>` |
+| `LOG_LEVEL` | `INFO` |
+| `AI_ENABLED` | `false` |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | alleen als `AI_ENABLED=true`; zet de sleutel als Key Vault-referentie of verborgen instelling |
+| `ENABLED_SOURCES`, `XRAY_PROVIDERS`, `SEARXNG_URL` | `linkedin-xray`, `searxng`, adres van SearXNG |
+| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `true` (Azure installeert `requirements.txt`) |
+
+Startup command (Settings → Configuration):
+
+```
+alembic upgrade head && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --proxy-headers --no-access-log
+```
+
+Runtime van de backend-app: **Python 3.13** (Settings → Configuration → General settings), want de backend vraagt
+`>=3.13`.
+
+**Let op:** SearXNG is een container en past niet in een Web App met *Code*: gebruik daarvoor een Web App for Containers
+of een Container App met `searxng/Dockerfile`. Een Web App is standaard publiek: zet bij de backend en SearXNG
+*Networking → Access restrictions* aan, zodat alleen de frontend erbij kan.
