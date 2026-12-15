@@ -38,8 +38,12 @@ def migrate() -> None:
     if os.environ.get(MIGRATED_FLAG):
         return
     env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(VENDOR), str(ROOT)])}
-    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, env=env, check=True)
+    result = subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, env=env, check=False)
+    # Eén poging per proces. Mislukt het (bijv. de database is al verder dan deze code), dan start de app toch:
+    # anders geeft elk verzoek een 500. De fout van alembic staat hierboven in de log.
     os.environ[MIGRATED_FLAG] = "1"
+    if result.returncode != 0:
+        print("application: database bijwerken (alembic) mislukte; de app start toch.", file=sys.stderr)
 
 
 from app.main import create_app  # noqa: E402
