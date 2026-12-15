@@ -173,6 +173,7 @@ Startup command leeg laten: `npm start` start `server.js`.
 | `ALLOWED_ORIGINS` | `https://<adres-van-sourcing-demo-frontend>` |
 | `LOG_LEVEL` | `INFO` |
 | `AI_ENABLED` | `false` |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | alleen als `AI_ENABLED=true`; zet de sleutel als Key Vault-referentie of verborgen instelling |
 | `ENABLED_SOURCES`, `XRAY_PROVIDERS`, `SEARXNG_URL` | `linkedin-xray`, `searxng`, adres van SearXNG |
 | `SCM_DO_BUILD_DURING_DEPLOYMENT` | `true` (Azure installeert `requirements.txt`) |
 
