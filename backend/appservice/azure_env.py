@@ -1,8 +1,10 @@
 """Omgeving op Azure App Service klaarzetten (gebruikt door application.py, gunicorn.conf.py en manage.py)."""
 
+import json
 import os
 import shlex
 import sys
+from pathlib import Path
 from urllib.parse import quote
 
 # Waar Azure de verbinding met PostgreSQL kan neerzetten:
@@ -44,8 +46,29 @@ def to_url(raw: str) -> str:
     return f"postgresql://{user}:{password}@{host}:{port}/{db}?sslmode={sslmode}"
 
 
+DEFAULTS_FILE = Path(__file__).resolve().parent / "appservice_defaults.json"
+
+
+def apply_defaults() -> None:
+    """Instellingen die de uitrol meegeeft (appservice_defaults.json, gemaakt door de workflow). Geen geheimen.
+
+    Een instelling in Azure zelf gaat voor. Alleen bij ALLOWED_ORIGINS komt de waarde uit het bestand erbij: het adres
+    van de frontend van deze omgeving mag altijd, anders weigert de backend elke POST (inloggen) met een 403.
+    """
+    if not DEFAULTS_FILE.is_file():
+        return
+    for name, value in json.loads(DEFAULTS_FILE.read_text(encoding="utf-8")).items():
+        if name == "ALLOWED_ORIGINS" and os.environ.get(name):
+            current = [part.strip() for part in os.environ[name].split(",") if part.strip()]
+            extra = [part.strip() for part in value.split(",") if part.strip() and part.strip() not in current]
+            os.environ[name] = ",".join(current + extra)
+        else:
+            os.environ.setdefault(name, value)
+
+
 def apply() -> None:
     """Gebruik de verbinding van Azure, als er geen eigen database-instelling (DATABASE_URL/POSTGRES_PASSWORD) is."""
+    apply_defaults()
     if os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_PASSWORD"):
         return
     raw = find_connection_string()
